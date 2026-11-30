@@ -417,6 +417,7 @@ const List<CurrencyInfo> kCurrencies = [
   CurrencyInfo('EUR', '€', 'Euro'),
   CurrencyInfo('GBP', '£', 'British Pound'),
   CurrencyInfo('BRL', r'R$', 'Brazilian Real'),
+  CurrencyInfo('DOP', r'RD$', 'Dominican Peso'),
   CurrencyInfo('CAD', r'C$', 'Canadian Dollar'),
   CurrencyInfo('AUD', r'A$', 'Australian Dollar'),
   CurrencyInfo('EGP', 'EGP', 'Egyptian Pound'),
