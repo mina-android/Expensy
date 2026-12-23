@@ -27,7 +27,7 @@ flowchart TD
     subgraph Database ["Persistence Layer (Drift / SQLite Isolate)"]
         AppDB["AppDatabase (Drift NativeDatabase via Dart FFI)"]
         Facade["DBHelper (Static Backward-Compatible Facade)"]
-        Tables["18 Drift Relational Tables (Schema v31 with recurring_payments/transaction_presets to_account_id & to_amount, categories.parent_id, paid_via_account_id, certificate_id, lended_money.currency)"]
+        Tables["20 Drift Relational Tables (Schema v32 adding lended_payments & invoices on top of v31 recurring_payments/transaction_presets to_account_id & to_amount, categories.parent_id, paid_via_account_id, certificate_id, lended_money.currency)"]
     end
 
     subgraph Background ["Native & Asynchronous Services"]
@@ -515,9 +515,9 @@ Modern banking separates store-of-value accounts from payment instruments:
 - **Soft Keyboard Collision Prevention:** Transaction and transfer amount fields enforce `keyboardType: TextInputType.none` and trigger `FocusScope.of(context).unfocus()` on tap, ensuring the custom `AppNumericKeypad` is always visible without keyboard popups.
 
 ### 5.7 Fault-Tolerant Backup & Restore Architecture
-Backup files (`.json`) can be full snapshots or selective backups exported by domain:
-- **Direct Byte Stream Parsing:** `AppProvider.pickAndParseBackupFile` parses bytes directly from `PlatformFile.readAsBytes()` (with fallback to `File(path)`), ensuring compatibility across Android scoped storage and files lacking extensions. Safe UTF-8 decoding fallbacks prevent encoding crashes.
-- **Universal Table Recognition:** The file validation checks against all 17 schema tables and metadata markers (`selective`, `version`), preventing legitimate backups from being rejected.
+Backup files (`.zip`, or encrypted `.enc` wrapping the `.zip` bytes) bundle `backup.json` alongside raw binary invoice scans/PDFs under `invoices/`, supporting full snapshots or selective backups by domain (while keeping full restore backward compatibility with legacy `.json` and JSON-in-`.enc` files):
+- **Direct Byte Stream Parsing:** `AppProvider.pickAndParseBackupFile` parses bytes directly from `PlatformFile.readAsBytes()` (with fallback to `File(path)`), ensuring compatibility across Android scoped storage and files lacking extensions. Auto-detects `EXPENSY_ENC_V1` encryption, `PK\x03\x04` ZIP archives, and legacy UTF-8 JSON payloads.
+- **Universal Table Recognition:** The file validation checks against all 20 schema tables and metadata markers (`selective`, `version`, `invoices`, `invoice_files`, `lended_payments`), preventing legitimate backups from being rejected.
 - **Selective Routing Guard:** When a backup is identified as selective (`backupData['selective'] == true`), the UI automatically routes to `_SelectiveRestoreSheet`, displaying category toggles and preventing accidental destructive full-database wipes.
 - **Notification Service Safe Degradation:** All notification services (`DailyReminderService`, `CertificateReminderService`, `CreditReminderService`, `LoanReminderService`, `LendedNotificationService`, `BudgetNotificationService`) wrap platform calls in defensive `try/catch` handlers. Platform-specific `LateInitializationError` cannot crash database restore routines.
 

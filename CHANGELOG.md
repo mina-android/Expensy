@@ -1,5 +1,114 @@
 # Changelog
 
+## [1.3.0] - 2026-12-20
+
+### ZIP Backup Archives, Auto Backup Reliability & Clock-Skew Hardening
+- **Self-Contained `.zip` Backup Archives (and ZIP-in-`.enc`)**:
+  - Promoted `archive: ^3.6.1` to a direct dependency in `pubspec.yaml` and updated `BackupBuilder`, `BackupEncryptionService`, `InvoiceStorageService`, and `AppProvider` to package Full, Selective, Auto Backup, and pre-restore safety snapshots as `.zip` archives containing `backup.json` plus raw binary `invoices/<id>/<file>` images and PDFs (encrypted `.enc` files now wrap raw `.zip` bytes with PBKDF2 + AES-GCM-256).
+  - Maintained 100% backward compatibility on Restore (and Onboarding Restore) for legacy `.json` and legacy JSON-in-`.enc` backups, including base64 `invoice_files`.
+  - Updated `AppDatabase.importAll` to clear `invoices` and `lended_payments` unconditionally alongside `net_worth_snapshots`, and wiped local `<appDocs>/invoices/` cleanly on Full Restore, Selective `invoices` Restore, and `factoryResetAllData`.
+  - Updated all 4 JSON-specific backup copy strings across all 12 ARB locales (`backup_saveAsJson`, `backup_loadFromJson`, `backup_selectiveBackupDesc`, `onboarding_loadAPreviouslySaved`).
+- **Auto Backup Fixes (`already_running`, Cold-Start Crash & Clock-Skew Drift)**:
+  - Fixed `AutoBackupService` `already_running` collisions and stuck locks with in-process Future coalescing, PID-tagged 2-minute cross-process stale locks, backward clock-skew lower bounds (`runningSince <= nowMs`, `lastSuccessMs <= nowMs`, `storedNextMs - nowMs <= 25h`), calendar-cycle skip checks (afternoon manual backup no longer skips tonight's 2:00 AM run), `requiresStorageNotLow: false`, and `.part` temp file exclusion during retention pruning.
+  - Enabled immediate backup when toggling Daily Auto Backup ON, wired `AppProvider.autoBackupRunning` to the Backup screen spinner, and routed `MainShell` resume catch-up through `AppProvider.runAutoBackupCatchUp()`.
+  - Fixed Flutter 3.x cold-start crash in `plugins/workmanager/.../BackgroundWorker.kt` (`flutterLoader.startInitialization` before `FlutterEngine`), loaded `languageCode` in `WorkmanagerService` before auto-backup failure alerts, added clock-skew recovery for `expensy_autopay_periodic`, hardened `ExpensySafPlugin.kt` `writeFile` for lazy SAF providers, and added ProGuard keep rules for `dev.fluttercommunity.workmanager.**` and `com.ma.expensy.saf.**`.
+- **Additional Stability Fixes**:
+  - Fixed backward clock-skew freeze in `ExchangeRateService._isFresh()` / `shouldAttemptFetch()`.
+  - Fixed backward clock-skew lock bypass and async PBKDF2 race in `AppLockGate` / `_autoCheckPin()` (`lib/screens/app_lock_screen.dart`), plus cleaned up lint warning.
+  - Fixed false orphan recurring history warning in `BackupValidator` (separated `orphanHistory` from cumulative `orphanCount`).
+  - Added `inexactAllowWhileIdle` fallback in `InvoiceWarrantyReminderService` when exact alarm permission is unavailable.
+
+### Currencies & LATAM Support (Issue #39)
+- Added **Peruvian Sol (`PEN`, symbol `S/`)** requested in [Issue #39](https://github.com/mina-android/Expensy/issues/39) along with major Latin American currencies (**`MXN`** `MX$`, **`COP`** `COL$`, **`CLP`** `CLP$`, **`ARS`** `AR$`) in `kCurrencies` (`lib/theme/app_theme.dart`), supporting 2-decimal standard formatting and live exchange rate conversion via `open.er-api.com`.
+- Added `PEN` / `S/` / `S/.` detection to `InvoiceOcrParser._currencyPatterns` (avoiding false positives on `S$`).
+- Verified existing **Spanish (`es`)** localization is complete (`1,158 / 1,158` keys, 0 missing) and wired into Onboarding & Settings for Spain and Peru users.
+
+### Invoices Vault Polish, Scanner Fallback, Privacy Curtain, Recurring Sort/Undo, CSV Sheet & 11 New Settings
+- **Invoices Vault UI & Yellow Theme**:
+  - Removed the search bar on `InvoicesScreen`, replaced raw `ChoiceChip` filters with `FintechSegmentedControl` (`All` / `Active` / `Expired` with live counts), and switched the FAB to an icon-only `ExpandableFab` (`showLabel: false`) matching `FintechFab`.
+  - Added `invoiceAccentColor(Brightness)` in `app_theme.dart` and applied it across `MoreScreen`, `InvoicesScreen`, and `InvoiceSheet`.
+- **ML Kit Document Scanner & Camera Fallback**:
+  - Replaced deprecated `startIntentSenderForResult` / `onActivityResult` with `ActivityResultLauncher` (`docScannerLauncher` + `cameraFallbackLauncher`) in `MainActivity.kt`, automatically falling back to native camera capture (`MediaStore.ACTION_IMAGE_CAPTURE` via `FileProvider`) with offline OCR whenever Play Services ML Kit Document Scanner is unavailable.
+  - Added `CAMERA` permission (optional hardware feature) + `IMAGE_CAPTURE` `<queries>` in `AndroidManifest.xml`, ML Kit ProGuard keep rules in `proguard-rules.pro`, and typed `ScanDocumentResult` (`ScanStatus.ok | cancelled | error`) in `InvoiceStorageService` so cancellations no longer trigger an "unavailable" error.
+- **Hide in Recent Apps Privacy Fix**:
+  - Persisted `privacy_screen_enabled` in native Android `SharedPreferences`, applied both `FLAG_SECURE` and Android 13+ `setRecentsScreenshotEnabled(false)` in `MainActivity.onCreate()` before Flutter renders its first frame, and added an in-app `_showPrivacyCurtain` overlay in `AppLockGate` on `inactive`/`hidden`/`paused`.
+- **Recurring Payments Sort & Undo Skip**:
+  - Added a top-right Sort circle button and Fintech `SheetShell` sort popup (`due_asc`, `due_desc`, `amount_desc`, `amount_asc`, `frequency`, `name_asc`) persisted in `AppSettings.recurringSortBy`.
+  - Added `AppDatabase.deleteRecurringHistoryEntry` / `DBHelper.deleteRecurringHistoryEntry`, `SkipRecurringResult`, and `AppProvider.undoSkippedRecurring`, wiring Undo both in the Skip snackbar (including final-installment deletion recovery) and on the latest skipped row in `RecurringDetailScreen`.
+- **Backup Sync, Direct Generic CSV Import & Template**:
+  - Added **Invoices Vault** and **Lent Repayments** counts to `BackupScreen`, added `'invoices'` to Selective Backup & Selective Restore, embedded `invoice_files` in `_createSafetySnapshot()` / `undoLastRestore()`, added an App Lock no-PIN restore lockout guard, and added orphan `lended_payments` detection + `invoice_files` count in `BackupValidator`.
+  - Replaced standalone `CsvImportScreen` with direct native file picking + `_CsvColumnMapSheet` (`SheetShell`) over `BackupScreen` (`AppProvider.importGenericCsv` with pre-import safety snapshot) and added **Download CSV Template** (`AppProvider.saveGenericCsvTemplate`).
+- **Exact Category Colors in Statistics & Insights**:
+  - Added `exactCategoryChartColors` in `app_theme.dart` and updated `StatisticsScreen` and `InsightsScreen` to render each category's exact configured `Color(cat.colorValue)` with contrast-safe percentage labels.
+- **11 New Settings & Preferences**:
+  - Fixed per-module **Reminder Controls** (`recurringRemindersEnabled`, `creditRemindersEnabled`, `loanRemindersEnabled`, `certificateRemindersEnabled`, `lendedRemindersEnabled`, `invoiceRemindersEnabled`) being bypassed when adding, updating, paying, reopening, or undoing items in `AppProvider`; all 18 scheduling callsites now respect the global module toggles and cancel pending reminders when disabled.
+  - Made the **What's included** section in `BackupScreen` collapsible (collapsed by default with animated chevron).
+  - Moved **Expensy Wrapped** from `MoreScreen` to the top-right header of `HomeScreen` next to the hide-balance eye button, shown only on the last 3 days of the month.
+  - Replaced raw `SegmentedButton` in `ExportScreen` with `FintechSegmentedControl` (`Excel` / `PDF` / `CSV`) and matched the CSV summary icon.
+  - Fixed **Default Start Tab** in `MainShell.initState()` by syncing `app.tabIndexNotifier.value` before `didChangeDependencies()` runs (which previously reset `_index` back to `0`).
+  - Removed **Date Format** control from `SettingsScreen`.
+  - Fixed `AppProvider._loadRates()` gold-rate network leak when `rateSyncPolicy` is `manual` or `wifi_only` on cellular (also ensuring `ratesFetching` resets to `false` when no fetch runs).
+  - Removed **Reminder Lead Time** control from `SettingsScreen` (defaulting to each module's standard advance reminder).
+  - Updated `AppLockGate` to show `_showPrivacyCurtain` only on `hidden`/`paused` (not `inactive`) so pulling down the status bar or partial gesture swipes no longer flash the privacy screen, while OS `FLAG_SECURE` / `setRecentsScreenshotEnabled(false)` continue protecting Recent Apps.
+  - Fixed `RecurringScreen` passing unsorted lists (`_filteredExpenses`, `_incomes`, `_transfers`) instead of the sorted `_shown` list.
+  - Moved **Download CSV Template** into its own dedicated card section in `BackupScreen`.
+  - Removed duplicate **Auto-Mask Balances on Launch** toggle from Security & App Lock (kept once under Preferences) and increased padding on all `AppDropdown` containers in `SettingsScreen`.
+  - Fixed `BudgetNotificationService.showBudgetExceeded` silently dropping `75%`, `80%`, and `90%` budget warning alerts (previously returned early when `spent <= allowance`) and keyed `_alertedBudgetPeriods` per threshold tier so a warning does not suppress a later `100%` over-budget alert.
+  - Wired `AppSettings.reminderLeadDays` through `NotificationService`, `CreditReminderService`, `CertificateReminderService`, and `InvoiceWarrantyReminderService` (replacing hardcoded 2-day / 7-day offsets).
+  - Upgraded `AppProvider.suggestCategoryForDescription` with bidirectional substring matching, `note` fallback, and word/token overlap scoring weighted by frequency and recency (supports English and Arabic tokens).
+  - Added backward-compatible `AppSettings` fields and `SettingsScreen` controls for **Monthly Cycle Start Day (`1–28`)**, **Number Formatting** (`standard` / `whole` / `compact`), **Date Format** (`system` / `DD/MM/YYYY` / `MM/DD/YYYY` / `YYYY-MM-DD`), **Default Start Tab**, **Budget Alert Threshold** (`75% / 80% / 90% / 100%`), **Rate Sync Policy** (`app_open` / `daily` / `wifi_only` / `manual` via native `isOnWifi`), **Granular Reminder Controls & Lead Time**, **Auto-Mask Balances on Launch**, **Smart Category Suggestions** (`AddTransactionScreen`), **Compact List Density** (`TransactionsScreen`), and **Danger Zone: Reset All Data** (`AppProvider.factoryResetAllData`).
+
+### Toolchain, Framework & Dependency Upgrades
+- **Flutter & Dart SDK**: Upgraded Flutter `3.47.6` → **`3.50.3`** (stable) and Dart `3.13.5` → **`3.14.3`** (DevTools `2.60.0` → `2.61.0`).
+- **Android Build Toolchain & Native Dependencies**:
+  - Upgraded Gradle `9.3.1` → **`9.6.0`** (`android/gradle/wrapper/gradle-wrapper.properties`), AGP `9.1.0` → **`9.5.0`**, Kotlin `2.4.0` → **`2.5.0`** (`android/settings.gradle`), and `compileSdk` `36` → **`37`** (`android/app/build.gradle`, `android/build.gradle`) to satisfy `androidx.biometric:1.4.0` and `androidx.core:1.19.0`.
+  - Upgraded `androidx.biometric:biometric` `1.1.0` → **`1.4.0`** and `com.google.android.gms:play-services-mlkit-document-scanner` `16.0.0-beta1` → **`16.0.0`** (`android/app/build.gradle`). Kept `com.google.mlkit:text-recognition:16.0.1` (bundled offline model) and `desugar_jdk_libs:2.1.5` (already latest stable).
+- **`material_ui` Migration & Pub Upgrades (72 Packages)**:
+  - Added direct dependency `material_ui: ^1.14.0` and migrated all 70 `package:flutter/material.dart` imports across `lib/` and `test/` to `package:material_ui/material_ui.dart` for Flutter 3.50.3, `dynamic_color 2.1.0`, `google_fonts 9.0.0`, and `gen-l10n` compatibility.
+  - Upgraded major constraints in `pubspec.yaml`: `flutter_local_notifications` `^22.3.1` → **`^23.2.0`**, `google_fonts` `>=8.2.1 <9.0.0` → **`^9.0.0`**, `dynamic_color` `>=1.9.0 <2.0.0` → **`^2.1.0`**.
+  - Upgraded compatible packages including `drift`/`drift_dev` `2.36.0`, `file_picker` `13.6.3`, `fl_chart` `1.3.2`, `http` `1.7.0`, `path_provider` `2.1.7`, `provider` `6.1.6`, `shared_preferences` `2.5.6`, `sqflite` `2.4.8`, `sqlite3` `3.9.3`, `timezone` `0.11.2`, `url_launcher` `6.3.3`, `uuid` `4.7.0`, `build_runner` `2.17.2`, and `analyzer` `14.8.0` (removed deprecated `allowMultiple: true` from `file_picker` `pickFiles()` calls in `InvoicesScreen` and `InvoiceSheet`).
+  - Kept `home_widget` (`0.10.0`) and `workmanager` (`0.5.2`) local `plugins/` overrides, and left `pdf` (`3.12.0`) / `printing` (`5.14.3`) pinned pending upstream `archive` compatibility.
+- **Pre-Existing v1.3.0 Compile Error Repairs**:
+  - Fixed `AppProvider.purchaseWishlistItem` to default omitted `currency` to the balance-holding account's currency (via `balanceAccountIdFor`) before `settings.currency`, avoiding spurious `RatesUnavailableException` on single-currency purchases; updated `audit_p1_backup_concurrency_test.dart` for Schema v32's 20 backup tables (`lended_payments`, `invoices`).
+  - Added optional `detailMessage` parameter to `showDeleteConfirm` (`shared_widgets.dart`); replaced undefined `FintechDialog.show` with `AlertDialog` (`LendedPersonScreen`); removed duplicate `app_theme.dart` import and switched `openAccountsTab(1)` to `accountsTabNotifier.value = 1` (`MainShell`); defined missing `app` in `_buildHistoryList` (`NetWorthScreen`) and `acc` in `_LendedTile` (`TransactionsScreen`); added missing `snackbar.dart` import (`SettingsScreen`); passed named `current: _currency` to `showCurrencyPicker` (`InvoiceSheet`); replaced undefined `l10n.recurring_completed` (`RecurringDetailScreen`, `RecurringScreen`).
+
+### Biometric & PIN App Lock, Invoices Vault (Schema v32), Partial Repayments, CSV Import/Export, Installment Celebrations & Notification Deep-Linking
+- **Biometric & PIN App Lock + Privacy Screen**:
+  - Added `AppLockService` (`lib/services/app_lock_service.dart`) and `AppLockGate` / `showSetupPinDialog` (`lib/screens/app_lock_screen.dart`), wrapping `MainShell` with PBKDF2-HMAC-SHA256 (`50,000` iterations) 4–6 digit PIN storage backed by Android KeyStore (via `ExpensySaf`).
+  - Switched `MainActivity.kt` from `FlutterActivity` to `FlutterFragmentActivity`, added `androidx.biometric:biometric:1.1.0` in `android/app/build.gradle`, and introduced the `com.ma.expensy/security` MethodChannel (`canUseBiometrics`, `authenticateBiometric`, `setSecureFlag` / `FLAG_SECURE`).
+  - Added `appLockEnabled`, `biometricUnlockEnabled`, `appLockTimeoutSeconds` (`0`, `60`, `300`, `900`), and `privacyScreenEnabled` to `AppSettings` (`AppProvider`) with full configuration controls in `SettingsScreen`.
+- **Standalone Invoices Vault & Warranty Tracking (Schema v32)**:
+  - Upgraded Drift database to **Schema v32** (`AppDatabase.currentSchemaVersion = 32`), adding the `invoices` table (`tables.dart`, `app_database.dart`, `db_helper.dart`) and `Invoice` model (`models.dart`) with warranty remaining/expiry/progress helpers.
+  - Added native Android ML Kit Document Scanner, offline on-device Latin OCR, and JPEG image compression via the `com.ma.expensy/invoices` MethodChannel (`play-services-mlkit-document-scanner:16.0.0-beta1`, `text-recognition:16.0.1` in `android/app/build.gradle`).
+  - Added `InvoicesScreen` (search + All/Active Warranty/Expired filters + scan/import), `InvoiceDetailScreen` (pinch-to-zoom multi-page viewer & printing), `InvoiceSheet` (add/edit), `InvoiceStorageService`, `InvoiceOcrParser` (pure Dart heuristic extractor for vendor, amount, currency, and purchase date with English/Arabic keywords), and `InvoiceWarrantyReminderService` (channel `expensy_invoices`, disjoint ID ranges `4,500,000..4,899,999` and `4,900,000..5,299,999`).
+  - Linked **Invoices** from `MoreScreen` and embedded compressed scans into backups as base64 `invoice_files` in `BackupBuilder` (`addInvoice`, `updateInvoice`, `deleteInvoice`, `deleteInvoiceWithUndo` in `AppProvider`).
+- **Partial Repayments for Lent / Borrowed Money (Schema v32)**:
+  - Added the `lended_payments` table (`tables.dart`, `app_database.dart`, `db_helper.dart`) and `LendedPayment` model (`models.dart`), plus `addLendedPayment`, `deleteLendedPaymentWithUndo`, `lendedPaidAmount`, and `lendedRemainingAmount` in `AppProvider`.
+  - Updated `LendedPersonScreen` with a **Pay Part** action, paid/remaining progress bar on entry cards, and confirmation dialogs for settling and deleting records.
+- **Generic CSV Import & CSV Export**:
+  - Added `CsvImportScreen` (`lib/screens/csv_import_screen.dart`), a 3-step column-mapped CSV importer with automatic delimiter and column detection, linked from `BackupScreen`.
+  - Added `ExportFormat.csv` to `ExportScreen` and `AppProvider.exportTransactionsCsv`.
+- **Completed Installment Celebration Flow**:
+  - Added `CompletedInstallmentCelebration` (`models.dart`) and `InstallmentCompletedDialog` (`lib/widgets/installment_completed_dialog.dart`).
+  - Updated `markRecurringPaid` / `skipNextRecurring`, `RecurringPaymentProcessor.processDuePaymentsBatch`, and `WorkmanagerService` to queue celebrations in `SharedPreferences` (`pending_installment_celebrations`), displaying them on resume/open in `MainShell`.
+- **Notification Deep-Linking & Deterministic IDs**:
+  - Wired tap and cold-start notification payload routing in `NotificationBootstrap` and `MainShell` for `recurring:`, `credit:`, `loan:`, `cert:`, `lended:`, and `invoice:` targets.
+  - Replaced Dart's non-deterministic `String.hashCode` with polynomial `stableHash` and added pending-range purge during `rescheduleAll` across `NotificationService`, `BudgetNotificationService`, `CertificateReminderService`, `CreditReminderService`, `LoanReminderService`, and `LendedNotificationService`.
+  - Updated `WorkmanagerService` to load `languageCode` into `ServiceLocalizations` and resync OS alarms after background auto-pay.
+- **Recurring Schedules, Multi-Currency, Backup & PDF Hardening**:
+  - Added `RecurringPayment.isEnded`, date-only clamping, and `anchorDay` preservation in `advanceDateFrom` (preventing Jan 31 → Feb 28 → Mar 31 drift); added a Pay/Skip bar for ongoing subscriptions, delete Undo snackbar, and calendar-day overdue checks in `RecurringDetailScreen`; shifted `endDate` proportionally when editing `nextDate` on finite schedules in `RecurringScreen`.
+  - Added cross-currency conversion preview, `RatesUnavailableException` handling, and inline error banner in `CreditCardSettlementSheet`.
+  - Converted historical `netWorthSnapshots` to main currency in `NetWorthScreen` and `InsightsScreen`; capped loan projections to remaining balance and used `AppProvider.lendedCurrency` in `YearlyAnalysisScreen` and `TransactionsScreen`.
+  - Added `lended_payments` and `invoices` to `AppDatabase.backupTables`, `_normaliseBackup`, and `BackupValidator.knownTables`; added selective restore dependencies (`certificates`, `loans`, `lent_money`, `wishlist_goals`) in `BackupScreen`; updated `AppDatabase.deleteAccountCascade` to clear dangling `transfer_group_id` and `paid_via_account_id` references.
+  - Added Google Noto font loading/fallbacks (Arabic, Devanagari, Bengali, Japanese, Simplified Chinese) and RTL `TextDirection` support for Arabic in `PdfReportService`.
+- **UI/UX, Privacy & Stability Fixes**:
+  - Added `loanAccentColor` and `skipWarningColor` in `app_theme.dart`; fixed `_ThemeCard` active text/icon contrast (`cs.onPrimary`) in `SettingsScreen`.
+  - Applied `hideBalance` masking in `AccountsScreen` and `MoreScreen`.
+  - Added usage-aware category deletion confirmations (`AppProvider.getCategoryDeletionUsage`) in `CategoriesScreen` and delete confirmation in `AssetsScreen`.
+  - Enabled `ExpressionEvaluator` parsing in `AssetsScreen`, `PresetSheet`, and `SavingsGoalSheet`.
+  - Fixed date picker `firstDate` crashes on past dates (`LendedPersonScreen`, `SavingsGoalSheet`), conversion preview overflow (`AddTransactionScreen`), `thisExp > 0` pie-chart guard / empty biggest-tx description fallback / `ExpensyRoute` navigation (`InsightsScreen`), 6-month bar-chart anchor (`StatisticsScreen`), pop-after-delete ordering (`CertificateDetailScreen`, `LoanDetailScreen`), `SheetShell` default drag handle & safe bottom inset padding (`shared_widgets.dart`), `isAmoledSurface` check (`AppNumericKeypad`), and lifecycle catch-up (`checkAndProcessCertificates`, `recordNetWorthSnapshot`) on resume in `MainShell`.
+  - Bumped `pubspec.yaml` version to **`1.3.0+24`** (updating `android/local.properties` on build).
+
 ## [1.2.6] - 2026-11-22
 
 ### Documentation & Release Notes

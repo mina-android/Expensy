@@ -146,12 +146,13 @@ class ExpensySafPlugin : FlutterPlugin, MethodChannel.MethodCallHandler, Activit
                             return@execute
                         }
 
-                        // Write to .part file first
+                        // Write to .part file first using the target MIME type so providers
+                        // do not append unexpected extensions such as `.bin`.
                         val partName = "$name.part"
                         val existingPart = folder.findFile(partName)
                         existingPart?.delete()
 
-                        val partFile = folder.createFile("application/octet-stream", partName)
+                        val partFile = folder.createFile(mime, partName)
                             ?: throw IllegalStateException("Failed to create temporary part file")
 
                         context.contentResolver.openOutputStream(partFile.uri, "wt")?.use { os ->
@@ -159,8 +160,10 @@ class ExpensySafPlugin : FlutterPlugin, MethodChannel.MethodCallHandler, Activit
                             os.flush()
                         } ?: throw IllegalStateException("Failed to open output stream for part file")
 
+                        // Some SAF providers report 0L lazily before closing/flushing metadata;
+                        // only treat a positive mismatched size as a write failure.
                         val writtenSize = partFile.length()
-                        if (writtenSize != bytes.size.toLong()) {
+                        if (writtenSize > 0L && writtenSize != bytes.size.toLong()) {
                             partFile.delete()
                             throw IllegalStateException("Size mismatch: expected ${bytes.size}, got $writtenSize")
                         }
@@ -170,16 +173,22 @@ class ExpensySafPlugin : FlutterPlugin, MethodChannel.MethodCallHandler, Activit
                         existingFinal?.delete()
 
                         var finalDoc = partFile
-                        val renamed = partFile.renameTo(name)
+                        val renamed = try {
+                            partFile.renameTo(name) && partFile.name == name
+                        } catch (_: Exception) {
+                            false
+                        }
                         if (!renamed) {
-                            // Fallback if provider doesn't support rename: copy directly to final file
+                            // Fallback if provider doesn't support rename or altered the filename
                             val directFinal = folder.createFile(mime, name)
                                 ?: throw IllegalStateException("Failed to create final file during rename fallback")
                             context.contentResolver.openOutputStream(directFinal.uri, "wt")?.use { os ->
                                 os.write(bytes)
                                 os.flush()
                             } ?: throw IllegalStateException("Failed to write final file during fallback")
-                            partFile.delete()
+                            try {
+                                partFile.delete()
+                            } catch (_: Exception) {}
                             finalDoc = directFinal
                         }
 

@@ -2,7 +2,7 @@
 // All state mutations and queries route through AppProvider to preserve UI-DB decoupling.
 // Follows Material 3 and AMOLED surface conventions via popupSurfaceColor(cs) and semantic constants.
 // lib/screens/more_screen.dart
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import '../l10n/app_localizations.dart';
 import 'package:provider/provider.dart';
 import '../providers/app_provider.dart';
@@ -14,7 +14,6 @@ import 'insights_screen.dart';
 import 'net_worth_screen.dart';
 import 'yearly_analysis_screen.dart';
 import 'financial_calendar_screen.dart';
-import 'wrapped_screen.dart';
 
 import 'currency_converter_screen.dart';
 import 'wishlist_screen.dart';
@@ -23,6 +22,7 @@ import 'assets_screen.dart';
 import 'categories_screen.dart';
 import 'loans_screen.dart';
 import 'certificates_screen.dart';
+import 'invoices_screen.dart';
 import 'export_screen.dart';
 import 'backup_screen.dart';
 import 'settings_screen.dart';
@@ -84,7 +84,7 @@ class MoreScreen extends StatelessWidget {
             icon: Icons.account_balance_outlined,
             label: l10n.more_loans,
             sub: l10n.more_loansSub(loansLen),
-            color: const Color(0xFF4A148C),
+            color: loanAccentColor(Theme.of(context).brightness),
             screen: const LoansScreen(),
           ),
           _Item(
@@ -95,6 +95,13 @@ class MoreScreen extends StatelessWidget {
             ),
             color: kCertificateColor,
             screen: const CertificatesScreen(),
+          ),
+          _Item(
+            icon: Icons.document_scanner_outlined,
+            label: 'Invoices',
+            sub: '${app.invoices.length} saved',
+            color: invoiceAccentColor(Theme.of(context).brightness),
+            screen: const InvoicesScreen(),
           ),
         ],
       ),
@@ -137,13 +144,6 @@ class MoreScreen extends StatelessWidget {
             sub: l10n.calendar_subtitle,
             color: kWarningColor,
             screen: const FinancialCalendarScreen(),
-          ),
-          _Item(
-            icon: Icons.auto_awesome_rounded,
-            label: l10n.wrapped_title,
-            sub: l10n.wrapped_bannerSub,
-            color: const Color(0xFF8E24AA),
-            screen: const WrappedScreen(),
           ),
         ],
       ),
@@ -323,7 +323,7 @@ class MoreScreen extends StatelessWidget {
           ),
           const SizedBox(height: 12),
           Text(
-            formatAmount(netWorth, cur),
+            app.settings.hideBalance ? '••••••' : formatAmount(netWorth, cur),
             style: Theme.of(context).textTheme.headlineMedium?.copyWith(
                   fontWeight: FontWeight.w800,
                   letterSpacing: -0.5,

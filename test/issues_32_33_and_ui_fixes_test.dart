@@ -8,7 +8,7 @@ import 'package:expensy/screens/add_transaction_screen.dart';
 import 'package:expensy/screens/lended_person_screen.dart';
 import 'package:expensy/screens/transactions_screen.dart';
 import 'package:expensy/widgets/shared_widgets.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';

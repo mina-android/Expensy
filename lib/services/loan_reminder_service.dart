@@ -73,6 +73,7 @@ class LoanReminderService {
   }
 
   Future<void> scheduleReminder(Loan l) async {
+    await cancelReminder(l.id);
     if (!l.reminderEnabled || l.isSettled) return;
     await _ensureInit();
     if (!_initialized || !(await hasPermission())) return;
@@ -89,31 +90,45 @@ class LoanReminderService {
     );
     if (tzDate != null) {
       final loc = ServiceLocalizations.current;
-      await _plugin.zonedSchedule(
-        id: _notifId(l.id),
-        title: loc.notif_loanPaymentDueTitle,
-        body: loc.notif_loanPaymentDueBody(l.name),
-        scheduledDate: tzDate,
-        notificationDetails: _buildDetails(),
-        androidScheduleMode: AndroidScheduleMode.exactAllowWhileIdle,
-        payload: l.id,
-      );
+      try {
+        await _plugin.zonedSchedule(
+          id: _notifId(l.id),
+          title: loc.notif_loanPaymentDueTitle,
+          body: loc.notif_loanPaymentDueBody(l.name),
+          scheduledDate: tzDate,
+          notificationDetails: _buildDetails(),
+          androidScheduleMode: AndroidScheduleMode.exactAllowWhileIdle,
+          payload: 'loan:${l.id}',
+        );
+      } catch (_) {}
     }
   }
 
   Future<void> cancelReminder(String loanId) async {
-    await _ensureInit();
-    if (!_initialized) return;
-    await _plugin.cancel(id: _notifId(loanId));
+    try {
+      await _ensureInit();
+      if (!_initialized) return;
+      await _plugin.cancel(id: _notifId(loanId));
+    } catch (_) {}
   }
 
   Future<void> rescheduleAllLoans(List<Loan> loans) async {
-    await _ensureInit();
-    for (final l in loans) {
-      await cancelReminder(l.id);
-      if (l.reminderEnabled && !l.isSettled) {
-        await scheduleReminder(l);
+    try {
+      await _ensureInit();
+      if (!_initialized) return;
+      final pending = await _plugin.pendingNotificationRequests();
+      for (final req in pending) {
+        final inRange = req.id >= 2000000 && req.id <= 2399999;
+        final isPayload = (req.payload ?? '').startsWith('loan:');
+        if (inRange || isPayload) {
+          await _plugin.cancel(id: req.id);
+        }
       }
-    }
+      for (final l in loans) {
+        if (l.reminderEnabled && !l.isSettled) {
+          await scheduleReminder(l);
+        }
+      }
+    } catch (_) {}
   }
 }

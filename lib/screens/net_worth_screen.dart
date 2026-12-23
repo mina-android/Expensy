@@ -2,7 +2,7 @@
 // All state mutations and queries route through AppProvider to preserve UI-DB decoupling.
 // Follows Material 3 and AMOLED surface conventions via popupSurfaceColor(cs) and semantic constants.
 // lib/screens/net_worth_screen.dart
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 import 'package:fl_chart/fl_chart.dart';
 import 'package:intl/intl.dart';
@@ -183,7 +183,7 @@ class _NetWorthScreenState extends State<NetWorthScreen> {
                 ),
                 const SizedBox(height: 8),
                 Text(
-                  fmt(liveNetWorth),
+                  app.settings.hideBalance ? '••••••' : fmt(liveNetWorth),
                   style: TextStyle(
                     fontSize: 32,
                     fontWeight: FontWeight.w900,
@@ -716,6 +716,7 @@ class _NetWorthScreenState extends State<NetWorthScreen> {
     String Function(double) fmt,
     ColorScheme cs,
   ) {
+    final app = context.read<AppProvider>();
     final display = list.take(count).toList();
     final items = <Widget>[];
 
@@ -726,9 +727,14 @@ class _NetWorthScreenState extends State<NetWorthScreen> {
           ? DateFormat('EEE, d MMM yyyy').format(parsedDate)
           : snap.date;
 
+      final convertedNw = app.convertToMain(snap.netWorth, snap.currency);
+      final convertedAssets = app.convertToMain(snap.totalAssets, snap.currency);
+      final convertedAccounts = app.convertToMain(snap.totalAccounts, snap.currency);
+
       double? delta;
       if (i + 1 < display.length) {
-        delta = snap.netWorth - display[i + 1].netWorth;
+        final prev = display[i + 1];
+        delta = convertedNw - app.convertToMain(prev.netWorth, prev.currency);
       }
 
       items.add(
@@ -737,37 +743,42 @@ class _NetWorthScreenState extends State<NetWorthScreen> {
           child: Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    dateText,
-                    style: const TextStyle(
-                      fontSize: 13,
-                      fontWeight: FontWeight.w600,
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      dateText,
+                      style: const TextStyle(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w600,
+                      ),
                     ),
-                  ),
-                  Text(
-                    AppLocalizations.of(context)!.netWorth_snapBreakdown(
-                      fmt(snap.totalAssets),
-                      fmt(snap.totalAccounts),
+                    Text(
+                      AppLocalizations.of(context)!.netWorth_snapBreakdown(
+                        fmt(convertedAssets),
+                        fmt(convertedAccounts),
+                      ),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: 10,
+                        color: cs.onSurface.withValues(alpha: 0.55),
+                      ),
                     ),
-                    style: TextStyle(
-                      fontSize: 10,
-                      color: cs.onSurface.withValues(alpha: 0.55),
-                    ),
-                  ),
-                ],
+                  ],
+                ),
               ),
+              const SizedBox(width: 8),
               Column(
                 crossAxisAlignment: CrossAxisAlignment.end,
                 children: [
                   Text(
-                    fmt(snap.netWorth),
+                    fmt(convertedNw),
                     style: TextStyle(
                       fontSize: 14,
                       fontWeight: FontWeight.w800,
-                      color: snap.netWorth >= 0 ? cs.primary : cs.error,
+                      color: convertedNw >= 0 ? cs.primary : cs.error,
                     ),
                   ),
                   if (delta != null && delta.abs() > 0.01)

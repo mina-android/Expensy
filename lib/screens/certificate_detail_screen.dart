@@ -2,7 +2,7 @@
 // note: Detailed breakdown of a single certificate of deposit including yield schedule, linked accounts, and early redemption.
 // Follows Material 3 and AMOLED surface conventions via popupSurfaceColor(cs) and semantic constants.
 // All state mutations and queries route through AppProvider to preserve UI-DB decoupling.
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 import 'package:intl/intl.dart';
 import '../models/models.dart';
@@ -88,10 +88,11 @@ class _CertificateDetailScreenState extends State<CertificateDetailScreen> {
               );
 
               if (ok == true && context.mounted) {
-                Navigator.pop(context); // close details screen
+                final msg = l10n.certificates_deleted;
                 await app.deleteCertificate(_cert.id);
                 if (context.mounted) {
-                  showAppSnackbar(context, l10n.certificates_deleted);
+                  Navigator.pop(context); // close details screen
+                  showAppSnackbar(context, msg);
                 }
               }
             },

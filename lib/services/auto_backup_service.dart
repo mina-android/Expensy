@@ -1,5 +1,6 @@
 // lib/services/auto_backup_service.dart
 import 'dart:convert';
+import 'dart:io';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -75,12 +76,73 @@ class AutoBackupService {
   static const String secretKey = 'ab_encryption_password';
   static const String channelId = 'expensy_backup';
 
-  /// Computes next 02:00 local time
+  /// Cross-process stale lock timeout (2 minutes).
+  static const int staleLockMs = 120000;
+
+  /// Upper bound on scheduled delay before forcing a reschedule (handles backward clock jumps).
+  static const int maxScheduleHorizonMs = 25 * 60 * 60 * 1000;
+
+  static Future<AutoBackupResult>? _inFlightRun;
+
+  /// Computes next 02:00 local time.
   static DateTime nextRunAt(DateTime now, {int hour = 2}) {
     final today = DateTime(now.year, now.month, now.day, hour);
     return today.isAfter(now)
         ? today
         : DateTime(now.year, now.month, now.day + 1, hour);
+  }
+
+  /// Returns true when a cross-process `ab_running_since_ms` lock is genuinely active.
+  /// Handles backward clock jumps (`runningSince > nowMs`) and stale same-process locks.
+  @visibleForTesting
+  static bool isLockActive({
+    required int runningSinceMs,
+    required int storedPid,
+    required int currentPid,
+    required int nowMs,
+    required bool hasInFlightRun,
+  }) {
+    if (runningSinceMs <= 0) return false;
+    // Clock jumped backward — stored timestamp is in the future, treat as stale.
+    if (runningSinceMs > nowMs) return false;
+    // Same process has no active Future — previous run died or exited without cleanup.
+    if (storedPid != 0 && storedPid == currentPid && !hasInFlightRun) {
+      return false;
+    }
+    return (nowMs - runningSinceMs) < staleLockMs;
+  }
+
+  /// Returns true when a scheduled/catch-up backup has already succeeded for
+  /// today's 2:00 AM cycle (bounded by `nowMs` to survive backward clock jumps).
+  @visibleForTesting
+  static bool alreadySucceededForCycle({
+    required int lastSuccessMs,
+    required DateTime now,
+    int hour = 2,
+  }) {
+    if (lastSuccessMs <= 0) return false;
+    final nowMs = now.millisecondsSinceEpoch;
+    // Future timestamp from clock skew must never skip backups.
+    if (lastSuccessMs > nowMs) return false;
+    final todayCycle = DateTime(now.year, now.month, now.day, hour);
+    final cycleStart = now.isBefore(todayCycle)
+        ? DateTime(now.year, now.month, now.day - 1, hour)
+        : todayCycle;
+    return lastSuccessMs >= cycleStart.millisecondsSinceEpoch;
+  }
+
+  /// Returns true when the stored `ab_next_run_ms` should be rescheduled.
+  @visibleForTesting
+  static bool needsReschedule({
+    required int storedNextMs,
+    required int storedTzOffsetMin,
+    required DateTime now,
+  }) {
+    final nowMs = now.millisecondsSinceEpoch;
+    if (storedNextMs <= nowMs) return true;
+    if (storedTzOffsetMin != now.timeZoneOffset.inMinutes) return true;
+    if ((storedNextMs - nowMs) > maxScheduleHorizonMs) return true;
+    return false;
   }
 
   static Future<void> scheduleNext({bool force = false}) async {
@@ -92,6 +154,8 @@ class AutoBackupService {
       try {
         await Workmanager().cancelByUniqueName('expensy_auto_backup');
       } catch (_) {}
+      await prefs.remove('ab_next_run_ms');
+      await prefs.remove('ab_next_run_tz_offset_min');
       return;
     }
 
@@ -101,8 +165,11 @@ class AutoBackupService {
     final currentTzOffset = now.timeZoneOffset.inMinutes;
 
     if (!force &&
-        storedNextMs > now.millisecondsSinceEpoch &&
-        storedTzOffset == currentTzOffset) {
+        !needsReschedule(
+          storedNextMs: storedNextMs,
+          storedTzOffsetMin: storedTzOffset,
+          now: now,
+        )) {
       return;
     }
 
@@ -118,7 +185,7 @@ class AutoBackupService {
         constraints: Constraints(
           networkType: NetworkType.not_required,
           requiresBatteryNotLow: false,
-          requiresStorageNotLow: true,
+          requiresStorageNotLow: false,
         ),
         backoffPolicy: BackoffPolicy.exponential,
       );
@@ -130,39 +197,78 @@ class AutoBackupService {
     }
   }
 
-  static Future<AutoBackupResult> runNow(BackupTrigger trigger) async {
+  static Future<AutoBackupResult> runNow(BackupTrigger trigger) {
+    // Coalesce concurrent in-process triggers (e.g. catch-up/enable-time + manual tap)
+    // instead of returning a bogus `already_running` error.
+    final existing = _inFlightRun;
+    if (existing != null) return existing;
+
+    final future = _executeRun(trigger);
+    _inFlightRun = future;
+    future.whenComplete(() {
+      if (identical(_inFlightRun, future)) {
+        _inFlightRun = null;
+      }
+    });
+    return future;
+  }
+
+  static Future<AutoBackupResult> _executeRun(BackupTrigger trigger) async {
     final prefs = await SharedPreferences.getInstance();
     await prefs.reload();
 
     final enabled = prefs.getBool('ab_enabled') ?? false;
     if (!enabled && trigger != BackupTrigger.manual) {
-      return const AutoBackupResult(success: false, skipped: true, error: 'disabled');
+      return const AutoBackupResult(
+        success: false,
+        skipped: true,
+        error: 'disabled',
+      );
     }
 
-    // Acquire lock (stale after 10 min)
-    final nowMs = DateTime.now().millisecondsSinceEpoch;
+    final now = DateTime.now();
+    final nowMs = now.millisecondsSinceEpoch;
     final runningSince = prefs.getInt('ab_running_since_ms') ?? 0;
-    if (runningSince > 0 && (nowMs - runningSince) < 600000) {
-      return const AutoBackupResult(success: false, skipped: true, error: 'already_running');
+    final storedPid = prefs.getInt('ab_running_pid') ?? 0;
+
+    if (isLockActive(
+      runningSinceMs: runningSince,
+      storedPid: storedPid,
+      currentPid: pid,
+      nowMs: nowMs,
+      hasInFlightRun: false,
+    )) {
+      return const AutoBackupResult(
+        success: false,
+        skipped: true,
+        error: 'already_running',
+      );
     }
+
+    // Clear any stale lock and acquire a fresh one tagged with current PID.
     await prefs.setInt('ab_running_since_ms', nowMs);
+    await prefs.setInt('ab_running_pid', pid);
     await prefs.setInt('ab_last_attempt_ms', nowMs);
 
     try {
-      // Skip duplicate scheduled runs if last success was < 20h ago
+      // Skip duplicate scheduled/catch-up runs only if today's 2:00 AM cycle already succeeded.
       final lastSuccessMs = prefs.getInt('ab_last_success_ms') ?? 0;
       if (trigger != BackupTrigger.manual &&
-          lastSuccessMs > 0 &&
-          (nowMs - lastSuccessMs) < 72000000) {
-        await prefs.remove('ab_running_since_ms');
+          alreadySucceededForCycle(lastSuccessMs: lastSuccessMs, now: now)) {
         return const AutoBackupResult(
-            success: true, skipped: true, error: 'recently_completed');
+          success: true,
+          skipped: true,
+          error: 'recently_completed',
+        );
       }
 
       final treeUri = prefs.getString('ab_tree_uri') ?? '';
       if (treeUri.isEmpty) {
         await _recordError(prefs, 'no_folder_selected', notify: true);
-        return const AutoBackupResult(success: false, error: 'no_folder_selected');
+        return const AutoBackupResult(
+          success: false,
+          error: 'no_folder_selected',
+        );
       }
 
       final access = await ExpensySaf.checkAccess(treeUri);
@@ -177,7 +283,10 @@ class AutoBackupService {
         password = await ExpensySaf.getSecret(secretKey);
         if (password == null || password.isEmpty) {
           await _recordError(prefs, 'secret_missing', notify: true);
-          return const AutoBackupResult(success: false, error: 'secret_missing');
+          return const AutoBackupResult(
+            success: false,
+            error: 'secret_missing',
+          );
         }
       }
 
@@ -187,7 +296,7 @@ class AutoBackupService {
           ? jsonDecode(settingsRaw) as Map<String, dynamic>
           : <String, dynamic>{};
 
-      // Build backup artifact
+      // Build self-contained .zip (or AES-GCM-256 encrypted .enc) backup artifact
       final artifact = await BackupBuilder.build(
         settingsJson: settingsJson,
         password: password,
@@ -202,12 +311,14 @@ class AutoBackupService {
         bytes: artifact.bytes,
       );
 
-      // Retention pruning
+      // Retention pruning (ignore temporary .part files)
       final retention = prefs.getInt('ab_retention') ?? 7;
-      final files = await ExpensySaf.listFiles(
+      final files = (await ExpensySaf.listFiles(
         treeUri: treeUri,
         prefix: 'expensy_auto_',
-      );
+      ))
+          .where((f) => !f.name.endsWith('.part'))
+          .toList();
 
       files.sort((a, b) => b.name.compareTo(a.name));
       if (files.length > retention) {
@@ -220,7 +331,8 @@ class AutoBackupService {
       }
 
       // Record success
-      await prefs.setInt('ab_last_success_ms', DateTime.now().millisecondsSinceEpoch);
+      await prefs.setInt(
+          'ab_last_success_ms', DateTime.now().millisecondsSinceEpoch);
       await prefs.setString('ab_last_file', artifact.fileName);
       await prefs.setInt('ab_last_size', writeResult.size);
       await prefs.remove('ab_last_error');
@@ -237,30 +349,32 @@ class AutoBackupService {
       return AutoBackupResult(success: false, error: e.toString());
     } finally {
       await prefs.remove('ab_running_since_ms');
+      await prefs.remove('ab_running_pid');
       if (trigger == BackupTrigger.scheduled) {
         await scheduleNext(force: true);
       }
     }
   }
 
-  static Future<void> runCatchUpIfNeeded() async {
+  static Future<AutoBackupResult?> runCatchUpIfNeeded() async {
     final prefs = await SharedPreferences.getInstance();
     await prefs.reload();
     final enabled = prefs.getBool('ab_enabled') ?? false;
-    if (!enabled) return;
+    if (!enabled) return null;
 
+    AutoBackupResult? result;
     final now = DateTime.now();
     final today2am = DateTime(now.year, now.month, now.day, 2);
 
     if (now.isAfter(today2am)) {
       final lastSuccessMs = prefs.getInt('ab_last_success_ms') ?? 0;
-      if (lastSuccessMs < today2am.millisecondsSinceEpoch) {
-        // Today's 2am backup was missed
-        runNow(BackupTrigger.catchUp);
+      if (!alreadySucceededForCycle(lastSuccessMs: lastSuccessMs, now: now)) {
+        result = await runNow(BackupTrigger.catchUp);
       }
     }
 
-    scheduleNext(force: false);
+    await scheduleNext(force: false);
+    return result;
   }
 
   static Future<void> _recordError(
@@ -287,7 +401,8 @@ class AutoBackupService {
       const androidDetails = AndroidNotificationDetails(
         channelId,
         'Automatic Backup Alerts',
-        channelDescription: 'Notifications for automated backup status and error alerts',
+        channelDescription:
+            'Notifications for automated backup status and error alerts',
         importance: Importance.high,
         priority: Priority.high,
         icon: 'ic_notification',

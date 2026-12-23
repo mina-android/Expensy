@@ -88,7 +88,7 @@ class CertificateReminderService {
     );
   }
 
-  Future<void> scheduleReminder(Certificate c) async {
+  Future<void> scheduleReminder(Certificate c, {int leadDays = 2}) async {
     await cancelReminder(c.id);
     if (!c.reminderEnabled || c.isSettled) return;
     final now = DateTime.now();
@@ -111,34 +111,38 @@ class CertificateReminderService {
     // Day of payout
     final tzDate = _toUtcTZDate(nextDate, hour, minute);
     if (tzDate != null) {
-      await _plugin.zonedSchedule(
-        id: _notifId(c.id, early: false),
-        title: loc.notif_certPayoutDueTitle,
-        body: loc.notif_certPayoutBody(c.name),
-        scheduledDate: tzDate,
-        notificationDetails: _buildDetails(),
-        androidScheduleMode: AndroidScheduleMode.exactAllowWhileIdle,
-        payload: c.id,
-      );
+      try {
+        await _plugin.zonedSchedule(
+          id: _notifId(c.id, early: false),
+          title: loc.notif_certPayoutDueTitle,
+          body: loc.notif_certPayoutBody(c.name),
+          scheduledDate: tzDate,
+          notificationDetails: _buildDetails(),
+          androidScheduleMode: AndroidScheduleMode.exactAllowWhileIdle,
+          payload: 'cert:${c.id}',
+        );
+      } catch (_) {}
     }
 
-    // 2 Days Early
-    if (c.reminderEarlyEnabled) {
+    // Early reminder (leadDays before payout)
+    if (c.reminderEarlyEnabled && leadDays > 0) {
       final earlyDate = _toUtcTZDate(
-        nextDate.subtract(const Duration(days: 2)),
+        nextDate.subtract(Duration(days: leadDays)),
         hour,
         minute,
       );
       if (earlyDate != null) {
-        await _plugin.zonedSchedule(
-          id: _notifId(c.id, early: true),
-          title: loc.notif_certPayoutUpcomingTitle,
-          body: loc.notif_certPayoutSoonBody(c.name),
-          scheduledDate: earlyDate,
-          notificationDetails: _buildDetails(),
-          androidScheduleMode: AndroidScheduleMode.exactAllowWhileIdle,
-          payload: c.id,
-        );
+        try {
+          await _plugin.zonedSchedule(
+            id: _notifId(c.id, early: true),
+            title: loc.notif_certPayoutUpcomingTitle,
+            body: loc.notif_certPayoutSoonBody(c.name),
+            scheduledDate: earlyDate,
+            notificationDetails: _buildDetails(),
+            androidScheduleMode: AndroidScheduleMode.exactAllowWhileIdle,
+            payload: 'cert:${c.id}',
+          );
+        } catch (_) {}
       }
     }
   }
@@ -150,13 +154,24 @@ class CertificateReminderService {
     await _plugin.cancel(id: _notifId(certId, early: true));
   }
 
-  Future<void> rescheduleAllCertificates(List<Certificate> certs) async {
-    await _ensureInit();
-    for (final c in certs) {
-      await cancelReminder(c.id);
-      if (c.reminderEnabled && !c.isSettled) {
-        await scheduleReminder(c);
+  Future<void> rescheduleAllCertificates(List<Certificate> certs,
+      {int leadDays = 2}) async {
+    try {
+      await _ensureInit();
+      if (!_initialized) return;
+      final pending = await _plugin.pendingNotificationRequests();
+      for (final req in pending) {
+        final inRange = req.id >= 2500000 && req.id <= 3299999;
+        final isPayload = (req.payload ?? '').startsWith('cert:');
+        if (inRange || isPayload) {
+          await _plugin.cancel(id: req.id);
+        }
       }
-    }
+      for (final c in certs) {
+        if (c.reminderEnabled && !c.isSettled) {
+          await scheduleReminder(c, leadDays: leadDays);
+        }
+      }
+    } catch (_) {}
   }
 }

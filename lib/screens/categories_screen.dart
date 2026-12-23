@@ -1,5 +1,5 @@
 // lib/screens/categories_screen.dart
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import '../theme/app_theme.dart';
 import '../utils/snackbar.dart';
 import '../l10n/app_localizations.dart';
@@ -151,14 +151,29 @@ class _CatTile extends StatelessWidget {
                   icon: Icon(Icons.delete_outline_rounded,
                       size: 18, color: cs.error),
                   onPressed: () async {
-                    final undo = await context
-                        .read<AppProvider>()
-                        .deleteCategoryWithUndo(cat.id);
+                    final app = context.read<AppProvider>();
+                    final displayName =
+                        AppProvider.localizeCategoryName(cat, l10n);
+                    final usage = app.getCategoryDeletionUsage(cat.id);
+                    final details = <String>[
+                      if (usage.budgets > 0) '${usage.budgets} budget(s)',
+                      if (usage.recurring > 0) '${usage.recurring} recurring',
+                      if (usage.presets > 0) '${usage.presets} preset(s)',
+                      if (usage.transactions > 0)
+                        '${usage.transactions} transaction(s)',
+                    ];
+                    final ok = await showDeleteConfirm(
+                      context,
+                      displayName,
+                      details.isEmpty
+                          ? 'Delete this category?'
+                          : 'Used by: ${details.join(', ')}. Budgets for this category will be removed.',
+                    );
+                    if (!ok || !context.mounted) return;
+                    final undo = await app.deleteCategoryWithUndo(cat.id);
                     if (context.mounted) {
                       showAppSnackbar(
-                          context,
-                          l10n.common_itemDeleted(
-                              AppProvider.localizeCategoryName(cat, l10n)),
+                          context, l10n.common_itemDeleted(displayName),
                           onUndo: undo);
                     }
                   }),
@@ -207,15 +222,22 @@ class _CatTile extends StatelessWidget {
                                   icon: Icon(Icons.delete_outline_rounded,
                                       size: 16, color: cs.error),
                                   onPressed: () async {
-                                    final undo = await context
-                                        .read<AppProvider>()
+                                    final app = context.read<AppProvider>();
+                                    final subName =
+                                        AppProvider.localizeCategoryName(
+                                            sub, l10n);
+                                    final ok = await showDeleteConfirm(
+                                      context,
+                                      subName,
+                                      'Delete this subcategory?',
+                                    );
+                                    if (!ok || !context.mounted) return;
+                                    final undo = await app
                                         .deleteCategoryWithUndo(sub.id);
                                     if (context.mounted) {
                                       showAppSnackbar(
                                         context,
-                                        l10n.common_itemDeleted(
-                                            AppProvider.localizeCategoryName(
-                                                sub, l10n)),
+                                        l10n.common_itemDeleted(subName),
                                         onUndo: undo,
                                       );
                                     }

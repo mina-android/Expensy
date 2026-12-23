@@ -2,7 +2,7 @@
 // All state mutations and queries route through AppProvider to preserve UI-DB decoupling.
 // Follows Material 3 and AMOLED surface conventions via popupSurfaceColor(cs) and semantic constants.
 // lib/screens/home_screen.dart
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import '../utils/snackbar.dart';
 import '../l10n/app_localizations.dart';
 import 'package:provider/provider.dart';
@@ -18,6 +18,7 @@ import 'currency_converter_screen.dart';
 import 'lended_screen.dart';
 import 'yearly_analysis_screen.dart';
 import 'financial_calendar_screen.dart';
+import 'wrapped_screen.dart';
 import '../utils/haptics.dart';
 import '../utils/nav_metrics.dart';
 import 'accounts_screen.dart';
@@ -175,6 +176,38 @@ class _HomeScreenState extends State<HomeScreen> {
                       ],
                     ),
                   ),
+                  if (now.day >= DateTime(now.year, now.month + 1, 0).day - 2) ...[
+                    Tooltip(
+                      message: l10n.wrapped_title,
+                      child: Material(
+                        color: const Color(0xFF8E24AA)
+                            .withValues(alpha: isDark ? 0.24 : 0.14),
+                        borderRadius: BorderRadius.circular(14),
+                        child: InkWell(
+                          borderRadius: BorderRadius.circular(14),
+                          onTap: () {
+                            AppHaptics.tap(context, HapticStrength.light);
+                            Navigator.push(
+                              context,
+                              ExpensyRoute(
+                                  builder: (_) => const WrappedScreen()),
+                            );
+                          },
+                          child: Padding(
+                            padding: const EdgeInsets.all(10),
+                            child: Icon(
+                              Icons.auto_awesome_rounded,
+                              size: 20,
+                              color: isDark
+                                  ? const Color(0xFFCE93D8)
+                                  : const Color(0xFF8E24AA),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                  ],
                   // Eye Hide-Balance Action Button
                   Material(
                     color: cs.surfaceContainerHighest.withValues(alpha: 0.55),

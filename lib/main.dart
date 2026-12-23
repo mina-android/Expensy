@@ -1,6 +1,6 @@
 // lib/main.dart
 import 'dart:async';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:provider/provider.dart';
 import 'package:dynamic_color/dynamic_color.dart';
@@ -37,7 +37,7 @@ void main() async {
   try {
     await NotificationBootstrap.init();
     await WorkmanagerService.initialize();
-    AutoBackupService.scheduleNext();
+    await AutoBackupService.scheduleNext();
   } catch (e, stack) {
     debugPrint('Startup service initialization warning: $e\n$stack');
   }

@@ -19,7 +19,40 @@ class PdfReportService {
     required DateTime to,
     required AppLocalizations l10n,
   }) async {
-    final doc = pw.Document();
+    final isRtl = app.settings.languageCode == 'ar';
+    pw.ThemeData? pdfTheme;
+    try {
+      final baseFont = isRtl
+          ? await PdfGoogleFonts.notoSansArabicRegular()
+          : await PdfGoogleFonts.notoSansRegular();
+      final boldFont = isRtl
+          ? await PdfGoogleFonts.notoSansArabicBold()
+          : await PdfGoogleFonts.notoSansBold();
+      final fallbackFonts = <pw.Font>[];
+      try {
+        fallbackFonts.add(await PdfGoogleFonts.notoSansArabicRegular());
+      } catch (_) {}
+      try {
+        if (app.settings.languageCode == 'hi') {
+          fallbackFonts.add(await PdfGoogleFonts.notoSansDevanagariRegular());
+        } else if (app.settings.languageCode == 'bn') {
+          fallbackFonts.add(await PdfGoogleFonts.notoSansBengaliRegular());
+        } else if (app.settings.languageCode == 'ja') {
+          fallbackFonts.add(await PdfGoogleFonts.notoSansJPRegular());
+        } else if (app.settings.languageCode == 'zh') {
+          fallbackFonts.add(await PdfGoogleFonts.notoSansSCRegular());
+        }
+      } catch (_) {}
+      pdfTheme = pw.ThemeData.withFont(
+        base: baseFont,
+        bold: boldFont,
+        fontFallback: fallbackFonts,
+      );
+    } catch (_) {
+      // Fallback to built-in Helvetica if offline and font is not yet cached.
+    }
+
+    final doc = pw.Document(theme: pdfTheme);
 
     final fromStart = DateTime(from.year, from.month, from.day);
     final toEnd = DateTime(to.year, to.month, to.day, 23, 59, 59);
@@ -99,6 +132,7 @@ class PdfReportService {
     doc.addPage(
       pw.MultiPage(
         pageFormat: PdfPageFormat.a4,
+        textDirection: isRtl ? pw.TextDirection.rtl : pw.TextDirection.ltr,
         margin: const pw.EdgeInsets.all(32),
         header: (context) => pw.Container(
           margin: const pw.EdgeInsets.only(bottom: 16),

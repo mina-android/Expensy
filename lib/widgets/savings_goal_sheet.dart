@@ -2,7 +2,7 @@
 // note: Bottom-sheet form for creating and editing savings goals with target amount, deadline, icon, and accent color.
 // Follows Material 3 and AMOLED surface conventions via popupSurfaceColor(cs) and semantic constants.
 // All state mutations and queries route through AppProvider to preserve UI-DB decoupling.
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import '../theme/app_theme.dart';
 import 'shared_widgets.dart';
 import 'package:provider/provider.dart';
@@ -95,7 +95,10 @@ class _SavingsGoalSheetState extends State<SavingsGoalSheet> {
   Future<void> _save() async {
     setState(() => _submitted = true);
     final name = _nameCtrl.text.trim();
-    final amount = double.tryParse(_amountCtrl.text.replaceAll(',', '')) ?? 0.0;
+    final rawAmt = _amountCtrl.text.replaceAll(',', '').trim();
+    final amount = ExpressionEvaluator.evaluate(rawAmt) ??
+        double.tryParse(rawAmt) ??
+        0.0;
     if (name.isEmpty || amount <= 0) return;
 
     final app = context.read<AppProvider>();
@@ -244,14 +247,18 @@ class _SavingsGoalSheetState extends State<SavingsGoalSheet> {
                 controller: _dateCtrl,
                 readOnly: true,
                 onTap: () async {
+                  final now = DateTime.now();
+                  final today = DateTime(now.year, now.month, now.day);
                   final initial = _dateCtrl.text.isNotEmpty
-                      ? DateTime.tryParse(_dateCtrl.text) ?? DateTime.now()
-                      : DateTime.now();
+                      ? DateTime.tryParse(_dateCtrl.text) ?? today
+                      : today;
+                  final initialDay = DateTime(initial.year, initial.month, initial.day);
+                  final safeFirst = initialDay.isBefore(today) ? initialDay : today;
                   final res = await showDatePicker(
                     context: context,
-                    initialDate: initial,
-                    firstDate: DateTime.now(),
-                    lastDate: DateTime.now().add(const Duration(days: 36500)),
+                    initialDate: initialDay,
+                    firstDate: safeFirst,
+                    lastDate: today.add(const Duration(days: 36500)),
                   );
                   if (res != null) {
                     setState(() {

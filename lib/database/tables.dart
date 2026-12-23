@@ -344,3 +344,45 @@ class Certificates extends Table {
   @override
   String get tableName => 'certificates';
 }
+
+@DataClassName('LendedPaymentEntry')
+class LendedPayments extends Table {
+  TextColumn get id => text().named('id')();
+  TextColumn get lendedId => text().named('lended_id')();
+  RealColumn get amount => real().named('amount')();
+  TextColumn get currency => text().named('currency').withDefault(const Constant(''))();
+  TextColumn get accountId => text().named('account_id').nullable()();
+  TextColumn get date => text().named('date')();
+  TextColumn get note => text().named('note').withDefault(const Constant(''))();
+
+  @override
+  Set<Column> get primaryKey => {id};
+
+  @override
+  String get tableName => 'lended_payments';
+}
+
+@DataClassName('InvoiceEntry')
+class Invoices extends Table {
+  TextColumn get id => text().named('id')();
+  TextColumn get title => text().named('title')();
+  TextColumn get vendor => text().named('vendor').withDefault(const Constant(''))();
+  RealColumn get amount => real().named('amount').withDefault(const Constant(0.0))();
+  TextColumn get currency => text().named('currency').withDefault(const Constant('EGP'))();
+  TextColumn get purchaseDate => text().named('purchase_date')();
+  IntColumn get warrantyMonths => integer().named('warranty_months').nullable()();
+  TextColumn get warrantyEndDate => text().named('warranty_end_date').nullable()();
+  IntColumn get warrantyReminderEnabled =>
+      integer().named('warranty_reminder_enabled').withDefault(const Constant(0))();
+  TextColumn get categoryTag => text().named('category_tag').withDefault(const Constant(''))();
+  TextColumn get notes => text().named('notes').withDefault(const Constant(''))();
+  TextColumn get filePaths => text().named('file_paths').withDefault(const Constant('[]'))();
+  TextColumn get mimeType => text().named('mime_type').withDefault(const Constant('image/jpeg'))();
+  TextColumn get createdAt => text().named('created_at')();
+
+  @override
+  Set<Column> get primaryKey => {id};
+
+  @override
+  String get tableName => 'invoices';
+}

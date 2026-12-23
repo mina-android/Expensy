@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 import 'package:intl/intl.dart';
 import '../models/models.dart';
@@ -58,7 +58,7 @@ class _LoansScreenState extends State<LoansScreen> {
                   FintechSummaryChip(
                     label: l10n.loans_outstandingDebt,
                     value: formatAmount(app.totalOutstandingLoanDebt, cur),
-                    color: const Color(0xFF4A148C),
+                    color: loanAccentColor(Theme.of(context).brightness),
                   ),
                   const SizedBox(width: 8),
                   FintechSummaryChip(

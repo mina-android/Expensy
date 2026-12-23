@@ -6,6 +6,18 @@ import '../database/app_database.dart';
 import '../models/models.dart';
 import 'exchange_rate_service.dart';
 
+class AutoPayBatchResult {
+  final List<String> processedIds;
+  final List<CompletedInstallmentCelebration> completedInstallments;
+  final Set<String> blockedIds;
+
+  const AutoPayBatchResult({
+    this.processedIds = const [],
+    this.completedInstallments = const [],
+    this.blockedIds = const {},
+  });
+}
+
 class RecurringPaymentProcessor {
   final AppDatabase db;
   static const _uuid = Uuid();
@@ -15,7 +27,7 @@ class RecurringPaymentProcessor {
   /// Checks if a payment is due based on nextDate, endDate, and autoPayTime.
   static bool isPaymentDue(RecurringPayment r, DateTime now) {
     if (!r.autoPayEnabled) return false;
-    if (r.endDate != null && r.nextDate.isAfter(r.endDate!)) return false;
+    if (r.isEnded || r.isInstallmentEnded) return false;
 
     final today = DateTime(now.year, now.month, now.day);
     final dueDate = DateTime(r.nextDate.year, r.nextDate.month, r.nextDate.day);
@@ -48,21 +60,26 @@ class RecurringPaymentProcessor {
 
   /// Processes all due recurring payments with auto-pay enabled.
   /// Runs inside a database transaction per payment for idempotency and atomicity.
-  /// Handles debit-card balance redirection to parent bank account.
-  Future<List<String>> processDuePayments({
+  /// Handles debit-card balance redirection to parent bank account and auto-deletes
+  /// completed expense installments while preserving their logged transactions.
+  Future<AutoPayBatchResult> processDuePaymentsBatch({
     DateTime? nowOverride,
     String defaultCurrency = 'EGP',
   }) async {
     final now = nowOverride ?? DateTime.now();
     final recurringList = await db.getRecurring();
     final accountsList = await db.getAccounts();
+    final categoriesList = await db.getCategories();
     final processedIds = <String>[];
+    final completedInstallments = <CompletedInstallmentCelebration>[];
+    final blockedIds = <String>{};
 
-    // Build account lookup
     final accountMap = {for (final a in accountsList) a.id: a};
+    final catMap = {for (final c in categoriesList) c.id: c};
 
     for (var r in recurringList) {
       if (!r.autoPayEnabled) continue;
+      if (r.isEnded || r.isInstallmentEnded) continue;
 
       int catchUpCycles = 0;
       const maxCycles = 24;
@@ -74,7 +91,10 @@ class RecurringPaymentProcessor {
 
         if (r.isTransfer) {
           final toId = r.toAccountId;
-          if (toId == null || toId.isEmpty || toId == r.accountId) break;
+          if (toId == null || toId.isEmpty || toId == r.accountId) {
+            blockedIds.add(r.id);
+            break;
+          }
 
           final fromAcc = accountMap[r.accountId];
           final toAcc = accountMap[toId];
@@ -90,7 +110,10 @@ class RecurringPaymentProcessor {
                   toAcc.linkedAccountId!.isNotEmpty)
               ? toAcc.linkedAccountId!
               : toId;
-          if (fromBalId == toBalId) break;
+          if (fromBalId == toBalId) {
+            blockedIds.add(r.id);
+            break;
+          }
 
           final fromBalAcc = accountMap[fromBalId] ?? fromAcc;
           final toBalAcc = accountMap[toBalId] ?? toAcc;
@@ -111,7 +134,7 @@ class RecurringPaymentProcessor {
             }
           }
           if (creditAmount == null || creditAmount <= 0) {
-            // Skip cross-currency auto-pay when no target amount or rates exist.
+            blockedIds.add(r.id);
             break;
           }
 
@@ -176,7 +199,7 @@ class RecurringPaymentProcessor {
           });
 
           if (!didPay) {
-            r = r.copyWith(nextDate: r.calcNextDate());
+            blockedIds.add(r.id);
             break;
           }
 
@@ -184,7 +207,7 @@ class RecurringPaymentProcessor {
           r = updatedR;
           catchUpCycles++;
 
-          if (r.endDate != null && r.nextDate.isAfter(r.endDate!)) break;
+          if (r.isEnded) break;
           continue;
         }
 
@@ -222,6 +245,8 @@ class RecurringPaymentProcessor {
           nextDate: r.calcNextDate(),
           paidPayments: r.paidPayments + 1,
         );
+        final isCompletedInstallment =
+            updatedR.isInstallment && updatedR.isInstallmentEnded;
 
         final historyEntry = RecurringHistoryEntry(
           id: _uuid.v4(),
@@ -243,14 +268,18 @@ class RecurringPaymentProcessor {
             return false;
           }
           await db.applyTransactionWithBalance(tx, balanceDelta);
-          await db.insertRecurringHistory(historyEntry);
-          await db.updateRecurring(updatedR);
+          if (isCompletedInstallment) {
+            await db.deleteRecurring(r.id);
+            await db.deleteRecurringHistoryFor(r.id);
+          } else {
+            await db.insertRecurringHistory(historyEntry);
+            await db.updateRecurring(updatedR);
+          }
           return true;
         });
 
         if (!didPay) {
-          // If already paid by another runner, step cursor and break/continue
-          r = r.copyWith(nextDate: r.calcNextDate());
+          blockedIds.add(r.id);
           break;
         }
 
@@ -258,11 +287,42 @@ class RecurringPaymentProcessor {
         r = updatedR;
         catchUpCycles++;
 
-        if (r.endDate != null && r.nextDate.isAfter(r.endDate!)) break;
+        if (isCompletedInstallment) {
+          final catColor = catMap[r.categoryId]?.colorValue ?? 0xFF2E7D32;
+          final totalCount = r.totalPayments ?? r.paidPayments;
+          completedInstallments.add(CompletedInstallmentCelebration(
+            recurringId: r.id,
+            name: r.name,
+            totalPaid: r.paidPayments * r.amount,
+            totalPayments: totalCount,
+            currency: resolvedCurrency,
+            categoryColorValue: catColor,
+            completedAt: now,
+          ));
+          break;
+        }
+
+        if (r.isEnded) break;
       }
     }
 
-    return processedIds;
+    return AutoPayBatchResult(
+      processedIds: processedIds,
+      completedInstallments: completedInstallments,
+      blockedIds: blockedIds,
+    );
+  }
+
+  /// Backward-compatible wrapper returning processed recurring IDs.
+  Future<List<String>> processDuePayments({
+    DateTime? nowOverride,
+    String defaultCurrency = 'EGP',
+  }) async {
+    final result = await processDuePaymentsBatch(
+      nowOverride: nowOverride,
+      defaultCurrency: defaultCurrency,
+    );
+    return result.processedIds;
   }
 
   /// Checks whether a recurring history entry already exists on the calendar day

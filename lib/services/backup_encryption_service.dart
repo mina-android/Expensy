@@ -22,14 +22,15 @@ class BackupEncryptionService {
     return prefix == magicHeader;
   }
 
-  /// Encrypts plaintext [jsonStr] using [password] with PBKDF2 (100k rounds) + AES-GCM-256.
+  /// Encrypts raw binary [data] (e.g. a ZIP archive or UTF-8 JSON bytes) using
+  /// [password] with PBKDF2 (100k rounds) + AES-GCM-256.
   /// Binary format:
   /// [magicHeader: 14 bytes ASCII]
   /// [salt: 16 bytes]
   /// [nonce/iv: 12 bytes]
   /// [ciphertext + 16 bytes auth tag]
-  static Future<Uint8List> encrypt({
-    required String jsonStr,
+  static Future<Uint8List> encryptBytes({
+    required Uint8List data,
     required String password,
   }) async {
     final saltKey = await _aesGcm.newSecretKey();
@@ -39,9 +40,8 @@ class BackupEncryptionService {
       nonce: salt,
     );
 
-    final clearBytes = utf8.encode(jsonStr);
     final secretBox = await _aesGcm.encrypt(
-      clearBytes,
+      data,
       secretKey: derivedSecretKey,
     );
 
@@ -56,8 +56,19 @@ class BackupEncryptionService {
     return builder.takeBytes();
   }
 
-  /// Decrypts encrypted backup bytes using [password]. Throws [FormatException] if password or payload is invalid.
-  static Future<String> decrypt({
+  /// Encrypts plaintext [jsonStr] using [password] with PBKDF2 (100k rounds) + AES-GCM-256.
+  static Future<Uint8List> encrypt({
+    required String jsonStr,
+    required String password,
+  }) =>
+      encryptBytes(
+        data: Uint8List.fromList(utf8.encode(jsonStr)),
+        password: password,
+      );
+
+  /// Decrypts encrypted backup bytes into raw plaintext bytes using [password].
+  /// Throws [FormatException] if password or payload is invalid.
+  static Future<Uint8List> decryptBytes({
     required List<int> bytes,
     required String password,
   }) async {
@@ -79,7 +90,7 @@ class BackupEncryptionService {
     final nonce = bytes.sublist(offset, offset + 12);
     offset += 12;
 
-    final macLength = 16;
+    const macLength = 16;
     final cipherTextLength = bytes.length - offset - macLength;
     if (cipherTextLength <= 0) {
       throw const FormatException('Corrupted encrypted backup.');
@@ -104,10 +115,19 @@ class BackupEncryptionService {
         secretBox,
         secretKey: derivedSecretKey,
       );
-      return utf8.decode(decryptedBytes);
+      return Uint8List.fromList(decryptedBytes);
     } catch (_) {
       throw const FormatException(
           'Incorrect password or corrupted backup file.');
     }
+  }
+
+  /// Decrypts encrypted backup bytes into a UTF-8 string using [password].
+  static Future<String> decrypt({
+    required List<int> bytes,
+    required String password,
+  }) async {
+    final decrypted = await decryptBytes(bytes: bytes, password: password);
+    return utf8.decode(decrypted);
   }
 }

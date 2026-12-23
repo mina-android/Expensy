@@ -1,5 +1,5 @@
 // lib/theme/app_theme.dart
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/services.dart';
 import 'package:google_fonts/google_fonts.dart';
@@ -95,6 +95,21 @@ Color paceTierColor(double ratio) {
   if (ratio >= 0.85) return kWarningColor;
   return kSuccessColor;
 }
+
+/// High-contrast accent color for Loans across light, dark, and AMOLED themes.
+Color loanAccentColor(Brightness brightness) => brightness == Brightness.dark
+    ? const Color(0xFFCE93D8)
+    : const Color(0xFF6A1B9A);
+
+/// High-contrast warning color for Skip actions across light, dark, and AMOLED themes.
+Color skipWarningColor(Brightness brightness) => brightness == Brightness.dark
+    ? const Color(0xFFFFB74D)
+    : const Color(0xFF8C6200);
+
+/// High-contrast yellow/amber accent for Invoices across light, dark, and AMOLED themes.
+Color invoiceAccentColor(Brightness brightness) => brightness == Brightness.dark
+    ? const Color(0xFFFFD54F)
+    : const Color(0xFFD99B00);
 
 /// Standard subtle hairline border color across cards and containers.
 Color hairlineBorderColor(ColorScheme cs) =>
@@ -417,6 +432,11 @@ const List<CurrencyInfo> kCurrencies = [
   CurrencyInfo('EUR', '€', 'Euro'),
   CurrencyInfo('GBP', '£', 'British Pound'),
   CurrencyInfo('BRL', r'R$', 'Brazilian Real'),
+  CurrencyInfo('PEN', 'S/', 'Peruvian Sol'),
+  CurrencyInfo('MXN', r'MX$', 'Mexican Peso'),
+  CurrencyInfo('COP', r'COL$', 'Colombian Peso'),
+  CurrencyInfo('CLP', r'CLP$', 'Chilean Peso'),
+  CurrencyInfo('ARS', r'AR$', 'Argentine Peso'),
   CurrencyInfo('CAD', r'C$', 'Canadian Dollar'),
   CurrencyInfo('AUD', r'A$', 'Australian Dollar'),
   CurrencyInfo('EGP', 'EGP', 'Egyptian Pound'),
@@ -481,16 +501,65 @@ CurrencyInfo currencyInfo(String code) => kCurrencies
     .firstWhere((c) => c.code == code, orElse: () => kCurrencies.first);
 
 final Map<String, NumberFormat> _numberFormatCache = {};
+String _activeNumberFormat = 'standard'; // 'standard' | 'whole' | 'compact'
+String _activeDateFormat = 'system';     // 'system' | 'dd/MM/yyyy' | 'MM/dd/yyyy' | 'yyyy-MM-dd'
+
+void setNumberFormatConfig(String format) {
+  if (_activeNumberFormat == format) return;
+  _activeNumberFormat = format;
+  _numberFormatCache.clear();
+}
+
+void setDateFormatConfig(String format) {
+  _activeDateFormat = format;
+}
+
+String get activeDateFormat => _activeDateFormat;
+
+/// Formats a [DateTime] according to the user's configured date format preference.
+String formatAppDate(DateTime date, {bool includeTime = false}) {
+  final String pattern;
+  switch (_activeDateFormat) {
+    case 'dd/MM/yyyy':
+      pattern = includeTime ? 'dd/MM/yyyy · HH:mm' : 'dd/MM/yyyy';
+      break;
+    case 'MM/dd/yyyy':
+      pattern = includeTime ? 'MM/dd/yyyy · HH:mm' : 'MM/dd/yyyy';
+      break;
+    case 'yyyy-MM-dd':
+      pattern = includeTime ? 'yyyy-MM-dd · HH:mm' : 'yyyy-MM-dd';
+      break;
+    default:
+      pattern = includeTime ? 'MMM dd, yyyy · HH:mm' : 'd MMM yyyy';
+      break;
+  }
+  return DateFormat(
+    pattern,
+    _activeDateFormat == 'system' ? null : 'en_US',
+  ).format(date);
+}
 
 String formatAmount(double amount, String code) {
   final info = currencyInfo(code);
-  final fmt = _numberFormatCache.putIfAbsent(
-    code,
-    () => NumberFormat.currency(
-      symbol: '${info.symbol} ',
-      decimalDigits: 2,
-    ),
-  );
+  final fmt = _numberFormatCache.putIfAbsent(code, () {
+    switch (_activeNumberFormat) {
+      case 'whole':
+        return NumberFormat.currency(
+          symbol: '${info.symbol} ',
+          decimalDigits: 0,
+        );
+      case 'compact':
+        return NumberFormat.compactCurrency(
+          symbol: '${info.symbol} ',
+          decimalDigits: 1,
+        );
+      default:
+        return NumberFormat.currency(
+          symbol: '${info.symbol} ',
+          decimalDigits: 2,
+        );
+    }
+  });
   return fmt.format(amount);
 }
 
@@ -509,6 +578,16 @@ const List<Color> kChartFallbackPalette = [
   Color(0xFF283593), // Indigo
   Color(0xFF558B2F), // Lime
 ];
+
+/// Returns each category's exact configured [colorValue] without hue substitution
+/// or lightness clamping. Falls back to [kChartFallbackPalette] only when null.
+List<Color> exactCategoryChartColors(List<int?> colorValues) {
+  int fallbackIdx = 0;
+  return colorValues.map((val) {
+    if (val != null) return Color(val);
+    return kChartFallbackPalette[fallbackIdx++ % kChartFallbackPalette.length];
+  }).toList();
+}
 
 /// Resolves visually distinct, surface-contrast-safe colors for category charts,
 /// prioritizing each category's configured [colorValue] so chart slices match

@@ -2,7 +2,7 @@
 // All state mutations and queries route through AppProvider to preserve UI-DB decoupling.
 // Follows Material 3 and AMOLED surface conventions via popupSurfaceColor(cs) and semantic constants.
 // lib/screens/insights_screen.dart
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import '../l10n/app_localizations.dart';
 import 'package:provider/provider.dart';
 import 'package:fl_chart/fl_chart.dart';
@@ -356,7 +356,7 @@ class _InsightsScreenState extends State<InsightsScreen> {
                 onTap: () {
                   AppHaptics.tap(context);
                   Navigator.of(context).push(
-                    MaterialPageRoute(builder: (_) => const WrappedScreen()),
+                    ExpensyRoute(builder: (_) => const WrappedScreen()),
                   );
                 },
                 child: Container(
@@ -664,11 +664,10 @@ class _InsightsScreenState extends State<InsightsScreen> {
           if (topCats.isNotEmpty) ...[
             _SectionLabel(label: l10n.insights_topSpendingCategories),
             Builder(builder: (context) {
-              final topChartColors = resolveCategoryChartColors(
+              final topChartColors = exactCategoryChartColors(
                 topCats
                     .map((e) => app.categoryById(e.key)?.colorValue)
                     .toList(),
-                cs,
               );
               return Container(
                 decoration: BoxDecoration(
@@ -697,13 +696,18 @@ class _InsightsScreenState extends State<InsightsScreen> {
                               final color = topChartColors[i];
                               return PieChartSectionData(
                                 value: e.value,
-                                title:
-                                    '${(e.value / thisExp * 100).toStringAsFixed(0)}%',
+                                title: thisExp > 0
+                                    ? '${(e.value / thisExp * 100).toStringAsFixed(0)}%'
+                                    : '0%',
                                 radius: 50,
-                                titleStyle: const TextStyle(
+                                titleStyle: TextStyle(
                                     fontSize: 12,
                                     fontWeight: FontWeight.bold,
-                                    color: Colors.white),
+                                    color: ThemeData.estimateBrightnessForColor(
+                                                color) ==
+                                            Brightness.dark
+                                        ? Colors.white
+                                        : Colors.black87),
                                 color: color,
                               );
                             }).toList(),
@@ -981,7 +985,10 @@ class _InsightsScreenState extends State<InsightsScreen> {
                   Expanded(child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                    Text(biggestTx.description,
+                    Text(
+                        biggestTx.description.trim().isNotEmpty
+                            ? biggestTx.description
+                            : app.categoryDisplayName(biggestTx.categoryId),
                         style: const TextStyle(
                             fontWeight: FontWeight.w700, fontSize: 14)),
                     Text(
@@ -1145,7 +1152,11 @@ class _InsightsScreenState extends State<InsightsScreen> {
                           Builder(builder: (context) {
                             final spots = <FlSpot>[];
                             for (int i = 0; i < app.netWorthSnapshots.length; i++) {
-                              spots.add(FlSpot(i.toDouble(), app.netWorthSnapshots[i].netWorth));
+                              final snap = app.netWorthSnapshots[i];
+                              spots.add(FlSpot(
+                                i.toDouble(),
+                                app.convertToMain(snap.netWorth, snap.currency),
+                              ));
                             }
                             // Append live point to show immediate changes
                             spots.add(FlSpot(app.netWorthSnapshots.length.toDouble(), liveNetWorth));

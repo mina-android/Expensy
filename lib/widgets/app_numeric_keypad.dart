@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import '../theme/app_theme.dart';
 import '../utils/haptics.dart';
 
@@ -374,7 +374,7 @@ class AppNumericKeypad extends StatelessWidget {
 
   Widget _buildKeyButton(BuildContext context, String key) {
     final cs = Theme.of(context).colorScheme;
-    final isAmoled = Theme.of(context).scaffoldBackgroundColor == Colors.black;
+    final isAmoled = isAmoledSurface(cs);
 
     // Determine button style
     Color bgColor;

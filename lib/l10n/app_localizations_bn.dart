@@ -1486,7 +1486,7 @@ class AppLocalizationsBn extends AppLocalizations {
   String get backup_createBackup => 'ব্যাকআপ তৈরি করুন';
 
   @override
-  String get backup_saveAsJson => 'JSON হিসেবে সংরক্ষণ';
+  String get backup_saveAsJson => 'ZIP আর্কাইভ হিসেবে সংরক্ষণ করুন';
 
   @override
   String get backup_exportsAllAppDataToA =>
@@ -1496,7 +1496,7 @@ class AppLocalizationsBn extends AppLocalizations {
   String get backup_restoreBackup_ => 'ব্যাকআপ পুনরুদ্ধার';
 
   @override
-  String get backup_loadFromJson => 'JSON থেকে লোড করুন';
+  String get backup_loadFromJson => 'ব্যাকআপ থেকে পুনরুদ্ধার করুন';
 
   @override
   String get backup_picksABackupFileAndR =>
@@ -1748,7 +1748,7 @@ class AppLocalizationsBn extends AppLocalizations {
 
   @override
   String get onboarding_loadAPreviouslySaved =>
-      'আগে সংরক্ষিত Expensy JSON ফাইল লোড করুন';
+      'আগে সংরক্ষিত Expensy ব্যাকআপ ফাইল লোড করুন';
 
   @override
   String get onboarding_or => 'অথবা';
@@ -3574,7 +3574,7 @@ class AppLocalizationsBn extends AppLocalizations {
 
   @override
   String get backup_selectiveBackupDesc =>
-      'JSON হিসেবে রপ্তানি করার জন্য আর্থিক তথ্যের বিভাগগুলো বেছে নিন।';
+      'যে আর্থিক ডেটাগুলো ব্যাকআপ আর্কাইভে এক্সপোর্ট করতে চান তা নির্বাচন করুন।';
 
   @override
   String get backup_selectedRestoredSuccess =>

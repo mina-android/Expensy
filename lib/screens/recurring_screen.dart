@@ -2,7 +2,7 @@
 // All state mutations and queries route through AppProvider to preserve UI-DB decoupling.
 // Follows Material 3 and AMOLED surface conventions via popupSurfaceColor(cs) and semantic constants.
 // lib/screens/recurring_screen.dart
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import '../utils/snackbar.dart';
 import '../l10n/app_localizations.dart';
 import 'package:provider/provider.dart';
@@ -14,6 +14,7 @@ import '../widgets/shared_widgets.dart';
 import '../widgets/fintech_components.dart';
 import '../services/notification_service.dart';
 import '../utils/haptics.dart';
+import '../widgets/installment_completed_dialog.dart';
 import 'recurring_detail_screen.dart';
 import '../utils/nav_metrics.dart';
 
@@ -35,6 +36,115 @@ class _RecurringScreenState extends State<RecurringScreen> {
   List<RecurringPayment>? _cachedRecurring;
   String? _cachedExpenseSubFilter;
   int? _cachedTabIndex;
+  String? _cachedSortBy;
+
+  double _freqDays(RecurringPayment r) {
+    final v = r.freqVal <= 0 ? 1 : r.freqVal;
+    switch (r.freqUnit.toLowerCase()) {
+      case 'days':
+      case 'day':
+        return v.toDouble();
+      case 'weeks':
+      case 'week':
+        return v * 7.0;
+      case 'years':
+      case 'year':
+        return v * 365.0;
+      default:
+        return v * 30.44;
+    }
+  }
+
+  void _sortShown(AppProvider app, String sortBy) {
+    double normAmount(RecurringPayment r) {
+      final cur = app.accountById(r.accountId)?.currency ?? app.settings.currency;
+      return app.convertToMain(r.amount, cur);
+    }
+
+    switch (sortBy) {
+      case 'due_desc':
+        _shown.sort((a, b) => b.nextDate.compareTo(a.nextDate));
+        break;
+      case 'amount_desc':
+        _shown.sort((a, b) => normAmount(b).compareTo(normAmount(a)));
+        break;
+      case 'amount_asc':
+        _shown.sort((a, b) => normAmount(a).compareTo(normAmount(b)));
+        break;
+      case 'frequency':
+        _shown.sort((a, b) => _freqDays(a).compareTo(_freqDays(b)));
+        break;
+      case 'name_asc':
+        _shown.sort(
+            (a, b) => a.name.toLowerCase().compareTo(b.name.toLowerCase()));
+        break;
+      default: // due_asc
+        _shown.sort((a, b) => a.nextDate.compareTo(b.nextDate));
+        break;
+    }
+  }
+
+  void _showSortSheet(BuildContext context, AppProvider app, Color accent) {
+    final current = app.settings.recurringSortBy;
+    final options = const [
+      ('due_asc', 'Next Due (Soonest first)', Icons.schedule_rounded),
+      ('due_desc', 'Next Due (Latest first)', Icons.history_toggle_off_rounded),
+      ('amount_desc', 'Amount (High → Low)', Icons.arrow_downward_rounded),
+      ('amount_asc', 'Amount (Low → High)', Icons.arrow_upward_rounded),
+      ('frequency', 'Frequency (Daily → Yearly)', Icons.repeat_rounded),
+      ('name_asc', 'Name (A → Z)', Icons.sort_by_alpha_rounded),
+    ];
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      builder: (ctx) => SheetShell(
+        showHandle: true,
+        title: 'Sort Recurring Payments',
+        children: [
+          for (final opt in options) ...[
+            Builder(builder: (_) {
+              final sel = current == opt.$1;
+              return Padding(
+                padding: const EdgeInsets.only(bottom: 8),
+                child: ListTile(
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(16),
+                    side: BorderSide(
+                      color: sel
+                          ? accent.withValues(alpha: 0.5)
+                          : Colors.transparent,
+                    ),
+                  ),
+                  tileColor: sel
+                      ? accent.withValues(alpha: 0.14)
+                      : Theme.of(ctx)
+                          .colorScheme
+                          .surfaceContainerHigh
+                          .withValues(alpha: 0.35),
+                  leading: Icon(opt.$3, color: sel ? accent : null),
+                  title: Text(
+                    opt.$2,
+                    style: TextStyle(
+                      fontWeight: sel ? FontWeight.w800 : FontWeight.w600,
+                      color: sel ? accent : null,
+                    ),
+                  ),
+                  trailing: sel
+                      ? Icon(Icons.check_circle_rounded, color: accent)
+                      : null,
+                  onTap: () {
+                    AppHaptics.tap(ctx, HapticStrength.selection);
+                    app.updateSetting('recurringSortBy', opt.$1);
+                    Navigator.pop(ctx);
+                  },
+                ),
+              );
+            }),
+          ],
+        ],
+      ),
+    );
+  }
 
   List<RecurringPayment> _expenses = [];
   List<RecurringPayment> _incomes = [];
@@ -47,7 +157,7 @@ class _RecurringScreenState extends State<RecurringScreen> {
   double _monthly(List<RecurringPayment> list, AppProvider app) {
     double t = 0;
     for (final r in list) {
-      if (r.isInstallment && r.isInstallmentEnded) continue;
+      if (r.isEnded || r.isInstallmentEnded || r.freqVal <= 0) continue;
       final accCur = app.accountById(r.accountId)?.currency ?? app.settings.currency;
       final amt = app.convertToMain(r.amount, accCur);
       switch (r.freqUnit) {
@@ -70,23 +180,29 @@ class _RecurringScreenState extends State<RecurringScreen> {
 
   // Helper method `_computeData`: handles user action or computes derived UI state.
   void _computeData(AppProvider app) {
+    final sortBy = app.settings.recurringSortBy;
     if (identical(_cachedRecurring, app.recurring) &&
         _cachedExpenseSubFilter == _expenseSubFilter &&
-        _cachedTabIndex == _tabIndex) {
+        _cachedTabIndex == _tabIndex &&
+        _cachedSortBy == sortBy) {
       return;
     }
     _cachedRecurring = app.recurring;
     _cachedExpenseSubFilter = _expenseSubFilter;
     _cachedTabIndex = _tabIndex;
+    _cachedSortBy = sortBy;
 
     _expenses = app.recurring.where((r) => r.paymentType == 'expense').toList();
     _incomes = app.recurring.where((r) => r.paymentType == 'income').toList();
     _transfers = app.recurring.where((r) => r.isTransfer).toList();
     _filteredExpenses =
         _expenses.where((r) => r.recurringType == _expenseSubFilter).toList();
-    _shown = _tabIndex == 0
-        ? _filteredExpenses
-        : (_tabIndex == 1 ? _incomes : _transfers);
+    _shown = List<RecurringPayment>.from(
+      _tabIndex == 0
+          ? _filteredExpenses
+          : (_tabIndex == 1 ? _incomes : _transfers),
+    );
+    _sortShown(app, sortBy);
     _m = _monthly(_shown, app);
   }
 
@@ -115,6 +231,15 @@ class _RecurringScreenState extends State<RecurringScreen> {
             subtitle: l10n.recurring_subtitleCount(
               _expenses.length + _incomes.length + _transfers.length,
             ),
+            actions: [
+              FintechCircleButton(
+                icon: Icons.sort_rounded,
+                tooltip: 'Sort',
+                color: tabPurple.withValues(alpha: isDark ? 0.2 : 0.12),
+                iconColor: tabPurple,
+                onPressed: () => _showSortSheet(context, app, tabPurple),
+              ),
+            ],
           ),
 
           // ── Elevated Committed Cash Flow Hero Card ──────────────────
@@ -204,7 +329,7 @@ class _RecurringScreenState extends State<RecurringScreen> {
                     children: [
                       Row(
                         children: [
-                          const Icon(Icons.arrow_downward_rounded, size: 14, color: kDangerColor),
+                          const Icon(Icons.arrow_upward_rounded, size: 14, color: kDangerColor),
                           const SizedBox(width: 4),
                           Text(
                             '${l10n.home_expenses}: ${fmt(monthlyExpenses)}',
@@ -214,7 +339,7 @@ class _RecurringScreenState extends State<RecurringScreen> {
                       ),
                       Row(
                         children: [
-                          const Icon(Icons.arrow_upward_rounded, size: 14, color: kSuccessColor),
+                          const Icon(Icons.arrow_downward_rounded, size: 14, color: kSuccessColor),
                           const SizedBox(width: 4),
                           Text(
                             '${l10n.home_income}: ${fmt(monthlyIncomes)}',
@@ -240,12 +365,12 @@ class _RecurringScreenState extends State<RecurringScreen> {
                 FintechSegmentItem<int>(
                   value: 0,
                   label: l10n.recurring_expenses(_expenses.length.toString()),
-                  icon: Icons.arrow_downward_rounded,
+                  icon: Icons.arrow_upward_rounded,
                 ),
                 FintechSegmentItem<int>(
                   value: 1,
                   label: l10n.recurring_incomeList(_incomes.length.toString()),
-                  icon: Icons.arrow_upward_rounded,
+                  icon: Icons.arrow_downward_rounded,
                 ),
                 FintechSegmentItem<int>(
                   value: 2,
@@ -304,23 +429,23 @@ class _RecurringScreenState extends State<RecurringScreen> {
               duration: const Duration(milliseconds: 200),
               child: _tabIndex == 0
                   ? _RecurringList(
-                      key: ValueKey('expenses_$_expenseSubFilter'),
-                      items: _filteredExpenses,
+                      key: ValueKey('expenses_${_expenseSubFilter}_${app.settings.recurringSortBy}'),
+                      items: _shown,
                       app: app,
                       fmt: fmt,
                       empty: l10n.recurring_noRecurringExpenses,
                     )
                   : _tabIndex == 1
                       ? _RecurringList(
-                          key: const ValueKey('incomes_list'),
-                          items: _incomes,
+                          key: ValueKey('incomes_list_${app.settings.recurringSortBy}'),
+                          items: _shown,
                           app: app,
                           fmt: fmt,
                           empty: l10n.recurring_noRecurringIncome,
                         )
                       : _RecurringList(
-                          key: const ValueKey('transfers_list'),
-                          items: _transfers,
+                          key: ValueKey('transfers_list_${app.settings.recurringSortBy}'),
+                          items: _shown,
                           app: app,
                           fmt: fmt,
                           empty: l10n.recurring_noRecurringTransfers,
@@ -665,29 +790,36 @@ class _RecurringCardState extends State<_RecurringCard> {
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
               decoration: BoxDecoration(
-                  color: overdue
-                      ? kDangerColor.withValues(alpha: 0.14)
-                      : kSuccessColor.withValues(alpha: 0.14),
+                  color: (r.isEnded || r.isInstallmentEnded)
+                      ? kSuccessColor.withValues(alpha: 0.14)
+                      : (overdue
+                          ? kDangerColor.withValues(alpha: 0.14)
+                          : kSuccessColor.withValues(alpha: 0.14)),
                   borderRadius: BorderRadius.circular(8)),
               child: Text(
-                overdue
-                    ? l10n.recurring_overdue
-                    : days == 0
-                        ? l10n.recurring_dueToday
-                        : l10n.recurring_dueInDays(days.toString()),
+                (r.isEnded || r.isInstallmentEnded)
+                    ? 'Completed'
+                    : (overdue
+                        ? l10n.recurring_overdue
+                        : days == 0
+                            ? l10n.recurring_dueToday
+                            : l10n.recurring_dueInDays(days.toString())),
                 style: TextStyle(
                     fontSize: 10,
                     fontWeight: FontWeight.w700,
-                    color: overdue
-                        ? kDangerColor
-                        : kSuccessColor),
+                    color: (r.isEnded || r.isInstallmentEnded)
+                        ? kSuccessColor
+                        : (overdue
+                            ? kDangerColor
+                            : kSuccessColor)),
               ),
             ),
             const Spacer(),
+            if (!r.isEnded && !r.isInstallmentEnded) ...[
             _Btn(
                 icon: Icons.skip_next_outlined,
                 label: l10n.recurring_skipBtn,
-                color: const Color(0xFF785900),
+                color: skipWarningColor(Theme.of(context).brightness),
                 onTap: () async {
                   final ok = await showDialog<bool>(
                       context: context,
@@ -696,12 +828,12 @@ class _RecurringCardState extends State<_RecurringCard> {
                               width: 48,
                               height: 48,
                               decoration: BoxDecoration(
-                                color: const Color(0xFF785900)
+                                color: skipWarningColor(Theme.of(context).brightness)
                                     .withValues(alpha: 0.12),
                                 shape: BoxShape.circle,
                               ),
-                              child: const Icon(Icons.skip_next_rounded,
-                                  color: Color(0xFF785900), size: 26),
+                              child: Icon(Icons.skip_next_rounded,
+                                  color: skipWarningColor(Theme.of(context).brightness), size: 26),
                             ),
                             title: Text(l10n.recurring_skipNextPayment,
                                 textAlign: TextAlign.center),
@@ -736,7 +868,8 @@ class _RecurringCardState extends State<_RecurringCard> {
                                     child: FilledButton(
                                       style: FilledButton.styleFrom(
                                         backgroundColor:
-                                            const Color(0xFF785900),
+                                            skipWarningColor(Theme.of(context).brightness),
+                                        foregroundColor: Colors.white,
                                         minimumSize:
                                             const Size.fromHeight(46),
                                         shape: RoundedRectangleBorder(
@@ -753,7 +886,19 @@ class _RecurringCardState extends State<_RecurringCard> {
                             ],
                           ));
                   if (ok == true && context.mounted) {
-                    await context.read<AppProvider>().skipNextRecurring(r);
+                    final res =
+                        await context.read<AppProvider>().skipNextRecurring(r);
+                    if (!context.mounted) return;
+                    if (res.celebration != null) {
+                      await InstallmentCompletedDialog.show(
+                          context, res.celebration!);
+                    } else {
+                      showAppSnackbar(
+                        context,
+                        l10n.recurring_paymentSkipped,
+                        onUndo: res.undo == null ? null : () => res.undo!(),
+                      );
+                    }
                   }
                 }),
             const SizedBox(width: 6),
@@ -763,11 +908,16 @@ class _RecurringCardState extends State<_RecurringCard> {
                 color: cs.primary,
                 onTap: () async {
                   try {
-                    await context.read<AppProvider>().markRecurringPaid(r);
+                    final celebration =
+                        await context.read<AppProvider>().markRecurringPaid(r);
+                    if (celebration != null && context.mounted) {
+                      await InstallmentCompletedDialog.show(context, celebration);
+                    }
                   } on RatesUnavailableException catch (e) {
                     if (context.mounted) showAppSnackbar(context, e.message);
                   }
                 }),
+            ],
             ]),
           ]),
         ),
@@ -829,11 +979,15 @@ class _RecurringSheetState extends State<_RecurringSheet> {
   final _freqCtrl = TextEditingController(text: '1');
   final _notesCtrl = TextEditingController();
 
+  static DateTime _dateOnly(DateTime d) => DateTime(d.year, d.month, d.day);
+
   String _payType = 'expense';
   String _recurringType = 'subscription';
   String _freqUnit = 'months';
-  DateTime _first = DateTime.now();
+  DateTime _first = _dateOnly(DateTime.now());
+  DateTime _nextDate = _dateOnly(DateTime.now());
   DateTime? _last;
+  String? _sheetError;
   String? _accountId;
   String? _toAccountId;
   String? _categoryId;
@@ -888,8 +1042,9 @@ class _RecurringSheetState extends State<_RecurringSheet> {
       _payType = e.paymentType;
       _recurringType = e.recurringType;
       _freqUnit = e.freqUnit;
-      _first = e.startDate;
-      _last = e.endDate;
+      _first = _dateOnly(e.startDate);
+      _nextDate = _dateOnly(e.nextDate);
+      _last = e.endDate != null ? _dateOnly(e.endDate!) : null;
       _accountId = e.accountId;
       _toAccountId = e.toAccountId;
       _categoryId = e.categoryId;
@@ -1019,12 +1174,15 @@ class _RecurringSheetState extends State<_RecurringSheet> {
     String? toAccId;
     double? toAmt;
     String catId;
+    final freq = int.tryParse(_freqCtrl.text.trim()) ?? 0;
+    if (freq <= 0) {
+      setState(() => _sheetError = 'Frequency must be at least 1.');
+      return;
+    }
+
     if (_payType == 'transfer') {
       if (_toAccountId == null || _toAccountId == _accountId) {
-        showAppSnackbar(
-          context,
-          l10n.presets_selectDifferentAccounts,
-        );
+        setState(() => _sheetError = l10n.presets_selectDifferentAccounts);
         return;
       }
       toAccId = _toAccountId;
@@ -1048,8 +1206,6 @@ class _RecurringSheetState extends State<_RecurringSheet> {
       return;
     }
 
-    final freq = int.tryParse(_freqCtrl.text) ?? 1;
-
     final r = RecurringPayment(
       id: isEdit ? widget.existing!.id : app.newId(),
       name: _nameCtrl.text.trim(),
@@ -1062,11 +1218,9 @@ class _RecurringSheetState extends State<_RecurringSheet> {
       recurringType: _payType == 'expense' ? _recurringType : 'subscription',
       freqVal: freq,
       freqUnit: _freqUnit,
-      startDate: _first,
-      nextDate: isEdit
-          ? (widget.existing!.startDate != _first ? _first : widget.existing!.nextDate)
-          : _first,
-      endDate: _last,
+      startDate: _dateOnly(_first),
+      nextDate: isEdit ? _dateOnly(_nextDate) : _dateOnly(_first),
+      endDate: _last != null ? _dateOnly(_last!) : null,
       paidPayments: isEdit ? widget.existing!.paidPayments : 0,
       reminderEnabled: _reminderEnabled,
       reminderTime: _reminderTimeStr,
@@ -1102,6 +1256,34 @@ class _RecurringSheetState extends State<_RecurringSheet> {
     return SheetShell(
       maxHeightFactor: 0.85,
       children: [
+          if (_sheetError != null) ...[
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+              margin: const EdgeInsets.only(bottom: 10),
+              decoration: BoxDecoration(
+                color: kDangerColor.withValues(alpha: 0.12),
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(color: kDangerColor.withValues(alpha: 0.35)),
+              ),
+              child: Row(
+                children: [
+                  const Icon(Icons.error_outline_rounded,
+                      size: 18, color: kDangerColor),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      _sheetError!,
+                      style: const TextStyle(
+                        fontSize: 12.5,
+                        color: kDangerColor,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
           Text(
               isEdit
                   ? l10n.recurring_editRecurring
@@ -1257,12 +1439,69 @@ class _RecurringSheetState extends State<_RecurringSheet> {
                   lastDate: DateTime(2140));
               if (p != null) {
                 setState(() {
-                  _first = p;
-                  if (_last != null && _last!.isBefore(p)) _last = null;
+                  _first = _dateOnly(p);
+                  if (!isEdit) _nextDate = _first;
+                  if (_last != null && _last!.isBefore(_first)) _last = null;
                 });
               }
             },
           ),
+          if (isEdit)
+            ListTile(
+              contentPadding: EdgeInsets.zero,
+              leading: Icon(Icons.event_repeat_rounded, color: cs.primary),
+              title: Text(
+                '${l10n.recurring_nextDueDate}: ${DateFormat('d MMM yyyy').format(_nextDate)}',
+                style: TextStyle(
+                  fontWeight: FontWeight.w700,
+                  color: cs.primary,
+                ),
+              ),
+              subtitle: const Text(
+                'Updates upcoming schedule & notification date',
+                style: TextStyle(fontSize: 11),
+              ),
+              onTap: () async {
+                final p = await showDatePicker(
+                    context: context,
+                    initialDate: _nextDate,
+                    firstDate: DateTime(2000),
+                    lastDate: DateTime(2140));
+                if (p != null) {
+                  setState(() {
+                    final oldNext = _nextDate;
+                    final newNext = _dateOnly(p);
+                    _nextDate = newNext;
+                    // For finite schedules, shift endDate proportionally to keep remaining count
+                    if (_last != null && newNext != oldNext) {
+                      final existing = widget.existing;
+                      final remaining = existing?.remainingPayments ?? 0;
+                      if (remaining > 0) {
+                        final freq = int.tryParse(_freqCtrl.text.trim()) ?? 1;
+                        final tmp = RecurringPayment(
+                          id: '',
+                          name: '',
+                          accountId: '',
+                          categoryId: '',
+                          amount: 0,
+                          freqVal: freq > 0 ? freq : 1,
+                          freqUnit: _freqUnit,
+                          startDate: newNext,
+                          nextDate: newNext,
+                        );
+                        DateTime cursor = newNext;
+                        for (int i = 1; i < remaining; i++) {
+                          cursor = tmp.advanceDateFrom(cursor, anchorDay: newNext.day);
+                        }
+                        _last = cursor;
+                      } else if (_last!.isBefore(newNext)) {
+                        _last = newNext;
+                      }
+                    }
+                  });
+                }
+              },
+            ),
           if ((_recurringType == 'installment' && _payType == 'expense') ||
               _payType == 'transfer')
             ListTile(
@@ -1339,7 +1578,7 @@ class _RecurringSheetState extends State<_RecurringSheet> {
                                   fontSize: 11,
                                   color: cs.onPrimaryContainer
                                       .withValues(alpha: 0.65))),
-                          Text(formatAmount(est * amt, app.settings.currency),
+                          Text(formatAmount(est * amt, selectedAcc?.currency ?? app.settings.currency),
                               style: TextStyle(
                                   fontSize: 18,
                                   fontWeight: FontWeight.w800,

@@ -1,6 +1,6 @@
 // lib/widgets/rounded_square_border.dart
 import 'dart:math';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// A [ShapeBorder] that renders as a rounded-corner square,
 /// centered within the provided bounding box.

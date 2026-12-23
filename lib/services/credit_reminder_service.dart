@@ -80,7 +80,7 @@ class CreditReminderService {
     );
   }
 
-  Future<void> scheduleReminder(Account acc) async {
+  Future<void> scheduleReminder(Account acc, {int leadDays = 2}) async {
     try {
       if (acc.type != 'credit' ||
           !acc.creditReminderEnabled ||
@@ -116,15 +116,15 @@ class CreditReminderService {
           scheduledDate: tzDate,
           notificationDetails: _buildDetails(),
           androidScheduleMode: AndroidScheduleMode.exactAllowWhileIdle,
-          payload: acc.id,
+          payload: 'credit:${acc.id}',
         );
       }
 
-      // 2. Early reminder (2 days before)
-      if (acc.creditEarlyReminderEnabled) {
+      // 2. Early reminder (leadDays before due date)
+      if (acc.creditEarlyReminderEnabled && leadDays > 0) {
         final advTzDate = nextMonthlyReminderTzDate(
           dueDay: acc.dueDay!,
-          daysBefore: 2,
+          daysBefore: leadDays,
           hour: hour,
           minute: minute,
         );
@@ -136,7 +136,7 @@ class CreditReminderService {
             scheduledDate: advTzDate,
             notificationDetails: _buildDetails(),
             androidScheduleMode: AndroidScheduleMode.exactAllowWhileIdle,
-            payload: acc.id,
+            payload: 'credit:${acc.id}',
           );
         }
       }
@@ -152,15 +152,23 @@ class CreditReminderService {
     } catch (_) {}
   }
 
-  Future<void> rescheduleAll(List<Account> accounts) async {
-    await _ensureInit();
-    for (final acc in accounts) {
-      if (acc.type == 'credit') {
-        await cancelReminder(acc.id);
-        if (acc.creditReminderEnabled) {
-          await scheduleReminder(acc);
+  Future<void> rescheduleAll(List<Account> accounts, {int leadDays = 2}) async {
+    try {
+      await _ensureInit();
+      if (!_initialized) return;
+      final pending = await _plugin.pendingNotificationRequests();
+      for (final req in pending) {
+        final inRange = req.id >= 1000000 && req.id <= 1799999;
+        final isPayload = (req.payload ?? '').startsWith('credit:');
+        if (inRange || isPayload) {
+          await _plugin.cancel(id: req.id);
         }
       }
-    }
+      for (final acc in accounts) {
+        if (acc.type == 'credit' && acc.creditReminderEnabled) {
+          await scheduleReminder(acc, leadDays: leadDays);
+        }
+      }
+    } catch (_) {}
   }
 }

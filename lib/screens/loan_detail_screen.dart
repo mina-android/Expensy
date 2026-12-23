@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 import 'package:intl/intl.dart';
 import '../models/models.dart';
@@ -117,14 +117,15 @@ class _LoanDetailScreenState extends State<LoanDetailScreen> {
                                   borderRadius: BorderRadius.circular(14)),
                             ),
                             onPressed: () async {
+                              final msg = l10n.common_itemDeleted(_loan.name);
                               Navigator.pop(c); // close dialog
-                              Navigator.pop(context); // go back to loans screen
                               final undo =
                                   await app.deleteLoanWithUndo(_loan.id);
                               if (context.mounted) {
+                                Navigator.pop(context); // go back to loans screen
                                 showAppSnackbar(
                                   context,
-                                  l10n.common_itemDeleted(_loan.name),
+                                  msg,
                                   onUndo: undo,
                                 );
                               }
@@ -589,7 +590,11 @@ class _LogPaymentSheetState extends State<_LogPaymentSheet> {
                   if (mounted) {
                     nav.pop();
                     messenger.showSnackBar(
-                      SnackBar(content: Text(msg)),
+                      SnackBar(
+                        content: Text(msg),
+                        behavior: SnackBarBehavior.floating,
+                        duration: const Duration(seconds: 3),
+                      ),
                     );
                   }
                 },

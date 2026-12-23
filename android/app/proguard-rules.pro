@@ -28,3 +28,12 @@
 -dontwarn com.simonbinder.sqlite3_flutter_libs.**
 -keep class net.sqlcipher.** { *; }
 -dontwarn net.sqlcipher.**
+
+# ML Kit Document Scanner & Offline Text Recognition
+-keep class com.google.mlkit.** { *; }
+-keep class com.google.android.gms.mlkit.** { *; }
+-dontwarn com.google.mlkit.**
+
+# Workmanager & SAF local plugins
+-keep class dev.fluttercommunity.workmanager.** { *; }
+-keep class com.ma.expensy.saf.** { *; }

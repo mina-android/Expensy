@@ -2,11 +2,14 @@
 // All state mutations and queries route through AppProvider to preserve UI-DB decoupling.
 // Follows Material 3 and AMOLED surface conventions via popupSurfaceColor(cs) and semantic constants.
 // lib/screens/settings_screen.dart
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../providers/app_provider.dart';
+import '../services/app_lock_service.dart';
+import 'app_lock_screen.dart';
 import '../utils/notification_permissions.dart';
+import '../utils/snackbar.dart';
 import '../theme/app_theme.dart';
 import '../widgets/shared_widgets.dart';
 import '../l10n/app_localizations.dart';
@@ -35,9 +38,15 @@ class SettingsScreen extends StatelessWidget {
       ),
       body: SafeArea(
           bottom: true,
-          child: ListView(
-            padding: const EdgeInsets.fromLTRB(16, 8, 16, 60),
-            children: [
+          child: ListTileTheme(
+            data: Theme.of(context).listTileTheme.copyWith(
+                  contentPadding:
+                      const EdgeInsets.symmetric(horizontal: 18, vertical: 6),
+                  minVerticalPadding: 10,
+                ),
+            child: ListView(
+              padding: const EdgeInsets.fromLTRB(16, 10, 16, 60),
+              children: [
               // ── Appearance ────────────────────────────────────────────────
               SectionHeader(title: l10n.settings_appearance),
               Container(
@@ -364,6 +373,114 @@ class SettingsScreen extends StatelessWidget {
                 ),
               ),
 
+              // ── Security & App Lock ──────────────────────────────────────
+              const SectionHeader(title: 'Security & App Lock'),
+              Container(
+                margin: const EdgeInsets.only(bottom: 16),
+                decoration: BoxDecoration(
+                  color: cs.surfaceContainer.withValues(alpha: isDark ? 0.45 : 0.65),
+                  borderRadius: BorderRadius.circular(20),
+                  border: Border.all(color: hairlineBorderColor(cs)),
+                ),
+                child: Column(children: [
+                  SwitchListTile.adaptive(
+                    shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(16)),
+                    secondary: Icon(Icons.lock_outline_rounded, color: cs.primary),
+                    title: const Text('App Lock (PIN / Biometrics)',
+                        style: TextStyle(fontWeight: FontWeight.w700, fontSize: 14)),
+                    subtitle: Text(
+                      s.appLockEnabled
+                          ? 'Protected with PIN${s.biometricUnlockEnabled ? " & biometrics" : ""}'
+                          : 'Require authentication when opening Expensy',
+                      style: TextStyle(
+                        fontSize: 12,
+                        color: cs.onSurface.withValues(alpha: 0.55),
+                      ),
+                    ),
+                    value: s.appLockEnabled,
+                    onChanged: (v) async {
+                      if (v) {
+                        final hasPin = await AppLockService().hasPin();
+                        if (!hasPin && context.mounted) {
+                          final pin = await showSetupPinDialog(context);
+                          if (pin == null) return;
+                          final saved = await AppLockService().setPin(pin);
+                          if (!saved) return;
+                        }
+                        app.updateSetting('appLockEnabled', true);
+                      } else {
+                        app.updateSetting('appLockEnabled', false);
+                      }
+                    },
+                  ),
+                  if (s.appLockEnabled) ...[
+                    const Divider(height: 1, indent: 16, endIndent: 16),
+                    ListTile(
+                      leading: Icon(Icons.pin_outlined, color: cs.primary),
+                      title: const Text('Change PIN',
+                          style: TextStyle(fontWeight: FontWeight.w600, fontSize: 14)),
+                      onTap: () async {
+                        final pin = await showSetupPinDialog(context);
+                        if (pin != null) {
+                          await AppLockService().setPin(pin);
+                          if (context.mounted) {
+                            showAppSnackbar(context, 'PIN updated.');
+                          }
+                        }
+                      },
+                    ),
+                    const Divider(height: 1, indent: 16, endIndent: 16),
+                    SwitchListTile.adaptive(
+                      secondary: Icon(Icons.fingerprint_rounded, color: cs.primary),
+                      title: const Text('Biometric Unlock',
+                          style: TextStyle(fontWeight: FontWeight.w600, fontSize: 14)),
+                      value: s.biometricUnlockEnabled,
+                      onChanged: (v) =>
+                          app.updateSetting('biometricUnlockEnabled', v),
+                    ),
+                    const Divider(height: 1, indent: 16, endIndent: 16),
+                    SwitchListTile.adaptive(
+                      secondary: Icon(Icons.visibility_off_outlined, color: cs.primary),
+                      title: const Text('Hide in Recent Apps',
+                          style: TextStyle(fontWeight: FontWeight.w600, fontSize: 14)),
+                      subtitle: Text(
+                        'Blanks screen preview in app switcher',
+                        style: TextStyle(
+                          fontSize: 11.5,
+                          color: cs.onSurface.withValues(alpha: 0.55),
+                        ),
+                      ),
+                      value: s.privacyScreenEnabled,
+                      onChanged: (v) =>
+                          app.updateSetting('privacyScreenEnabled', v),
+                    ),
+                    const Divider(height: 1, indent: 16, endIndent: 16),
+                    ListTile(
+                      leading: Icon(Icons.timer_outlined, color: cs.primary),
+                      title: const Text('Auto-Lock Timeout',
+                          style: TextStyle(fontWeight: FontWeight.w600, fontSize: 14)),
+                      trailing: AppDropdown<int>(
+                        value: const {0, 60, 300, 900}
+                                .contains(s.appLockTimeoutSeconds)
+                            ? s.appLockTimeoutSeconds
+                            : 0,
+                        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                        items: const [
+                          DropdownMenuItem(value: 0, child: Text('Immediately')),
+                          DropdownMenuItem(value: 60, child: Text('1 min')),
+                          DropdownMenuItem(value: 300, child: Text('5 min')),
+                          DropdownMenuItem(value: 900, child: Text('15 min')),
+                        ],
+                        onChanged: (v) {
+                          if (v != null) app.updateSetting('appLockTimeoutSeconds', v);
+                        },
+                      ),
+                    ),
+                  ],
+                ]),
+              ),
+
               // ── Preferences ───────────────────────────────────────────────
               SectionHeader(title: l10n.settings_preferences),
               Container(
@@ -386,7 +503,7 @@ class SettingsScreen extends StatelessWidget {
                               fontWeight: FontWeight.w700, fontSize: 14)),
                       trailing: AppDropdown<String>(
                         value: s.weekStart,
-                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
                         items: [
                           DropdownMenuItem(
                               value: 'monday',
@@ -504,7 +621,292 @@ class SettingsScreen extends StatelessWidget {
                         app.updateSetting('hapticsEnabled', v);
                       },
                     ),
+                    const Divider(height: 1, indent: 56),
+                    SwitchListTile.adaptive(
+                      secondary: Icon(Icons.view_agenda_outlined,
+                          color: cs.primary),
+                      title: const Text('Compact List Density',
+                          style: TextStyle(
+                              fontWeight: FontWeight.w700, fontSize: 14)),
+                      subtitle: const Text(
+                          'Tighter rows in Transactions & Recurring'),
+                      value: s.compactLists,
+                      onChanged: (v) {
+                        AppHaptics.tap(context, HapticStrength.selection);
+                        app.updateSetting('compactLists', v);
+                      },
+                    ),
+                    const Divider(height: 1, indent: 56),
+                    SwitchListTile.adaptive(
+                      secondary: Icon(Icons.auto_awesome_outlined,
+                          color: cs.primary),
+                      title: const Text('Smart Category Suggestions',
+                          style: TextStyle(
+                              fontWeight: FontWeight.w700, fontSize: 14)),
+                      subtitle: const Text(
+                          'Suggest past category when typing description'),
+                      value: s.smartCategorySuggestions,
+                      onChanged: (v) {
+                        AppHaptics.tap(context, HapticStrength.selection);
+                        app.updateSetting('smartCategorySuggestions', v);
+                      },
+                    ),
+                    const Divider(height: 1, indent: 56),
+                    SwitchListTile.adaptive(
+                      secondary: Icon(Icons.remove_red_eye_outlined,
+                          color: cs.primary),
+                      title: const Text('Auto-Mask Balances on Launch',
+                          style: TextStyle(
+                              fontWeight: FontWeight.w700, fontSize: 14)),
+                      subtitle: const Text(
+                          'Always start with balances hidden'),
+                      value: s.autoMaskOnLaunch,
+                      onChanged: (v) {
+                        AppHaptics.tap(context, HapticStrength.selection);
+                        app.updateSetting('autoMaskOnLaunch', v);
+                      },
+                    ),
                   ])),
+
+              // ── Display, Cycle & Behavior ────────────────────────────────
+              const SectionHeader(title: 'Display & Financial Cycle'),
+              Container(
+                margin: const EdgeInsets.only(bottom: 16),
+                decoration: BoxDecoration(
+                  color: cs.surfaceContainer.withValues(alpha: isDark ? 0.45 : 0.65),
+                  borderRadius: BorderRadius.circular(20),
+                  border: Border.all(color: hairlineBorderColor(cs)),
+                ),
+                child: Column(children: [
+                  ListTile(
+                    leading: Icon(Icons.calendar_today_outlined, color: cs.primary),
+                    title: const Text('Monthly Cycle Start Day',
+                        style: TextStyle(fontWeight: FontWeight.w700, fontSize: 14)),
+                    subtitle: Text('Align budgets to payday (day ${s.monthStartDay})',
+                        style: TextStyle(fontSize: 11.5, color: cs.onSurface.withValues(alpha: 0.55))),
+                    trailing: AppDropdown<int>(
+                      value: s.monthStartDay.clamp(1, 28),
+                      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                      items: [
+                        for (int d = 1; d <= 28; d++)
+                          DropdownMenuItem(value: d, child: Text('Day $d')),
+                      ],
+                      onChanged: (v) {
+                        if (v != null) app.updateSetting('monthStartDay', v);
+                      },
+                    ),
+                  ),
+                  const Divider(height: 1, indent: 56),
+                  ListTile(
+                    leading: Icon(Icons.numbers_rounded, color: cs.primary),
+                    title: const Text('Number Formatting',
+                        style: TextStyle(fontWeight: FontWeight.w700, fontSize: 14)),
+                    trailing: AppDropdown<String>(
+                      value: const {'standard', 'whole', 'compact'}.contains(s.numberFormat)
+                          ? s.numberFormat
+                          : 'standard',
+                      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                      items: const [
+                        DropdownMenuItem(value: 'standard', child: Text('1,250.50')),
+                        DropdownMenuItem(value: 'whole', child: Text('1,251')),
+                        DropdownMenuItem(value: 'compact', child: Text('1.3K')),
+                      ],
+                      onChanged: (v) {
+                        if (v != null) app.updateSetting('numberFormat', v);
+                      },
+                    ),
+                  ),
+                  const Divider(height: 1, indent: 56),
+                  ListTile(
+                    leading: Icon(Icons.home_outlined, color: cs.primary),
+                    title: const Text('Default Start Tab',
+                        style: TextStyle(fontWeight: FontWeight.w700, fontSize: 14)),
+                    trailing: AppDropdown<int>(
+                      value: s.defaultStartTab.clamp(0, 4),
+                      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                      items: const [
+                        DropdownMenuItem(value: 0, child: Text('Home')),
+                        DropdownMenuItem(value: 1, child: Text('Transactions')),
+                        DropdownMenuItem(value: 2, child: Text('Recurring')),
+                        DropdownMenuItem(value: 3, child: Text('Accounts')),
+                        DropdownMenuItem(value: 4, child: Text('Budget')),
+                      ],
+                      onChanged: (v) {
+                        if (v != null) app.updateSetting('defaultStartTab', v);
+                      },
+                    ),
+                  ),
+                  const Divider(height: 1, indent: 56),
+                  ListTile(
+                    leading: Icon(Icons.warning_amber_rounded, color: cs.primary),
+                    title: const Text('Budget Alert Threshold',
+                        style: TextStyle(fontWeight: FontWeight.w700, fontSize: 14)),
+                    trailing: AppDropdown<int>(
+                      value: const {75, 80, 90, 100}.contains(s.budgetAlertThreshold)
+                          ? s.budgetAlertThreshold
+                          : 100,
+                      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                      items: const [
+                        DropdownMenuItem(value: 75, child: Text('75%')),
+                        DropdownMenuItem(value: 80, child: Text('80%')),
+                        DropdownMenuItem(value: 90, child: Text('90%')),
+                        DropdownMenuItem(value: 100, child: Text('100%')),
+                      ],
+                      onChanged: (v) {
+                        if (v != null) app.updateSetting('budgetAlertThreshold', v);
+                      },
+                    ),
+                  ),
+                  const Divider(height: 1, indent: 56),
+                  ListTile(
+                    leading: Icon(Icons.sync_rounded, color: cs.primary),
+                    title: const Text('Rate Sync Policy',
+                        style: TextStyle(fontWeight: FontWeight.w700, fontSize: 14)),
+                    trailing: AppDropdown<String>(
+                      value: const {'app_open', 'daily', 'wifi_only', 'manual'}.contains(s.rateSyncPolicy)
+                          ? s.rateSyncPolicy
+                          : 'daily',
+                      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                      items: const [
+                        DropdownMenuItem(value: 'app_open', child: Text('App Open')),
+                        DropdownMenuItem(value: 'daily', child: Text('Daily')),
+                        DropdownMenuItem(value: 'wifi_only', child: Text('Wi-Fi Only')),
+                        DropdownMenuItem(value: 'manual', child: Text('Manual')),
+                      ],
+                      onChanged: (v) {
+                        if (v != null) app.updateSetting('rateSyncPolicy', v);
+                      },
+                    ),
+                  ),
+                ]),
+              ),
+
+              // ── Granular Reminders ───────────────────────────────────────
+              const SectionHeader(title: 'Reminder Controls'),
+              Container(
+                margin: const EdgeInsets.only(bottom: 16),
+                decoration: BoxDecoration(
+                  color: cs.surfaceContainer.withValues(alpha: isDark ? 0.45 : 0.65),
+                  borderRadius: BorderRadius.circular(20),
+                  border: Border.all(color: hairlineBorderColor(cs)),
+                ),
+                child: Column(children: [
+                  SwitchListTile.adaptive(
+                    secondary: Icon(Icons.repeat_rounded, color: cs.primary),
+                    title: const Text('Recurring Bills', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 14)),
+                    value: s.recurringRemindersEnabled,
+                    onChanged: (v) => app.updateSetting('recurringRemindersEnabled', v),
+                  ),
+                  const Divider(height: 1, indent: 56),
+                  SwitchListTile.adaptive(
+                    secondary: Icon(Icons.credit_card_outlined, color: cs.primary),
+                    title: const Text('Credit Card Due Dates', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 14)),
+                    value: s.creditRemindersEnabled,
+                    onChanged: (v) => app.updateSetting('creditRemindersEnabled', v),
+                  ),
+                  const Divider(height: 1, indent: 56),
+                  SwitchListTile.adaptive(
+                    secondary: Icon(Icons.account_balance_outlined, color: cs.primary),
+                    title: const Text('Loan Installments', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 14)),
+                    value: s.loanRemindersEnabled,
+                    onChanged: (v) => app.updateSetting('loanRemindersEnabled', v),
+                  ),
+                  const Divider(height: 1, indent: 56),
+                  SwitchListTile.adaptive(
+                    secondary: Icon(Icons.card_membership_outlined, color: cs.primary),
+                    title: const Text('Certificate Payouts', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 14)),
+                    value: s.certificateRemindersEnabled,
+                    onChanged: (v) => app.updateSetting('certificateRemindersEnabled', v),
+                  ),
+                  const Divider(height: 1, indent: 56),
+                  SwitchListTile.adaptive(
+                    secondary: Icon(Icons.handshake_outlined, color: cs.primary),
+                    title: const Text('Lent / Borrowed Dues', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 14)),
+                    value: s.lendedRemindersEnabled,
+                    onChanged: (v) => app.updateSetting('lendedRemindersEnabled', v),
+                  ),
+                  const Divider(height: 1, indent: 56),
+                  SwitchListTile.adaptive(
+                    secondary: Icon(Icons.document_scanner_outlined, color: cs.primary),
+                    title: const Text('Invoice Warranties', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 14)),
+                    value: s.invoiceRemindersEnabled,
+                    onChanged: (v) => app.updateSetting('invoiceRemindersEnabled', v),
+                  ),
+                ]),
+              ),
+
+              // ── Danger Zone ──────────────────────────────────────────────
+              const SectionHeader(title: 'Danger Zone'),
+              Container(
+                margin: const EdgeInsets.only(bottom: 16),
+                decoration: BoxDecoration(
+                  color: kDangerColor.withValues(alpha: isDark ? 0.12 : 0.06),
+                  borderRadius: BorderRadius.circular(20),
+                  border: Border.all(
+                    color: kDangerColor.withValues(alpha: 0.35),
+                  ),
+                ),
+                child: ListTile(
+                  shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(20)),
+                  leading: const Icon(Icons.delete_forever_rounded,
+                      color: kDangerColor),
+                  title: const Text('Reset All Data',
+                      style: TextStyle(
+                          fontWeight: FontWeight.w700,
+                          fontSize: 14,
+                          color: kDangerColor)),
+                  subtitle: Text(
+                    'Wipes all records & invoice scans (saves a local safety snapshot first)',
+                    style: TextStyle(
+                      fontSize: 11.5,
+                      color: cs.onSurface.withValues(alpha: 0.65),
+                    ),
+                  ),
+                  onTap: () async {
+                    final ok = await showDialog<bool>(
+                      context: context,
+                      builder: (ctx) => AlertDialog(
+                        icon: const Icon(Icons.warning_amber_rounded,
+                            color: kDangerColor, size: 32),
+                        title: const Text('Reset All Data?',
+                            textAlign: TextAlign.center),
+                        content: const Text(
+                          'This will permanently clear all accounts, transactions, budgets, loans, certificates, lent records, invoices, and settings. A local pre-reset safety snapshot will be created first.',
+                          textAlign: TextAlign.center,
+                        ),
+                        actions: [
+                          TextButton(
+                            onPressed: () => Navigator.pop(ctx, false),
+                            child: const Text('Cancel'),
+                          ),
+                          FilledButton(
+                            style: FilledButton.styleFrom(
+                              backgroundColor: kDangerColor,
+                              foregroundColor: Colors.white,
+                            ),
+                            onPressed: () => Navigator.pop(ctx, true),
+                            child: const Text('Reset Everything'),
+                          ),
+                        ],
+                      ),
+                    );
+                    if (ok != true || !context.mounted) return;
+                    if (s.appLockEnabled && s.biometricUnlockEnabled) {
+                      final authed = await AppLockService().authenticateBiometric(
+                        title: 'Confirm Factory Reset',
+                        subtitle: 'Authenticate to erase all Expensy data',
+                        cancelLabel: 'Cancel',
+                      );
+                      if (!authed) return;
+                    }
+                    await app.factoryResetAllData();
+                    if (context.mounted) {
+                      showAppSnackbar(context, 'All data has been reset.');
+                    }
+                  },
+                ),
+              ),
 
               // ── Profile ───────────────────────────────────────────────────
               SectionHeader(title: l10n.settings_profile),
@@ -663,7 +1065,7 @@ class SettingsScreen extends StatelessWidget {
                     ),
                   ])),
             ],
-          )),
+          ))),
     );
   }
 
@@ -851,13 +1253,13 @@ class _ThemeCard extends StatelessWidget {
         child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
           Icon(icon,
               size: 22,
-              color: sel ? Colors.white : cs.onSurface.withValues(alpha: 0.65)),
+              color: sel ? cs.onPrimary : cs.onSurface.withValues(alpha: 0.65)),
           const SizedBox(height: 5),
           Text(label,
               style: TextStyle(
                   fontSize: 12,
                   fontWeight: FontWeight.w700,
-                  color: sel ? Colors.white : cs.onSurface)),
+                  color: sel ? cs.onPrimary : cs.onSurface)),
         ]),
       ),
     );

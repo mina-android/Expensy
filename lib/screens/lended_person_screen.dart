@@ -1,5 +1,5 @@
 // lib/screens/lended_person_screen.dart
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import '../utils/snackbar.dart';
 import '../l10n/app_localizations.dart';
 import 'package:provider/provider.dart';
@@ -40,7 +40,7 @@ class LendedPersonScreen extends StatelessWidget {
         ? kSuccessColor
         : balance < 0
             ? kDangerColor
-            : cs.onPrimary;
+            : cs.onSurfaceVariant;
     final balLabel = balance > 0
         ? l10n.lended_person_owesYou(current.name)
         : balance < 0
@@ -62,15 +62,21 @@ class LendedPersonScreen extends StatelessWidget {
             icon: const Icon(Icons.more_vert),
             onSelected: (v) async {
               if (v == 'delete') {
+                final ok = await showDeleteConfirm(
+                  context,
+                  current.name,
+                  l10n.lended_person_deletePerson,
+                );
+                if (!ok || !context.mounted) return;
                 AppHaptics.tap(context, HapticStrength.medium);
                 final undo = await context
                     .read<AppProvider>()
                     .deleteLendedPersonWithUndo(current.id);
                 if (context.mounted) {
+                  Navigator.pop(context);
                   showAppSnackbar(
                       context, l10n.common_itemDeleted(current.name),
                       onUndo: undo);
-                  Navigator.pop(context);
                 }
               }
             },
@@ -311,6 +317,54 @@ class _EntryCard extends StatelessWidget {
               ]),
             ),
           ],
+          // Partial repayment progress bar
+          Builder(builder: (context) {
+            final app = context.read<AppProvider>();
+            final paid = app.lendedPaidAmount(l);
+            final rem = app.lendedRemainingAmount(l);
+            final cur = app.lendedCurrency(l);
+            if (paid <= 0 && l.isSettled) return const SizedBox.shrink();
+            if (paid <= 0) return const SizedBox.shrink();
+            final prog = l.amount > 0 ? (paid / l.amount).clamp(0.0, 1.0) : 0.0;
+            return Padding(
+              padding: const EdgeInsets.only(top: 8),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      Text(
+                        'Paid ${formatAmount(paid, cur)}',
+                        style: const TextStyle(
+                          fontSize: 10.5,
+                          fontWeight: FontWeight.w700,
+                          color: kSuccessColor,
+                        ),
+                      ),
+                      Text(
+                        'Left ${formatAmount(rem, cur)}',
+                        style: TextStyle(
+                          fontSize: 10.5,
+                          fontWeight: FontWeight.w700,
+                          color: cs.onSurface.withValues(alpha: 0.65),
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 4),
+                  ClipRRect(
+                    borderRadius: BorderRadius.circular(4),
+                    child: LinearProgressIndicator(
+                      value: prog,
+                      minHeight: 5,
+                      color: kSuccessColor,
+                    ),
+                  ),
+                ],
+              ),
+            );
+          }),
           const SizedBox(height: 8),
           Row(children: [
             if (l.isSettled)
@@ -318,13 +372,50 @@ class _EntryCard extends StatelessWidget {
                 label: l10n.lended_person_settled,
                 color: kSuccessColor,
               )
-            else
+            else ...[
+              TextButton.icon(
+                icon: const Icon(Icons.payments_outlined, size: 16),
+                label: const Text('Pay Part', style: TextStyle(fontSize: 12)),
+                onPressed: () => _showPartialPaymentDialog(context, l),
+              ),
               TextButton.icon(
                 icon: const Icon(Icons.check_circle_outline, size: 16),
                 label: Text(l10n.lended_person_settle,
                     style: const TextStyle(fontSize: 12)),
-                onPressed: () => context.read<AppProvider>().settleLended(l),
+                onPressed: () async {
+                  final ok = await showDialog<bool>(
+                    context: context,
+                    builder: (ctx) => AlertDialog(
+                      icon: const Icon(Icons.check_circle_outline_rounded,
+                          color: kSuccessColor, size: 28),
+                      title: Text(l10n.lended_person_settle,
+                          textAlign: TextAlign.center),
+                      content: const Text(
+                        'Mark this record as fully settled?',
+                        textAlign: TextAlign.center,
+                      ),
+                      actions: [
+                        TextButton(
+                          onPressed: () => Navigator.pop(ctx, false),
+                          child: Text(l10n.shared_widgets_cancel),
+                        ),
+                        FilledButton(
+                          onPressed: () => Navigator.pop(ctx, true),
+                          child: Text(l10n.lended_person_settle),
+                        ),
+                      ],
+                    ),
+                  );
+                  if (ok == true && context.mounted) {
+                    await context.read<AppProvider>().settleLended(l);
+                    if (context.mounted) {
+                      AppHaptics.tap(context, HapticStrength.medium);
+                      showAppSnackbar(context, l10n.lended_person_settled);
+                    }
+                  }
+                },
               ),
+            ],
             const Spacer(),
             IconButton(
                 icon: const Icon(Icons.edit_outlined, size: 18),
@@ -340,6 +431,12 @@ class _EntryCard extends StatelessWidget {
                 icon: Icon(Icons.delete_outline_rounded,
                     size: 18, color: cs.error),
                 onPressed: () async {
+                  final ok = await showDeleteConfirm(
+                    context,
+                    formatAmount(l.amount, context.read<AppProvider>().lendedCurrency(l)),
+                    'Delete this record?',
+                  );
+                  if (!ok || !context.mounted) return;
                   final app = context.read<AppProvider>();
                   final undo = await app.deleteLendedWithUndo(l.id);
                   if (context.mounted) {
@@ -606,11 +703,16 @@ class _EntrySheetState extends State<_EntrySheet> {
                         }))
                 : null,
             onTap: () async {
+              final now = DateTime.now();
+              final today = DateTime(now.year, now.month, now.day);
+              final initial = _dueDate != null
+                  ? DateTime(_dueDate!.year, _dueDate!.month, _dueDate!.day)
+                  : today.add(const Duration(days: 30));
+              final safeFirst = initial.isBefore(today) ? initial : today;
               final p = await showDatePicker(
                   context: context,
-                  initialDate:
-                      _dueDate ?? DateTime.now().add(const Duration(days: 30)),
-                  firstDate: DateTime.now(),
+                  initialDate: initial,
+                  firstDate: safeFirst,
                   lastDate: DateTime(2100));
               if (p != null) setState(() => _dueDate = p);
             },
@@ -722,4 +824,128 @@ class _EntrySheetState extends State<_EntrySheet> {
         ],
     );
   }
+}
+
+Future<void> _showPartialPaymentDialog(
+  BuildContext context,
+  LendedMoney entry,
+) async {
+  final app = context.read<AppProvider>();
+  final rem = app.lendedRemainingAmount(entry);
+  final cur = app.lendedCurrency(entry);
+  final amtCtrl = TextEditingController();
+  final noteCtrl = TextEditingController();
+  String? selectedAccountId = entry.accountId;
+  String? error;
+
+  await showModalBottomSheet<void>(
+    context: context,
+    isScrollControlled: true,
+    builder: (ctx) => StatefulBuilder(
+      builder: (ctx, setState) {
+        final accounts = app.spendableAccounts;
+        return SheetShell(
+          title: 'Record Partial Payment',
+          subtitle: 'Remaining: ${formatAmount(rem, cur)}',
+          showHandle: true,
+          children: [
+            TextField(
+              controller: amtCtrl,
+              readOnly: true,
+              showCursor: true,
+              decoration: InputDecoration(
+                labelText: 'Payment Amount ($cur)',
+                prefixText: '${currencyInfo(cur).symbol} ',
+                errorText: error,
+              ),
+            ),
+            const SizedBox(height: 8),
+            AppNumericKeypad(
+              controller: amtCtrl,
+              compact: true,
+              onChanged: (_) => setState(() => error = null),
+            ),
+            const SizedBox(height: 12),
+            if (accounts.isNotEmpty) ...[
+              DropdownButtonFormField<String?>(
+                value: accounts.any((a) => a.id == selectedAccountId)
+                    ? selectedAccountId
+                    : null,
+                decoration: const InputDecoration(
+                  labelText: 'Account (optional)',
+                  isDense: true,
+                ),
+                items: [
+                  const DropdownMenuItem<String?>(
+                    value: null,
+                    child: Text('No account linked'),
+                  ),
+                  for (final a in accounts)
+                    DropdownMenuItem<String?>(
+                      value: a.id,
+                      child: Text('${a.name} (${a.currency})'),
+                    ),
+                ],
+                onChanged: (v) => setState(() => selectedAccountId = v),
+              ),
+              const SizedBox(height: 12),
+            ],
+            TextField(
+              controller: noteCtrl,
+              decoration: const InputDecoration(
+                labelText: 'Note (optional)',
+                isDense: true,
+              ),
+            ),
+            const SizedBox(height: 16),
+            SizedBox(
+              width: double.infinity,
+              child: FilledButton(
+                style: FilledButton.styleFrom(
+                  minimumSize: const Size.fromHeight(48),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(14),
+                  ),
+                ),
+                onPressed: () async {
+                  final val = ExpressionEvaluator.evaluate(amtCtrl.text.trim()) ??
+                      double.tryParse(amtCtrl.text.trim()) ??
+                      0.0;
+                  if (val <= 0) {
+                    setState(() => error = 'Enter a positive amount');
+                    return;
+                  }
+                  if (val > rem + 0.01) {
+                    setState(() => error =
+                        'Cannot exceed remaining ${formatAmount(rem, cur)}');
+                    return;
+                  }
+                  try {
+                    await app.addLendedPayment(
+                      entry: entry,
+                      amount: val,
+                      accountId: selectedAccountId,
+                      note: noteCtrl.text.trim(),
+                    );
+                    if (ctx.mounted) {
+                      Navigator.pop(ctx);
+                      showAppSnackbar(
+                        context,
+                        'Recorded ${formatAmount(val, cur)} payment',
+                      );
+                    }
+                  } on RatesUnavailableException catch (e) {
+                    setState(() => error = e.message);
+                  }
+                },
+                child: const Text('Save Payment'),
+              ),
+            ),
+          ],
+        );
+      },
+    ),
+  );
+  amtCtrl.dispose();
+  noteCtrl.dispose();
 }

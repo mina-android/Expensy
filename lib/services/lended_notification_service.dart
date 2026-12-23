@@ -117,6 +117,7 @@ class LendedNotificationService {
     String mainCurrency, {
     required String personName,
   }) async {
+    await cancelLendedReminder(l.id);
     if (!l.reminderEnabled || l.isSettled || l.dueDate == null) return;
     await _ensureInit();
 
@@ -139,48 +140,69 @@ class LendedNotificationService {
         ? loc.notif_lendedLentDueBody(amount, personName)
         : loc.notif_lendedBorrowedDueBody(amount, personName);
 
-    await _plugin.zonedSchedule(
-      id: _notifId(l.id),
-      title: loc.notif_lendedDueTitle(emoji, personName),
-      body: body,
-      scheduledDate: tzDate,
-      notificationDetails: details,
-      androidScheduleMode: AndroidScheduleMode.exactAllowWhileIdle,
-      payload: l.id,
-    );
+    try {
+      await _plugin.zonedSchedule(
+        id: _notifId(l.id),
+        title: loc.notif_lendedDueTitle(emoji, personName),
+        body: body,
+        scheduledDate: tzDate,
+        notificationDetails: details,
+        androidScheduleMode: AndroidScheduleMode.exactAllowWhileIdle,
+        payload: 'lended:${l.id}',
+      );
+    } catch (e) {
+      debugPrint('LendedNotificationService scheduleLendedReminder warning: $e');
+    }
   }
 
-  /// Cancel the lended reminder for [lendedId].
+  /// Cancel the lended reminder for [lendedId], including legacy orphaned IDs.
   Future<void> cancelLendedReminder(String lendedId) async {
-    await _ensureInit();
-    await _plugin.cancel(id: _notifId(lendedId));
+    try {
+      await _ensureInit();
+      await _plugin.cancel(id: _notifId(lendedId));
+      final pending = await _plugin.pendingNotificationRequests();
+      for (final req in pending) {
+        final payload = req.payload ?? '';
+        if (payload == lendedId || payload == 'lended:$lendedId') {
+          await _plugin.cancel(id: req.id);
+        }
+      }
+    } catch (e) {
+      debugPrint('LendedNotificationService cancelLendedReminder warning: $e');
+    }
   }
 
-  /// Cancel all pending lended notifications and reschedule only the enabled,
-  /// unsettled ones with a future due date. Used after a backup restore.
-  ///
-  /// [personNameOf] resolves a [LendedMoney.personId] to a display name
-  /// (the caller — [AppProvider] — owns the [LendedPerson] list).
-  ///
-  /// NOTE: This does NOT touch recurring payment notifications — those are
-  /// handled by the separate [NotificationService.rescheduleAll()].
+  /// Cancel all pending lended notifications (range 3,500,000..3,899,999) and
+  /// reschedule only enabled, unsettled ones with a future due date.
   Future<void> rescheduleAllLended(
     List<LendedMoney> lended,
     String mainCurrency, {
     String Function(String personId)? personNameOf,
+    String Function(LendedMoney l)? currencyOf,
   }) async {
-    await _ensureInit();
-    // Cancel all previously scheduled lended notifications. We only cancel
-    // our own — recurring notifications use different IDs and a different
-    // plugin instance, so they are untouched.
-    for (final l in lended) {
-      await _plugin.cancel(id: _notifId(l.id));
-    }
-    // Re-schedule enabled reminders
-    for (final l in lended
-        .where((l) => l.reminderEnabled && !l.isSettled && l.dueDate != null)) {
-      await scheduleLendedReminder(l, mainCurrency,
-          personName: personNameOf?.call(l.personId) ?? '');
+    try {
+      await _ensureInit();
+      final pending = await _plugin.pendingNotificationRequests();
+      for (final req in pending) {
+        final inRange = req.id >= 3500000 && req.id <= 3899999;
+        final isPayload = (req.payload ?? '').startsWith('lended:');
+        if (inRange || isPayload) {
+          await _plugin.cancel(id: req.id);
+        }
+      }
+      for (final l in lended) {
+        await _plugin.cancel(id: _notifId(l.id));
+      }
+      for (final l in lended
+          .where((l) => l.reminderEnabled && !l.isSettled && l.dueDate != null)) {
+        await scheduleLendedReminder(
+          l,
+          currencyOf?.call(l) ?? mainCurrency,
+          personName: personNameOf?.call(l.personId) ?? '',
+        );
+      }
+    } catch (e) {
+      debugPrint('LendedNotificationService rescheduleAllLended warning: $e');
     }
   }
 
@@ -212,9 +234,20 @@ class LendedNotificationService {
     return tzDate;
   }
 
+  static int _stableHash(String input) {
+    var hash = 0;
+    for (var i = 0; i < input.length; i++) {
+      hash = (31 * hash + input.codeUnitAt(i)) & 0x0FFFFFFF;
+    }
+    return hash;
+  }
+
+  @visibleForTesting
+  int debugNotifId(String lendedId) => _notifId(lendedId);
+
   /// Stable positive int ID for lended notifications (range 3,500,000..3,899,999).
   int _notifId(String lendedId) =>
-      3500000 + (('lended_$lendedId'.hashCode & 0x0FFFFFFF) % 400000);
+      3500000 + (_stableHash('lended_$lendedId') % 400000);
 
   /// Builds the [NotificationDetails] for all lent/borrowed reminders,
   /// pointed at the dedicated lended channel.

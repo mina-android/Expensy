@@ -1463,7 +1463,7 @@ class AppLocalizationsJa extends AppLocalizations {
   String get backup_createBackup => 'バックアップを作成';
 
   @override
-  String get backup_saveAsJson => 'JSONとして保存';
+  String get backup_saveAsJson => 'ZIPアーカイブとして保存';
 
   @override
   String get backup_exportsAllAppDataToA => 'すべてのアプリデータをポータブルファイルにエクスポートします';
@@ -1472,7 +1472,7 @@ class AppLocalizationsJa extends AppLocalizations {
   String get backup_restoreBackup_ => 'バックアップを復元';
 
   @override
-  String get backup_loadFromJson => 'JSONから読み込む';
+  String get backup_loadFromJson => 'バックアップから復元';
 
   @override
   String get backup_picksABackupFileAndR => 'バックアップファイルを選択して復元します';
@@ -1719,7 +1719,7 @@ class AppLocalizationsJa extends AppLocalizations {
   String get onboarding_restoreABackup => 'バックアップを復元';
 
   @override
-  String get onboarding_loadAPreviouslySaved => '以前に保存したExpensyのJSONファイルを読み込む';
+  String get onboarding_loadAPreviouslySaved => '以前に保存したExpensyバックアップファイルを読み込む';
 
   @override
   String get onboarding_or => 'または';
@@ -3463,7 +3463,8 @@ class AppLocalizationsJa extends AppLocalizations {
   String get backup_selectiveBackupBtn => '選択バックアップ...';
 
   @override
-  String get backup_selectiveBackupDesc => 'JSON形式でエクスポートするデータ項目を選択してください。';
+  String get backup_selectiveBackupDesc =>
+      'バックアップアーカイブにエクスポートする財務データを選択してください。';
 
   @override
   String get backup_selectedRestoredSuccess => '選択したデータを復元しました！';

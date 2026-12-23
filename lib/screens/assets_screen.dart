@@ -1,5 +1,5 @@
 // lib/screens/assets_screen.dart
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import '../utils/snackbar.dart';
 import '../l10n/app_localizations.dart';
 import 'package:provider/provider.dart';
@@ -167,6 +167,12 @@ class _AssetCard extends StatelessWidget {
               constraints: const BoxConstraints(),
               visualDensity: VisualDensity.compact,
               onPressed: () async {
+                final ok = await showDeleteConfirm(
+                  context,
+                  asset.name,
+                  'Delete this asset?',
+                );
+                if (!ok || !context.mounted) return;
                 AppHaptics.tap(context, HapticStrength.medium);
                 final undo = await context
                     .read<AppProvider>()
@@ -229,7 +235,8 @@ class _AssetSheetState extends State<_AssetSheet> {
   Future<void> _submit() async {
     setState(() => _submitted = true);
     if (_nameCtrl.text.trim().isEmpty) return;
-    final value = double.tryParse(_valueCtrl.text);
+    final value = ExpressionEvaluator.evaluate(_valueCtrl.text.trim()) ??
+        double.tryParse(_valueCtrl.text.trim());
     if (value == null || value < 0) return;
     final app = context.read<AppProvider>();
 

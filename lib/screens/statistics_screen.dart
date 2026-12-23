@@ -1,5 +1,5 @@
 // lib/screens/statistics_screen.dart
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import '../l10n/app_localizations.dart';
 import 'package:provider/provider.dart';
 import 'package:fl_chart/fl_chart.dart';
@@ -73,8 +73,7 @@ class _StatisticsScreenState extends State<StatisticsScreen> {
     _income = mTotals.income;
     _expense = mTotals.expense;
 
-    final now = DateTime.now();
-    _months = List.generate(6, (i) => DateTime(now.year, now.month - 5 + i, 1));
+    _months = List.generate(6, (i) => DateTime(_month.year, _month.month - 5 + i, 1));
 
     _barGroups = _months.map((m) {
       final mStart = DateTime(m.year, m.month, 1);
@@ -327,12 +326,11 @@ class _StatisticsScreenState extends State<StatisticsScreen> {
           if (_expBycat.isNotEmpty)
             Builder(builder: (context) {
               final entries = _expBycat.entries.toList();
-              final chartColors = resolveCategoryChartColors(
+              final chartColors = exactCategoryChartColors(
                 entries
                     .map((e) =>
                         app.categoryById(_expBycatId[e.key] ?? '')?.colorValue)
                     .toList(),
-                cs,
               );
               return Container(
                 decoration: BoxDecoration(
@@ -398,10 +396,14 @@ class _StatisticsScreenState extends State<StatisticsScreen> {
                                 color: color,
                                 radius: 60,
                                 title: '${pct.toStringAsFixed(0)}%',
-                                titleStyle: const TextStyle(
+                                titleStyle: TextStyle(
                                     fontSize: 11,
                                     fontWeight: FontWeight.w700,
-                                    color: Colors.white),
+                                    color: ThemeData.estimateBrightnessForColor(
+                                                color) ==
+                                            Brightness.dark
+                                        ? Colors.white
+                                        : Colors.black87),
                               );
                             }).toList(),
                             sectionsSpace: 2,

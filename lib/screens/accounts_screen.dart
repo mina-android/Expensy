@@ -1,5 +1,5 @@
 // lib/screens/accounts_screen.dart
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import '../utils/snackbar.dart';
 import '../l10n/app_localizations.dart';
 import 'package:provider/provider.dart';
@@ -163,7 +163,9 @@ class _AccountsScreenState extends State<AccountsScreen> {
                 ),
                 const SizedBox(height: 10),
                 Text(
-                  formatAmount(app.totalBalanceAll, app.settings.currency),
+                  app.settings.hideBalance
+                      ? '••••••'
+                      : formatAmount(app.totalBalanceAll, app.settings.currency),
                   style: Theme.of(context).textTheme.headlineMedium?.copyWith(
                         fontWeight: FontWeight.w800,
                         letterSpacing: -0.5,

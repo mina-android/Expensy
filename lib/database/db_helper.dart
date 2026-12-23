@@ -197,6 +197,9 @@ class DBHelper {
   static Future<void> deleteRecurringHistoryFor(String recurringId) =>
       AppDatabase.instance.deleteRecurringHistoryFor(recurringId);
 
+  static Future<void> deleteRecurringHistoryEntry(String id) =>
+      AppDatabase.instance.deleteRecurringHistoryEntry(id);
+
   // ── Loans ─────────────────────────────────────────────────────────────
   static Future<List<Loan>> getLoans() =>
       AppDatabase.instance.getLoans();
@@ -340,5 +343,31 @@ class DBHelper {
 
   static Future<void> insertNetWorthSnapshot(NetWorthSnapshot snap) =>
       AppDatabase.instance.insertNetWorthSnapshot(snap);
+
+  // ── Lended Payments (Partial Repayments) ──────────────────────────────
+  static Future<List<LendedPayment>> getAllLendedPayments() =>
+      AppDatabase.instance.getAllLendedPayments();
+
+  static Future<void> insertLendedPayment(LendedPayment p) =>
+      AppDatabase.instance.insertLendedPayment(p);
+
+  static Future<void> deleteLendedPayment(String id) =>
+      AppDatabase.instance.deleteLendedPayment(id);
+
+  static Future<void> deleteLendedPaymentsFor(String lendedId) =>
+      AppDatabase.instance.deleteLendedPaymentsFor(lendedId);
+
+  // ── Invoices Vault ────────────────────────────────────────────────────
+  static Future<List<Invoice>> getInvoices() =>
+      AppDatabase.instance.getInvoices();
+
+  static Future<void> insertInvoice(Invoice inv) =>
+      AppDatabase.instance.insertInvoice(inv);
+
+  static Future<void> updateInvoice(Invoice inv) =>
+      AppDatabase.instance.updateInvoice(inv);
+
+  static Future<void> deleteInvoice(String id) =>
+      AppDatabase.instance.deleteInvoice(id);
 }
 

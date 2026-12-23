@@ -52,7 +52,7 @@ class AppDatabase extends _$AppDatabase {
     _instance = db;
   }
 
-  static const int currentSchemaVersion = 31;
+  static const int currentSchemaVersion = 32;
 
   @override
   int get schemaVersion => currentSchemaVersion;
@@ -79,6 +79,7 @@ class AppDatabase extends _$AppDatabase {
               'CREATE INDEX IF NOT EXISTS idx_tx_category ON transactions(category_id);');
           await customStatement(
               'CREATE INDEX IF NOT EXISTS idx_cat_parent ON categories(parent_id);');
+          await _createV32Tables();
           await _insertDefaultCategories();
         },
         onUpgrade: (m, from, to) async {
@@ -140,6 +141,9 @@ class AppDatabase extends _$AppDatabase {
             await m.addColumn(transactionPresets, transactionPresets.toAccountId);
             await m.addColumn(transactionPresets, transactionPresets.toAmount);
           }
+          if (from < 32) {
+            await _createV32Tables();
+          }
         },
         beforeOpen: (details) async {
           try {
@@ -149,6 +153,42 @@ class AppDatabase extends _$AppDatabase {
           }
         },
       );
+
+  Future<void> _createV32Tables() async {
+    await customStatement('''
+      CREATE TABLE IF NOT EXISTS lended_payments (
+        id TEXT PRIMARY KEY NOT NULL,
+        lended_id TEXT NOT NULL,
+        amount REAL NOT NULL,
+        currency TEXT NOT NULL DEFAULT '',
+        account_id TEXT,
+        date TEXT NOT NULL,
+        note TEXT NOT NULL DEFAULT ''
+      );
+    ''');
+    await customStatement(
+        'CREATE INDEX IF NOT EXISTS idx_lended_pay_lended_id ON lended_payments(lended_id);');
+    await customStatement('''
+      CREATE TABLE IF NOT EXISTS invoices (
+        id TEXT PRIMARY KEY NOT NULL,
+        title TEXT NOT NULL,
+        vendor TEXT NOT NULL DEFAULT '',
+        amount REAL NOT NULL DEFAULT 0.0,
+        currency TEXT NOT NULL DEFAULT 'EGP',
+        purchase_date TEXT NOT NULL,
+        warranty_months INTEGER,
+        warranty_end_date TEXT,
+        warranty_reminder_enabled INTEGER NOT NULL DEFAULT 0,
+        category_tag TEXT NOT NULL DEFAULT '',
+        notes TEXT NOT NULL DEFAULT '',
+        file_paths TEXT NOT NULL DEFAULT '[]',
+        mime_type TEXT NOT NULL DEFAULT 'image/jpeg',
+        created_at TEXT NOT NULL
+      );
+    ''');
+    await customStatement(
+        'CREATE INDEX IF NOT EXISTS idx_inv_purchase_date ON invoices(purchase_date DESC);');
+  }
 
   Future<void> _insertSystemCategories() async {
     const sysCats = [
@@ -488,6 +528,20 @@ class AppDatabase extends _$AppDatabase {
 
   Future<void> deleteAccountCascade(String accountId) async {
     await transaction(() async {
+      // Clear dangling transfer_group_id on surviving counterpart legs
+      await customUpdate(
+        '''UPDATE transactions SET transfer_group_id = NULL
+           WHERE transfer_group_id IN (
+             SELECT transfer_group_id FROM transactions
+             WHERE account_id = ? AND transfer_group_id IS NOT NULL
+           ) AND account_id != ?''',
+        variables: [Variable<String>(accountId), Variable<String>(accountId)],
+      );
+      // Clear dangling paid_via_account_id on parent bank transactions (e.g. deleted debit card)
+      await customUpdate(
+        'UPDATE transactions SET paid_via_account_id = NULL WHERE paid_via_account_id = ?',
+        variables: [Variable<String>(accountId)],
+      );
       await customUpdate(
         'DELETE FROM transaction_splits WHERE transaction_id IN (SELECT id FROM transactions WHERE account_id = ?)',
         variables: [Variable<String>(accountId)],
@@ -712,6 +766,10 @@ class AppDatabase extends _$AppDatabase {
       customUpdate('DELETE FROM recurring_history WHERE recurring_id = ?',
           variables: [Variable<String>(recurringId)]);
 
+  Future<void> deleteRecurringHistoryEntry(String id) async =>
+      customUpdate('DELETE FROM recurring_history WHERE id = ?',
+          variables: [Variable<String>(id)]);
+
   // ── Loans ────────────────────────────────────────────────────────────────
   Future<List<Loan>> getLoans() async {
     final rows =
@@ -801,6 +859,40 @@ class AppDatabase extends _$AppDatabase {
   Future<void> deleteSplitsForTransaction(String transactionId) async =>
       deleteRow('transaction_splits', 'transaction_id', transactionId);
 
+  // ── Lended Payments (Partial Repayments, Schema v32) ─────────────────────
+  Future<List<LendedPayment>> getAllLendedPayments() async {
+    final rows = await customSelect(
+            'SELECT * FROM lended_payments ORDER BY date DESC')
+        .get();
+    return rows.map((r) => LendedPayment.fromMap(r.data)).toList();
+  }
+
+  Future<void> insertLendedPayment(LendedPayment p) async =>
+      insertMap('lended_payments', p.toMap());
+
+  Future<void> deleteLendedPayment(String id) async =>
+      deleteRow('lended_payments', 'id', id);
+
+  Future<void> deleteLendedPaymentsFor(String lendedId) async =>
+      deleteRow('lended_payments', 'lended_id', lendedId);
+
+  // ── Invoices Vault (Schema v32) ──────────────────────────────────────────
+  Future<List<Invoice>> getInvoices() async {
+    final rows = await customSelect(
+            'SELECT * FROM invoices ORDER BY purchase_date DESC, created_at DESC')
+        .get();
+    return rows.map((r) => Invoice.fromMap(r.data)).toList();
+  }
+
+  Future<void> insertInvoice(Invoice inv) async =>
+      insertMap('invoices', inv.toMap());
+
+  Future<void> updateInvoice(Invoice inv) async =>
+      updateMap('invoices', inv.toMap(), 'id', inv.id);
+
+  Future<void> deleteInvoice(String id) async =>
+      deleteRow('invoices', 'id', id);
+
   // ── Net Worth Snapshots ──────────────────────────────────────────────────
   Future<List<NetWorthSnapshot>> getNetWorthSnapshots(
       {DateTime? since, int? limit}) async {
@@ -853,6 +945,8 @@ class AppDatabase extends _$AppDatabase {
     'transaction_splits',
     'certificates',
     'net_worth_snapshots',
+    'lended_payments',
+    'invoices',
   ];
 
   /// Executes idempotent data-integrity repairs.
@@ -1052,9 +1146,12 @@ class AppDatabase extends _$AppDatabase {
     final backupVersion = (rawData['version'] as num?)?.toInt() ?? 1;
     final data = _normaliseBackup(rawData);
     await transaction(() async {
-      // Clear net_worth_snapshots unconditionally on full restore so legacy
-      // backups without snapshots do not mix with pre-restore timeline data (B8).
+      // Clear net_worth_snapshots, lended_payments, and invoices unconditionally
+      // on full restore so legacy backups without these tables do not mix with
+      // pre-restore data (B8).
       await customStatement('DELETE FROM net_worth_snapshots');
+      await customStatement('DELETE FROM lended_payments');
+      await customStatement('DELETE FROM invoices');
 
       for (final table in backupTables) {
         if (!data.containsKey(table)) continue;
@@ -1340,6 +1437,25 @@ class AppDatabase extends _$AppDatabase {
 
     for (final row in _rows(data, 'net_worth_snapshots')) {
       _ensureDefault(row, 'currency', fallbackCurrency);
+    }
+
+    for (final row in _rows(data, 'lended_payments')) {
+      _ensureDefault(row, 'currency', fallbackCurrency);
+      _ensureDefault(row, 'note', '');
+      _ensureDefault(row, 'date', nowIso);
+    }
+
+    for (final row in _rows(data, 'invoices')) {
+      _ensureDefault(row, 'vendor', '');
+      _ensureDefault(row, 'amount', 0.0);
+      _ensureDefault(row, 'currency', fallbackCurrency);
+      _ensureDefault(row, 'purchase_date', nowIso);
+      _ensureDefault(row, 'warranty_reminder_enabled', 0);
+      _ensureDefault(row, 'category_tag', '');
+      _ensureDefault(row, 'notes', '');
+      _ensureDefault(row, 'file_paths', '[]');
+      _ensureDefault(row, 'mime_type', 'image/jpeg');
+      _ensureDefault(row, 'created_at', nowIso);
     }
     return data;
   }

@@ -1,12 +1,11 @@
 // note: Root scaffold shell managing bottom navigation tabs, global quick-add FAB, and Android predictive back handling.
 // All state mutations and queries route through AppProvider to preserve UI-DB decoupling.
 // lib/screens/main_shell.dart
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import '../theme/app_theme.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 import '../providers/app_provider.dart';
-import '../services/auto_backup_service.dart';
 import '../l10n/app_localizations.dart';
 import 'home_screen.dart';
 import 'transactions_screen.dart';
@@ -17,6 +16,15 @@ import 'more_screen.dart';
 import '../utils/haptics.dart';
 import '../widgets/rounded_square_border.dart';
 import '../utils/nav_metrics.dart';
+import '../widgets/installment_completed_dialog.dart';
+import '../widgets/credit_card_settlement_sheet.dart';
+import '../services/notification_bootstrap.dart';
+import 'app_lock_screen.dart';
+import 'recurring_detail_screen.dart';
+import 'loan_detail_screen.dart';
+import 'certificate_detail_screen.dart';
+import 'lended_person_screen.dart';
+import 'invoice_detail_screen.dart';
 
 // ── class MainShell ──────────────────────────────────────────────────────────
 // Encapsulates UI state and rendering logic for MainShell.
@@ -41,18 +49,95 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
   ];
 
   @override
-  // Initializes controllers and local state from widget parameters.
   void initState() {
     super.initState();
+    final app = context.read<AppProvider>();
+    _index = app.settings.defaultStartTab.clamp(0, 4);
+    app.tabIndexNotifier.value = _index;
     WidgetsBinding.instance.addObserver(this);
+    NotificationBootstrap.onNotificationTap = _handleNotificationPayload;
+    final pending = NotificationBootstrap.pendingLaunchPayload;
+    if (pending != null && pending.isNotEmpty) {
+      NotificationBootstrap.pendingLaunchPayload = null;
+      WidgetsBinding.instance.addPostFrameCallback(
+        (_) => _handleNotificationPayload(pending),
+      );
+    }
   }
 
-  @override
-  // Disposes controllers and listeners to prevent memory leaks.
-  void dispose() {
-    WidgetsBinding.instance.removeObserver(this);
-    super.dispose();
+  void _handleNotificationPayload(String payload) {
+    if (!mounted) return;
+    final app = context.read<AppProvider>();
+    final sep = payload.indexOf(':');
+    if (sep == -1) return;
+    final kind = payload.substring(0, sep);
+    final id = payload.substring(sep + 1);
+    String fmt(double v) => formatAmount(v, app.settings.currency);
+
+    switch (kind) {
+      case 'recurring':
+        final r = app.recurring.where((x) => x.id == id).firstOrNull;
+        if (r != null) {
+          Navigator.push(
+            context,
+            ExpensyRoute(builder: (_) => RecurringDetailScreen(recurring: r, fmt: fmt)),
+          );
+        }
+        break;
+      case 'credit':
+        final acc = app.accountById(id);
+        if (acc != null) {
+          app.accountsTabNotifier.value = 1;
+          setState(() => _index = 3);
+          showModalBottomSheet(
+            context: context,
+            isScrollControlled: true,
+            builder: (_) => CreditCardSettlementSheet(cardAccount: acc),
+          );
+        }
+        break;
+      case 'loan':
+        final l = app.loans.where((x) => x.id == id).firstOrNull;
+        if (l != null) {
+          Navigator.push(
+            context,
+            ExpensyRoute(builder: (_) => LoanDetailScreen(loan: l)),
+          );
+        }
+        break;
+      case 'cert':
+        final c = app.certificates.where((x) => x.id == id).firstOrNull;
+        if (c != null) {
+          Navigator.push(
+            context,
+            ExpensyRoute(builder: (_) => CertificateDetailScreen(certificate: c)),
+          );
+        }
+        break;
+      case 'lended':
+        final entry = app.lended.where((x) => x.id == id).firstOrNull;
+        final person =
+            entry != null ? app.personById(entry.personId) : null;
+        if (person != null) {
+          Navigator.push(
+            context,
+            ExpensyRoute(builder: (_) => LendedPersonScreen(person: person)),
+          );
+        }
+        break;
+      case 'invoice':
+        final inv = app.invoices.where((x) => x.id == id).firstOrNull;
+        if (inv != null) {
+          Navigator.push(
+            context,
+            ExpensyRoute(builder: (_) => InvoiceDetailScreen(invoice: inv)),
+          );
+        }
+        break;
+    }
   }
+
+  bool _showingCelebration = false;
 
   @override
   // Helper method `didChangeAppLifecycleState`: handles user action or computes derived UI state.
@@ -61,7 +146,9 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
     if (state == AppLifecycleState.resumed) {
       app.startAutoPayTimer();
       app.checkAndProcessAutoPay();
-      AutoBackupService.runCatchUpIfNeeded();
+      app.checkAndProcessCertificates();
+      app.recordNetWorthSnapshot();
+      app.runAutoBackupCatchUp();
     } else if (state == AppLifecycleState.paused || state == AppLifecycleState.detached) {
       app.pauseAutoPayTimer();
     }
@@ -74,8 +161,39 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
     final app = context.read<AppProvider>();
     app.tabIndexNotifier.removeListener(_onTabChange);
     app.tabIndexNotifier.addListener(_onTabChange);
+    app.pendingInstallmentCelebrations.removeListener(_onCelebrationsChanged);
+    app.pendingInstallmentCelebrations.addListener(_onCelebrationsChanged);
     if (_index != app.tabIndexNotifier.value) {
       _index = app.tabIndexNotifier.value;
+    }
+    WidgetsBinding.instance.addPostFrameCallback((_) => _onCelebrationsChanged());
+  }
+
+  @override
+  // Disposes controllers and listeners to prevent memory leaks.
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    try {
+      final app = context.read<AppProvider>();
+      app.tabIndexNotifier.removeListener(_onTabChange);
+      app.pendingInstallmentCelebrations.removeListener(_onCelebrationsChanged);
+    } catch (_) {}
+    super.dispose();
+  }
+
+  Future<void> _onCelebrationsChanged() async {
+    if (!mounted || _showingCelebration) return;
+    final app = context.read<AppProvider>();
+    if (app.pendingInstallmentCelebrations.value.isEmpty) return;
+    _showingCelebration = true;
+    try {
+      while (mounted && app.pendingInstallmentCelebrations.value.isNotEmpty) {
+        final next = app.pendingInstallmentCelebrations.value.first;
+        app.consumeInstallmentCelebration(next.recurringId);
+        await InstallmentCompletedDialog.show(context, next);
+      }
+    } finally {
+      _showingCelebration = false;
     }
   }
 
@@ -123,7 +241,8 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
       systemNavigationBarIconBrightness: isDark ? Brightness.light : Brightness.dark,
     );
 
-    return AnnotatedRegion<SystemUiOverlayStyle>(
+    return AppLockGate(
+      child: AnnotatedRegion<SystemUiOverlayStyle>(
       value: overlayStyle,
       child: PopScope(
         canPop: _index == 0,
@@ -140,14 +259,21 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
           extendBody: true,
           body: FadeIndexedStack(index: _index, children: _screens),
         bottomNavigationBar: NavBarFrame(
-          child: Container(
+              child: Container(
               decoration: BoxDecoration(
+                color: isAmoledSurface(Theme.of(context).colorScheme)
+                    ? Colors.black
+                    : null,
                 borderRadius: BorderRadius.circular(22),
-                border: Border.all(
-                  color: isDark
-                      ? Colors.white.withValues(alpha: 0.12)
-                      : Colors.black.withValues(alpha: 0.08),
-                  width: 1.2,
+                border: Border.fromBorderSide(
+                  isAmoledSurface(Theme.of(context).colorScheme)
+                      ? popupBorderSide(Theme.of(context).colorScheme)
+                      : BorderSide(
+                          color: isDark
+                              ? Colors.white.withValues(alpha: 0.12)
+                              : Colors.black.withValues(alpha: 0.08),
+                          width: 1.2,
+                        ),
                 ),
                 boxShadow: [
                   BoxShadow(
@@ -270,6 +396,7 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
             ),
           ),
         ),
+      ),
       ),
       ),
       ),

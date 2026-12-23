@@ -1,5 +1,5 @@
 // lib/widgets/credit_card_settlement_sheet.dart
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 import '../models/models.dart';
 import '../providers/app_provider.dart';
@@ -95,9 +95,12 @@ class _CreditCardSettlementSheetState extends State<CreditCardSettlementSheet> {
             ? statement.minPaymentAmount
             : statement.totalOutstandingDebt;
       case _PaymentType.custom:
-        return double.tryParse(_customAmountCtrl.text.trim()) ?? 0.0;
+        final eval = ExpressionEvaluator.evaluate(_customAmountCtrl.text.trim());
+        return eval ?? (double.tryParse(_customAmountCtrl.text.trim()) ?? 0.0);
     }
   }
+
+  String? _inlineError;
 
   Future<void> _submitPayment(
       AppProvider app, CreditCardStatement statement) async {
@@ -105,19 +108,22 @@ class _CreditCardSettlementSheetState extends State<CreditCardSettlementSheet> {
     final amount = _resolvePaymentAmount(statement);
 
     if (amount <= 0) {
-      showAppSnackbar(context, l10n.creditCard_invalidAmount);
+      setState(() => _inlineError = l10n.creditCard_invalidAmount);
       return;
     }
 
     if (_sourceAccountId == null) {
-      showAppSnackbar(context, l10n.creditCard_selectFundingAccount);
+      setState(() => _inlineError = l10n.creditCard_selectFundingAccount);
       return;
     }
 
     final sourceAcc = app.accountById(_sourceAccountId!);
     if (sourceAcc == null) return;
 
-    setState(() => _isProcessing = true);
+    setState(() {
+      _inlineError = null;
+      _isProcessing = true;
+    });
     AppHaptics.tap(context, HapticStrength.medium);
 
     try {
@@ -141,6 +147,14 @@ class _CreditCardSettlementSheetState extends State<CreditCardSettlementSheet> {
             widget.cardAccount.name,
           ),
         );
+      }
+    } on RatesUnavailableException catch (e) {
+      if (mounted) {
+        setState(() => _inlineError = e.message);
+      }
+    } catch (e) {
+      if (mounted) {
+        setState(() => _inlineError = e.toString());
       }
     } finally {
       if (mounted) {
@@ -430,26 +444,106 @@ class _CreditCardSettlementSheetState extends State<CreditCardSettlementSheet> {
                 },
               ),
 
-            // Warning if payment exceeds balance
-            if (selectedSourceAcc != null &&
-                payAmount > 0 &&
-                payAmount > selectedSourceAcc.balance) ...[
-              const SizedBox(height: 8),
-              Row(
-                children: [
-                  Icon(Icons.info_outline, size: 14, color: cs.error),
-                  const SizedBox(width: 6),
-                  Expanded(
-                    child: Text(
-                      l10n.creditCard_insufficientFunds,
-                      style: TextStyle(
-                        fontSize: 11,
-                        color: cs.error,
-                        fontWeight: FontWeight.w600,
+            // Warning if payment exceeds balance (converted to source account currency)
+            if (selectedSourceAcc != null && payAmount > 0) ...[
+              Builder(builder: (context) {
+                final neededInSource =
+                    selectedSourceAcc.currency == widget.cardAccount.currency
+                        ? payAmount
+                        : app.convertBetween(
+                            payAmount,
+                            widget.cardAccount.currency,
+                            selectedSourceAcc.currency,
+                          );
+                if (neededInSource == null) {
+                  return Padding(
+                    padding: const EdgeInsets.only(top: 8),
+                    child: Row(
+                      children: [
+                        Icon(Icons.cloud_off_rounded, size: 14, color: cs.error),
+                        const SizedBox(width: 6),
+                        Expanded(
+                          child: Text(
+                            'Exchange rates unavailable for ${widget.cardAccount.currency} → ${selectedSourceAcc.currency}',
+                            style: TextStyle(
+                              fontSize: 11,
+                              color: cs.error,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  );
+                }
+                final isInsufficient = neededInSource > selectedSourceAcc.balance;
+                final isCross =
+                    selectedSourceAcc.currency != widget.cardAccount.currency;
+                if (!isInsufficient && !isCross) return const SizedBox.shrink();
+                return Padding(
+                  padding: const EdgeInsets.only(top: 8),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      if (isCross)
+                        Text(
+                          '≈ ${formatAmount(neededInSource, selectedSourceAcc.currency)} will be deducted from ${selectedSourceAcc.name}',
+                          style: TextStyle(
+                            fontSize: 11,
+                            color: cs.primary,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                      if (isInsufficient) ...[
+                        if (isCross) const SizedBox(height: 4),
+                        Row(
+                          children: [
+                            Icon(Icons.info_outline, size: 14, color: cs.error),
+                            const SizedBox(width: 6),
+                            Expanded(
+                              child: Text(
+                                l10n.creditCard_insufficientFunds,
+                                style: TextStyle(
+                                  fontSize: 11,
+                                  color: cs.error,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ],
+                    ],
+                  ),
+                );
+              }),
+            ],
+            if (_inlineError != null) ...[
+              const SizedBox(height: 10),
+              Container(
+                width: double.infinity,
+                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                decoration: BoxDecoration(
+                  color: kDangerColor.withValues(alpha: 0.12),
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(color: kDangerColor.withValues(alpha: 0.35)),
+                ),
+                child: Row(
+                  children: [
+                    const Icon(Icons.error_outline_rounded, size: 16, color: kDangerColor),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        _inlineError!,
+                        style: const TextStyle(
+                          fontSize: 12,
+                          color: kDangerColor,
+                          fontWeight: FontWeight.w600,
+                        ),
                       ),
                     ),
-                  ),
-                ],
+                  ],
+                ),
               ),
             ],
 

@@ -108,12 +108,14 @@ class NotificationService {
   ///      time 2 days before [r.nextDate].
   Future<void> scheduleReminder(
     RecurringPayment r,
-    String mainCurrency,
-  ) async {
+    String mainCurrency, {
+    int leadDays = 2,
+  }) async {
+    await cancelReminder(r.id);
     if (!r.reminderEnabled) return;
     await _ensureInit();
 
-    if (r.endDate != null && r.nextDate.isAfter(r.endDate!)) return;
+    if (r.isEnded || r.isInstallmentEnded) return;
 
     final parts = r.reminderTime.split(':');
     final hour = int.tryParse(parts[0]) ?? 9;
@@ -143,16 +145,16 @@ class NotificationService {
           scheduledDate: tzDate,
           notificationDetails: details,
           androidScheduleMode: AndroidScheduleMode.exactAllowWhileIdle,
-          payload: r.id,
+          payload: 'recurring:${r.id}',
         );
       } catch (e) {
         debugPrint('Notification scheduleReminder warning: $e');
       }
     }
 
-    // ── 2. 2-days-before advance notification ────────────────────────────
-    if (r.earlyReminderEnabled) {
-      final advanceDay = r.nextDate.subtract(const Duration(days: 2));
+    // ── 2. Advance notification (leadDays before due date) ────────────────
+    if (r.earlyReminderEnabled && leadDays > 0) {
+      final advanceDay = r.nextDate.subtract(Duration(days: leadDays));
       final advTzDate = _toUtcTZDate(advanceDay, hour, minute);
       if (advTzDate != null) {
         final body = r.isTransfer
@@ -168,7 +170,7 @@ class NotificationService {
             scheduledDate: advTzDate,
             notificationDetails: details,
             androidScheduleMode: AndroidScheduleMode.exactAllowWhileIdle,
-            payload: r.id,
+            payload: 'recurring:${r.id}',
           );
         } catch (e) {
           debugPrint('Notification scheduleAdvanceReminder warning: $e');
@@ -177,30 +179,50 @@ class NotificationService {
     }
   }
 
-  /// Cancel both the on-day and the advance notification for [paymentId].
+  /// Cancel both the on-day and the advance notification for [paymentId],
+  /// including any orphaned alarms scheduled under legacy random hashCode IDs.
   Future<void> cancelReminder(String paymentId) async {
     try {
       await _ensureInit();
       await _plugin.cancel(id: _notifId(paymentId));
-      await _plugin.cancel(id: _advanceId(paymentId)); // safe even when not scheduled
+      await _plugin.cancel(id: _advanceId(paymentId));
+      final pending = await _plugin.pendingNotificationRequests();
+      for (final req in pending) {
+        final payload = req.payload ?? '';
+        if (payload == paymentId || payload == 'recurring:$paymentId') {
+          await _plugin.cancel(id: req.id);
+        }
+      }
     } catch (e) {
       debugPrint('Notification cancelReminder warning: $e');
     }
   }
 
-  /// Cancel recurring payment notifications and reschedule only
-  /// the enabled ones. Used after a backup restore.
+  /// Purge all pending recurring payment notifications (range 100,000..899,999
+  /// and matching payloads) and reschedule only enabled, non-ended ones.
   Future<void> rescheduleAll(
     List<RecurringPayment> payments,
-    String mainCurrency,
-  ) async {
+    String mainCurrency, {
+    String Function(RecurringPayment)? currencyOf,
+    int leadDays = 2,
+  }) async {
     try {
       await _ensureInit();
-      for (final r in payments) {
-        await cancelReminder(r.id);
+      final pending = await _plugin.pendingNotificationRequests();
+      for (final req in pending) {
+        final inRange = req.id >= 100000 && req.id <= 899999;
+        final isRecPayload = (req.payload ?? '').startsWith('recurring:');
+        if (inRange || isRecPayload) {
+          await _plugin.cancel(id: req.id);
+        }
       }
-      for (final r in payments.where((p) => p.reminderEnabled)) {
-        await scheduleReminder(r, mainCurrency);
+      for (final r in payments) {
+        await _plugin.cancel(id: _notifId(r.id));
+        await _plugin.cancel(id: _advanceId(r.id));
+      }
+      for (final r in payments.where((p) => p.reminderEnabled && !p.isEnded && !p.isInstallmentEnded)) {
+        final cur = currencyOf?.call(r) ?? mainCurrency;
+        await scheduleReminder(r, cur, leadDays: leadDays);
       }
     } catch (e) {
       debugPrint('Notification rescheduleAll warning: $e');
@@ -235,14 +257,30 @@ class NotificationService {
     return tzDate;
   }
 
+  /// Deterministic polynomial hash — unlike Dart's String.hashCode, produces
+  /// identical values across app restarts and background isolates.
+  static int stableHash(String input) {
+    var hash = 0;
+    for (var i = 0; i < input.length; i++) {
+      hash = (31 * hash + input.codeUnitAt(i)) & 0x0FFFFFFF;
+    }
+    return hash;
+  }
+
+  @visibleForTesting
+  int debugNotifId(String paymentId) => _notifId(paymentId);
+
+  @visibleForTesting
+  int debugAdvanceId(String paymentId) => _advanceId(paymentId);
+
   /// Stable positive int ID derived from the payment UUID (range 100,000..499,999).
   int _notifId(String paymentId) =>
-      100000 + ((paymentId.hashCode & 0x0FFFFFFF) % 400000);
+      100000 + (stableHash(paymentId) % 400000);
 
   /// Stable positive int ID for the 2-days-before advance notification (range 500,000..899,999).
   /// Uses a distinct partition & suffix so it never collides with [_notifId] or other services.
   int _advanceId(String paymentId) =>
-      500000 + ((('${paymentId}_adv').hashCode & 0x0FFFFFFF) % 400000);
+      500000 + (stableHash('${paymentId}_adv') % 400000);
 
   /// Builds the shared [NotificationDetails] for recurring payment reminders.
   NotificationDetails _buildDetails() => const NotificationDetails(

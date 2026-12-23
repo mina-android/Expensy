@@ -47,6 +47,8 @@ class BackupValidator {
     'transaction_splits',
     'certificates',
     'net_worth_snapshots',
+    'lended_payments',
+    'invoices',
   };
 
   /// Inspects a raw decoded backup map and returns a RestorePreview report.
@@ -78,6 +80,35 @@ class BackupValidator {
     }
     if (data['settings'] is Map) {
       tableCounts['settings'] = 1;
+    }
+    if (data['_invoice_files_bytes'] is Map) {
+      tableCounts['invoice_files'] =
+          (data['_invoice_files_bytes'] as Map).length;
+    } else if (data['invoice_files'] is Map) {
+      tableCounts['invoice_files'] = (data['invoice_files'] as Map).length;
+    }
+
+    // Check orphan lended_payments
+    if (data.containsKey('lended_payments') && data.containsKey('lended_money')) {
+      final lendedIds = (data['lended_money'] as List?)
+              ?.whereType<Map<String, dynamic>>()
+              .map((l) => l['id'] as String?)
+              .whereType<String>()
+              .toSet() ??
+          <String>{};
+      final pays =
+          (data['lended_payments'] as List?)?.whereType<Map<String, dynamic>>() ?? [];
+      int orphanPays = 0;
+      for (final pay in pays) {
+        final lid = pay['lended_id'] as String?;
+        if (lid != null && !lendedIds.contains(lid)) {
+          orphanPays++;
+        }
+      }
+      if (orphanPays > 0) {
+        orphanCount += orphanPays;
+        warnings.add('Found $orphanPays partial repayment records without a parent lent/borrowed entry.');
+      }
     }
 
     // Check orphan transaction splits
@@ -111,14 +142,16 @@ class BackupValidator {
               .toSet() ??
           <String>{};
       final history = (data['recurring_history'] as List?)?.whereType<Map<String, dynamic>>() ?? [];
+      int orphanHistory = 0;
       for (final h in history) {
         final recId = h['recurring_id'] as String?;
         if (recId != null && !recIds.contains(recId)) {
-          orphanCount++;
+          orphanHistory++;
         }
       }
-      if (orphanCount > 0) {
-        warnings.add('Found $orphanCount recurring history records without a parent recurring payment.');
+      if (orphanHistory > 0) {
+        orphanCount += orphanHistory;
+        warnings.add('Found $orphanHistory recurring history records without a parent recurring payment.');
       }
     }
 

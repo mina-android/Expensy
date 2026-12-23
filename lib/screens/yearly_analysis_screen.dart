@@ -1,5 +1,5 @@
 // lib/screens/yearly_analysis_screen.dart
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 import '../l10n/app_localizations.dart';
@@ -105,7 +105,7 @@ Map<int, Map<int, YearlyMonthData>> buildYearlyAnalysis(AppProvider app) {
   for (final l in app.lended
       .where((x) => x.type == 'lent' && !x.isSettled && x.dueDate != null)) {
     final person = app.personById(l.personId)?.name ?? '';
-    final convertedAmt = app.convertToMain(l.amount, l.currency);
+    final convertedAmt = app.convertToMain(l.amount, app.lendedCurrency(l));
     bucket(l.dueDate!).lentDueItems.add(YearlyLineItem(person, convertedAmt));
   }
 
@@ -113,12 +113,14 @@ Map<int, Map<int, YearlyMonthData>> buildYearlyAnalysis(AppProvider app) {
   for (final l in app.lended
       .where((x) => x.type == 'borrowed' && !x.isSettled && x.dueDate != null)) {
     final person = app.personById(l.personId)?.name ?? '';
-    final convertedAmt = app.convertToMain(l.amount, l.currency);
+    final convertedAmt = app.convertToMain(l.amount, app.lendedCurrency(l));
     bucket(l.dueDate!).borrowedItems.add(YearlyLineItem(person, convertedAmt));
   }
 
-  // 4. Loans
+  // 4. Loans (capped at remaining balance so over-projections don't occur)
   for (final loan in app.loans.where((x) => !x.isSettled)) {
+    double remainingLeft = app.convertToMain(app.loanRemaining(loan), loan.currency);
+    if (remainingLeft <= 0.01) continue;
     final convertedMonthly =
         app.convertToMain(loan.monthlyPayment, loan.currency);
     var cursor = DateTime(
@@ -126,8 +128,11 @@ Map<int, Map<int, YearlyMonthData>> buildYearlyAnalysis(AppProvider app) {
       loan.startDate.isAfter(now) ? loan.startDate.month : now.month,
     );
     final end = DateTime(loan.endDate.year, loan.endDate.month);
-    while (!cursor.isAfter(end)) {
-      bucket(cursor).loanItems.add(YearlyLineItem(loan.name, convertedMonthly));
+    while (!cursor.isAfter(end) && remainingLeft > 0.01) {
+      final installment =
+          convertedMonthly < remainingLeft ? convertedMonthly : remainingLeft;
+      bucket(cursor).loanItems.add(YearlyLineItem(loan.name, installment));
+      remainingLeft -= installment;
       cursor = DateTime(cursor.year, cursor.month + 1);
     }
   }

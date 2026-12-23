@@ -3,7 +3,10 @@
 // Follows Material 3 and AMOLED surface conventions via popupSurfaceColor(cs) and semantic constants.
 // lib/screens/backup_screen.dart
 import 'dart:async';
-import 'package:flutter/material.dart';
+import 'dart:convert';
+import 'dart:io';
+import 'package:file_picker/file_picker.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:intl/intl.dart';
 import '../providers/app_provider.dart';
 import '../l10n/app_localizations.dart';
@@ -29,6 +32,7 @@ class _BackupScreenState extends State<BackupScreen> {
   String? _msg;
   bool _msgOk = true;
   bool _canUndoRestore = false;
+  bool _showWhatsIncluded = false;
   Timer? _msgTimer;
 
   @override
@@ -232,6 +236,108 @@ class _BackupScreenState extends State<BackupScreen> {
     );
   }
 
+  Future<void> _pickGenericCsv() async {
+    try {
+      final picked = await FilePickerPlatform.instance.pickFiles(
+        type: FileType.custom,
+        allowedExtensions: ['csv', 'txt'],
+      );
+      if (picked.isEmpty || !mounted) return;
+      final file = picked.first;
+      String raw;
+      if (file.path != null) {
+        raw = await File(file.path!).readAsString();
+      } else {
+        raw = utf8.decode(await file.readAsBytes());
+      }
+      if (raw.startsWith('\uFEFF')) raw = raw.substring(1);
+
+      final lines = raw
+          .split(RegExp(r'\r?\n'))
+          .where((l) => l.trim().isNotEmpty)
+          .toList();
+      if (lines.length < 2) {
+        if (mounted) {
+          _setMsg('CSV file needs a header row and data rows.', ok: false);
+        }
+        return;
+      }
+
+      final firstLine = lines.first;
+      final commaCount = ','.allMatches(firstLine).length;
+      final semiCount = ';'.allMatches(firstLine).length;
+      final tabCount = '\t'.allMatches(firstLine).length;
+      final delim = (semiCount > commaCount && semiCount >= tabCount)
+          ? ';'
+          : (tabCount > commaCount ? '\t' : ',');
+
+      final parsed = lines.map((l) => _splitCsvLine(l, delim)).toList();
+      final headers = parsed.first.map((h) => h.trim()).toList();
+      final dataRows = parsed.skip(1).toList();
+      if (!mounted) return;
+
+      showModalBottomSheet(
+        context: context,
+        isScrollControlled: true,
+        builder: (_) => _CsvColumnMapSheet(
+          fileName: file.name,
+          delimiter: delim,
+          headers: headers,
+          rows: dataRows,
+          onImported: (count) => _setMsg(
+            'Imported $count transactions from CSV.',
+            showUndo: context.read<AppProvider>().lastPreRestoreSnapshotPath != null,
+          ),
+        ),
+      );
+    } catch (e) {
+      if (mounted) _setMsg('Failed to read CSV: $e', ok: false);
+    }
+  }
+
+  Future<void> _downloadCsvTemplate() async {
+    try {
+      final path = await context.read<AppProvider>().saveGenericCsvTemplate();
+      if (path != null && mounted) {
+        _setMsg('CSV template saved.');
+      }
+    } catch (e) {
+      if (mounted) _setMsg('Failed to save template: $e', ok: false);
+    }
+  }
+
+  static List<String> _splitCsvLine(String line, String delim) {
+    final out = <String>[];
+    final buf = StringBuffer();
+    bool inQuotes = false;
+    for (int i = 0; i < line.length; i++) {
+      final ch = line[i];
+      if (inQuotes) {
+        if (ch == '"') {
+          if (i + 1 < line.length && line[i + 1] == '"') {
+            buf.write('"');
+            i++;
+          } else {
+            inQuotes = false;
+          }
+        } else {
+          buf.write(ch);
+        }
+      } else {
+        if (ch == '"') {
+          inQuotes = true;
+        } else if (ch == delim) {
+          out.add(buf.toString());
+          buf.clear();
+        } else {
+          buf.write(ch);
+        }
+      }
+    }
+    out.add(buf.toString());
+    return out;
+  }
+
   // Helper method `_restoreExternal`: handles user action or computes derived UI state.
   Future<void> _restoreExternal(String source) async {
     final l10n = AppLocalizations.of(context)!;
@@ -295,10 +401,14 @@ class _BackupScreenState extends State<BackupScreen> {
           app.lendedPeople.length),
       _CountRow(
           Icons.handshake_outlined, l10n.backup_lentRecords, app.lended.length),
+      _CountRow(Icons.payments_outlined, 'Lent Repayments',
+          app.lendedPayments.length),
       _CountRow(
           Icons.inventory_2_outlined, l10n.backup_assets, app.assets.length),
       _CountRow(
           Icons.card_membership_rounded, l10n.certificates_title, app.certificates.length),
+      _CountRow(Icons.document_scanner_outlined, 'Invoices Vault',
+          app.invoices.length),
       _CountRow(
           Icons.account_balance_outlined, l10n.backup_loans, app.loans.length),
       _CountRow(Icons.payments_outlined, l10n.backup_loanPayments,
@@ -538,6 +648,18 @@ class _BackupScreenState extends State<BackupScreen> {
                 ]),
                 const SizedBox(height: 14),
                 OutlinedButton.icon(
+                  onPressed: _restoring ? null : _pickGenericCsv,
+                  icon: const Icon(Icons.table_rows_outlined),
+                  label: const Text('Import Generic CSV'),
+                  style: OutlinedButton.styleFrom(
+                    minimumSize: const Size.fromHeight(44),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(22),
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 10),
+                OutlinedButton.icon(
                   onPressed:
                       _restoring ? null : () => _restoreExternal('greenstash'),
                   icon: const Icon(Icons.savings),
@@ -561,21 +683,13 @@ class _BackupScreenState extends State<BackupScreen> {
               ]),
             ),
           ),
-          const SizedBox(height: 24),
+          const SizedBox(height: 20),
 
-          // ── What's included ────────────────────────────────────────────
-          Row(children: [
-            Expanded(
-                child: Text(l10n.backup_whatsIncluded,
-                    style: Theme.of(context).textTheme.labelMedium?.copyWith(
-                        letterSpacing: 1,
-                        color: cs.onSurface.withValues(alpha: 0.6)))),
-            Text(l10n.backup_everythingAlways,
-                style: TextStyle(
-                    fontSize: 11,
-                    fontWeight: FontWeight.w700,
-                    color: cs.primary)),
-          ]),
+          // ── CSV Import Template ────────────────────────────────────────
+          Text('CSV Template',
+              style: Theme.of(context).textTheme.labelMedium?.copyWith(
+                  letterSpacing: 1,
+                  color: cs.onSurface.withValues(alpha: 0.6))),
           const SizedBox(height: 8),
           Container(
             decoration: BoxDecoration(
@@ -586,41 +700,142 @@ class _BackupScreenState extends State<BackupScreen> {
               ),
             ),
             child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+              padding: const EdgeInsets.all(18),
               child: Column(
-                children: counts
-                    .map((r) => Padding(
-                          padding: const EdgeInsets.symmetric(vertical: 6),
-                          child: Row(children: [
-                            Icon(r.icon,
-                                size: 18,
-                                color: cs.primary.withValues(alpha: 0.8)),
-                            const SizedBox(width: 12),
-                            Expanded(
-                                child: Text(r.label,
-                                    style: const TextStyle(
-                                        fontWeight: FontWeight.w600,
-                                        fontSize: 13))),
-                            Container(
-                              padding: const EdgeInsets.symmetric(
-                                  horizontal: 10, vertical: 3),
-                              decoration: BoxDecoration(
-                                color: cs.primary.withValues(alpha: 0.12),
-                                borderRadius: BorderRadius.circular(20),
-                              ),
-                              child: Text(
-                                r.count == -1
-                                    ? l10n.backup_included
-                                    : '${r.count}',
-                                style: TextStyle(
-                                    fontSize: 11,
-                                    fontWeight: FontWeight.w700,
-                                    color: cs.primary),
-                              ),
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(children: [
+                    Container(
+                      width: 44,
+                      height: 44,
+                      decoration: BoxDecoration(
+                        color: cs.primary.withValues(alpha: 0.1),
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                      child: Icon(Icons.description_outlined, color: cs.primary),
+                    ),
+                    const SizedBox(width: 14),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          const Text('Download CSV Template',
+                              style: TextStyle(
+                                  fontWeight: FontWeight.w800, fontSize: 15)),
+                          Text(
+                            'Save a ready-to-fill CSV with sample rows for easy importing.',
+                            style: TextStyle(
+                              fontSize: 12,
+                              color: cs.onSurface.withValues(alpha: 0.6),
                             ),
-                          ]),
-                        ))
-                    .toList(),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ]),
+                  const SizedBox(height: 14),
+                  OutlinedButton.icon(
+                    onPressed: _restoring ? null : _downloadCsvTemplate,
+                    icon: const Icon(Icons.download_for_offline_outlined),
+                    label: const Text('Download CSV Template'),
+                    style: OutlinedButton.styleFrom(
+                      minimumSize: const Size.fromHeight(44),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(22),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+          const SizedBox(height: 24),
+
+          // ── What's included (collapsible) ─────────────────────────────
+          InkWell(
+            borderRadius: BorderRadius.circular(14),
+            onTap: () {
+              AppHaptics.tap(context, HapticStrength.selection);
+              setState(() => _showWhatsIncluded = !_showWhatsIncluded);
+            },
+            child: Padding(
+              padding: const EdgeInsets.symmetric(vertical: 6, horizontal: 2),
+              child: Row(children: [
+                Expanded(
+                    child: Text(l10n.backup_whatsIncluded,
+                        style: Theme.of(context).textTheme.labelMedium?.copyWith(
+                            letterSpacing: 1,
+                            color: cs.onSurface.withValues(alpha: 0.6)))),
+                Text(l10n.backup_everythingAlways,
+                    style: TextStyle(
+                        fontSize: 11,
+                        fontWeight: FontWeight.w700,
+                        color: cs.primary)),
+                const SizedBox(width: 6),
+                AnimatedRotation(
+                  turns: _showWhatsIncluded ? 0.5 : 0.0,
+                  duration: const Duration(milliseconds: 180),
+                  child: Icon(
+                    Icons.keyboard_arrow_down_rounded,
+                    size: 20,
+                    color: cs.onSurface.withValues(alpha: 0.6),
+                  ),
+                ),
+              ]),
+            ),
+          ),
+          const SizedBox(height: 8),
+          AnimatedCrossFade(
+            duration: const Duration(milliseconds: 220),
+            crossFadeState: _showWhatsIncluded
+                ? CrossFadeState.showSecond
+                : CrossFadeState.showFirst,
+            firstChild: const SizedBox.shrink(),
+            secondChild: Container(
+              decoration: BoxDecoration(
+                color: cs.surfaceContainer.withValues(alpha: isDark ? 0.45 : 0.65),
+                borderRadius: BorderRadius.circular(20),
+                border: Border.all(
+                  color: isDark ? Colors.white.withValues(alpha: 0.08) : Colors.black.withValues(alpha: 0.05),
+                ),
+              ),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+                child: Column(
+                  children: counts
+                      .map((r) => Padding(
+                            padding: const EdgeInsets.symmetric(vertical: 6),
+                            child: Row(children: [
+                              Icon(r.icon,
+                                  size: 18,
+                                  color: cs.primary.withValues(alpha: 0.8)),
+                              const SizedBox(width: 12),
+                              Expanded(
+                                  child: Text(r.label,
+                                      style: const TextStyle(
+                                          fontWeight: FontWeight.w600,
+                                          fontSize: 13))),
+                              Container(
+                                padding: const EdgeInsets.symmetric(
+                                    horizontal: 10, vertical: 3),
+                                decoration: BoxDecoration(
+                                  color: cs.primary.withValues(alpha: 0.12),
+                                  borderRadius: BorderRadius.circular(20),
+                                ),
+                                child: Text(
+                                  r.count == -1
+                                      ? l10n.backup_included
+                                      : '${r.count}',
+                                  style: TextStyle(
+                                      fontSize: 11,
+                                      fontWeight: FontWeight.w700,
+                                      color: cs.primary),
+                                ),
+                              ),
+                            ]),
+                          ))
+                      .toList(),
+                ),
               ),
             ),
           ),
@@ -817,9 +1032,9 @@ class _AutoBackupSectionState extends State<_AutoBackupSection> {
     try {
       final res = await app.runAutoBackupNow();
       if (!mounted) return;
-      if (res.success) {
+      if (res.success && !res.skipped) {
         showAppSnackbar(this.context, l10n.backup_autoCreated(res.fileName ?? ''));
-      } else {
+      } else if (!res.skipped) {
         showAppSnackbar(this.context, l10n.backup_autoFailed(res.error ?? ''));
       }
     } catch (e) {
@@ -1027,16 +1242,19 @@ class _AutoBackupSectionState extends State<_AutoBackupSection> {
                   ],
                   const SizedBox(height: 14),
                   FilledButton.tonalIcon(
-                    onPressed: _runningNow ? null : () => _runNow(context, app),
-                    icon: _runningNow
+                    onPressed: (_runningNow || app.autoBackupRunning)
+                        ? null
+                        : () => _runNow(context, app),
+                    icon: (_runningNow || app.autoBackupRunning)
                         ? const SizedBox(
                             width: 14,
                             height: 14,
                             child: CircularProgressIndicator(strokeWidth: 2),
                           )
                         : const Icon(Icons.play_arrow_rounded, size: 18),
-                    label: Text(
-                        _runningNow ? l10n.backup_backingUp : l10n.backup_backUpNow),
+                    label: Text((_runningNow || app.autoBackupRunning)
+                        ? l10n.backup_backingUp
+                        : l10n.backup_backUpNow),
                     style: FilledButton.styleFrom(
                       minimumSize: const Size.fromHeight(40),
                       shape: RoundedRectangleBorder(
@@ -1083,6 +1301,7 @@ class _SelectiveBackupSheetState extends State<_SelectiveBackupSheet> {
     'loans',
     'lent_money',
     'certificates',
+    'invoices',
     'budgets',
     'assets',
     'wishlist_goals',
@@ -1106,6 +1325,7 @@ class _SelectiveBackupSheetState extends State<_SelectiveBackupSheet> {
       ('loans', l10n.backup_entityLoansPayments, Icons.account_balance_outlined, app.loans.length),
       ('lent_money', l10n.backup_entityLentContacts, Icons.handshake_outlined, app.lended.length),
       ('certificates', l10n.certificates_title, Icons.card_membership_rounded, app.certificates.length),
+      ('invoices', 'Invoices Vault', Icons.document_scanner_outlined, app.invoices.length),
       ('budgets', l10n.backup_budgets, Icons.pie_chart_outline_rounded, app.budgets.length),
       ('assets', l10n.backup_entityAssetsValuables, Icons.inventory_2_outlined, app.assets.length),
       ('wishlist_goals', l10n.backup_entityWishlistGoals, Icons.star_outline_rounded, app.wishlist.length + app.savingsGoals.length),
@@ -1284,6 +1504,10 @@ class _SelectiveRestoreSheetState extends State<_SelectiveRestoreSheet> {
     'transactions': ['accounts', 'categories'],
     'budgets': ['categories'],
     'recurring': ['accounts', 'categories'],
+    'certificates': ['accounts'],
+    'loans': ['accounts'],
+    'lent_money': ['accounts'],
+    'wishlist_goals': ['accounts', 'categories'],
   };
 
   // Helper method `_toggleGroupSelection`: handles user action or computes derived UI state.
@@ -1337,6 +1561,7 @@ class _SelectiveRestoreSheetState extends State<_SelectiveRestoreSheet> {
       ('loans', l10n.backup_entityLoansPayments, Icons.account_balance_outlined),
       ('lent_money', l10n.backup_entityLentContacts, Icons.handshake_outlined),
       ('certificates', l10n.certificates_title, Icons.card_membership_rounded),
+      ('invoices', 'Invoices Vault', Icons.document_scanner_outlined),
       ('budgets', l10n.backup_budgets, Icons.pie_chart_outline_rounded),
       ('assets', l10n.backup_entityAssetsValuables, Icons.inventory_2_outlined),
       ('wishlist_goals', l10n.backup_entityWishlistGoals, Icons.star_outline_rounded),
@@ -1480,6 +1705,174 @@ class _SelectiveRestoreSheetState extends State<_SelectiveRestoreSheet> {
             minimumSize: const Size.fromHeight(50),
             shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
           ),
+        ),
+      ],
+    );
+  }
+}
+
+class _CsvColumnMapSheet extends StatefulWidget {
+  final String fileName;
+  final String delimiter;
+  final List<String> headers;
+  final List<List<String>> rows;
+  final ValueChanged<int> onImported;
+
+  const _CsvColumnMapSheet({
+    required this.fileName,
+    required this.delimiter,
+    required this.headers,
+    required this.rows,
+    required this.onImported,
+  });
+
+  @override
+  State<_CsvColumnMapSheet> createState() => _CsvColumnMapSheetState();
+}
+
+class _CsvColumnMapSheetState extends State<_CsvColumnMapSheet> {
+  int? _dateCol;
+  int? _amountCol;
+  int? _typeCol;
+  int? _descCol;
+  int? _accountCol;
+  int? _categoryCol;
+  int? _currencyCol;
+  int? _noteCol;
+  bool _importing = false;
+
+  @override
+  void initState() {
+    super.initState();
+    int? guess(List<String> keys) {
+      for (int i = 0; i < widget.headers.length; i++) {
+        final lower = widget.headers[i].toLowerCase();
+        if (keys.any((k) => lower.contains(k))) return i;
+      }
+      return null;
+    }
+
+    _dateCol = guess(['date', 'time', 'day']);
+    _amountCol = guess(['amount', 'value', 'sum', 'price', 'total']);
+    _typeCol = guess(['type', 'kind', 'flow', 'dr/cr']);
+    _descCol = guess(['desc', 'title', 'name', 'merchant', 'payee']);
+    _accountCol = guess(['account', 'wallet', 'card', 'bank']);
+    _categoryCol = guess(['category', 'cat', 'group']);
+    _currencyCol = guess(['currency', 'cur', 'iso']);
+    _noteCol = guess(['note', 'memo', 'comment', 'remark']);
+  }
+
+  Widget _mapper(String label, int? value, ValueChanged<int?> onChanged,
+      {bool required = false}) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 10),
+      child: DropdownButtonFormField<int?>(
+        initialValue: value,
+        decoration: InputDecoration(
+          labelText: required ? '$label *' : label,
+          isDense: true,
+        ),
+        items: [
+          const DropdownMenuItem<int?>(value: null, child: Text('— Skip —')),
+          for (int i = 0; i < widget.headers.length; i++)
+            DropdownMenuItem<int?>(
+              value: i,
+              child: Text(widget.headers[i].isEmpty
+                  ? 'Column ${i + 1}'
+                  : widget.headers[i]),
+            ),
+        ],
+        onChanged: onChanged,
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final delimLabel = widget.delimiter == '\t' ? 'TAB' : widget.delimiter;
+    return SheetShell(
+      showHandle: true,
+      title: 'Map CSV Columns',
+      subtitle:
+          '${widget.fileName} · ${widget.rows.length} rows (delimiter: "$delimLabel")',
+      children: [
+        ConstrainedBox(
+          constraints: BoxConstraints(
+            maxHeight: MediaQuery.of(context).size.height * 0.5,
+          ),
+          child: SingleChildScrollView(
+            child: Column(
+              children: [
+                _mapper('Date', _dateCol, (v) => setState(() => _dateCol = v),
+                    required: true),
+                _mapper(
+                    'Amount', _amountCol, (v) => setState(() => _amountCol = v),
+                    required: true),
+                _mapper('Type (Income/Expense)', _typeCol,
+                    (v) => setState(() => _typeCol = v)),
+                _mapper('Description', _descCol,
+                    (v) => setState(() => _descCol = v)),
+                _mapper('Account', _accountCol,
+                    (v) => setState(() => _accountCol = v)),
+                _mapper('Category', _categoryCol,
+                    (v) => setState(() => _categoryCol = v)),
+                _mapper('Currency', _currencyCol,
+                    (v) => setState(() => _currencyCol = v)),
+                _mapper('Note', _noteCol, (v) => setState(() => _noteCol = v)),
+              ],
+            ),
+          ),
+        ),
+        const SizedBox(height: 12),
+        FilledButton(
+          style: FilledButton.styleFrom(
+            backgroundColor: kSuccessColor,
+            foregroundColor: Colors.white,
+            minimumSize: const Size.fromHeight(48),
+            shape:
+                RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+          ),
+          onPressed: _importing
+              ? null
+              : () async {
+                  if (_dateCol == null || _amountCol == null) {
+                    showAppSnackbar(
+                        context, 'Please map both Date and Amount columns.');
+                    return;
+                  }
+                  setState(() => _importing = true);
+                  try {
+                    final count =
+                        await context.read<AppProvider>().importGenericCsv(
+                              rows: widget.rows,
+                              dateCol: _dateCol!,
+                              amountCol: _amountCol!,
+                              typeCol: _typeCol,
+                              descCol: _descCol,
+                              accountCol: _accountCol,
+                              categoryCol: _categoryCol,
+                              currencyCol: _currencyCol,
+                              noteCol: _noteCol,
+                            );
+                    if (!context.mounted) return;
+                    Navigator.pop(context);
+                    widget.onImported(count);
+                  } catch (e) {
+                    if (context.mounted) {
+                      showAppSnackbar(context, 'Import failed: $e');
+                    }
+                  } finally {
+                    if (mounted) setState(() => _importing = false);
+                  }
+                },
+          child: _importing
+              ? const SizedBox(
+                  width: 20,
+                  height: 20,
+                  child: CircularProgressIndicator(
+                      strokeWidth: 2, color: Colors.white),
+                )
+              : Text('Import ${widget.rows.length} Rows'),
         ),
       ],
     );

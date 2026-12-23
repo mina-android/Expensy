@@ -1498,7 +1498,7 @@ class AppLocalizationsDe extends AppLocalizations {
   String get backup_createBackup => 'Backup erstellen';
 
   @override
-  String get backup_saveAsJson => 'Als JSON speichern';
+  String get backup_saveAsJson => 'Als ZIP-Archiv speichern';
 
   @override
   String get backup_exportsAllAppDataToA =>
@@ -1508,7 +1508,7 @@ class AppLocalizationsDe extends AppLocalizations {
   String get backup_restoreBackup_ => 'Backup wiederherstellen';
 
   @override
-  String get backup_loadFromJson => 'Aus JSON laden';
+  String get backup_loadFromJson => 'Aus Backup wiederherstellen';
 
   @override
   String get backup_picksABackupFileAndR =>
@@ -1759,7 +1759,7 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get onboarding_loadAPreviouslySaved =>
-      'Laden Sie eine zuvor gespeicherte Expensy JSON-Datei';
+      'Eine zuvor gespeicherte Expensy-Backup-Datei laden';
 
   @override
   String get onboarding_or => 'oder';
@@ -3600,7 +3600,7 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get backup_selectiveBackupDesc =>
-      'Wähle die Finanzdaten aus, die in JSON exportiert werden sollen.';
+      'Wählen Sie die Finanzdaten aus, die Sie in ein Backup-Archiv exportieren möchten.';
 
   @override
   String get backup_selectedRestoredSuccess =>

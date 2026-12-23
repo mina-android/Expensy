@@ -29,6 +29,9 @@ import '../services/backup_encryption_service.dart';
 import '../services/auto_backup_service.dart';
 import '../services/recurring_payment_processor.dart';
 import '../services/backup_validator.dart';
+import '../services/app_lock_service.dart';
+import '../services/invoice_storage_service.dart';
+import '../services/invoice_warranty_reminder_service.dart';
 import 'package:sqflite/sqflite.dart' as sqflite show getDatabasesPath;
 import 'package:path/path.dart' as p;
 import 'package:expensy_saf/expensy_saf.dart';
@@ -44,6 +47,12 @@ class RatesUnavailableException implements Exception {
       _message ?? ServiceLocalizations.current.transfer_exchangeRatesNotLoaded;
   @override
   String toString() => 'RatesUnavailableException: $message';
+}
+
+class SkipRecurringResult {
+  final CompletedInstallmentCelebration? celebration;
+  final Future<void> Function()? undo;
+  const SkipRecurringResult({this.celebration, this.undo});
 }
 
 class AppSettings {
@@ -63,6 +72,29 @@ class AppSettings {
   String dailyReminderTime;
   bool   hapticsEnabled;
   List<String> pinnedWidgetAccountIds;
+  bool   appLockEnabled;
+  bool   biometricUnlockEnabled;
+  int    appLockTimeoutSeconds; // 0 = immediately, 60 = 1m, 300 = 5m, 900 = 15m
+  bool   privacyScreenEnabled;
+  // v1.3.0 Must-have settings & preferences
+  int    monthStartDay;         // 1..28
+  String numberFormat;          // 'standard' | 'whole' | 'compact'
+  String dateFormat;            // 'system' | 'dd/MM/yyyy' | 'MM/dd/yyyy' | 'yyyy-MM-dd'
+  int    budgetAlertThreshold;  // 75 | 80 | 90 | 100
+  int    defaultStartTab;       // 0..4 (Home, Transactions, Recurring, Accounts, Budget)
+  String rateSyncPolicy;        // 'app_open' | 'daily' | 'wifi_only' | 'manual'
+  bool   autoMaskOnLaunch;
+  bool   smartCategorySuggestions;
+  bool   compactLists;
+  String recurringSortBy;       // due_asc | due_desc | amount_desc | amount_asc | frequency | name_asc
+  bool   recurringRemindersEnabled;
+  bool   creditRemindersEnabled;
+  bool   loanRemindersEnabled;
+  bool   certificateRemindersEnabled;
+  bool   lendedRemindersEnabled;
+  bool   invoiceRemindersEnabled;
+  int    reminderLeadDays;      // 0 | 1 | 2 | 3 | 7
+  String defaultReminderTime;
 
   AppSettings({
     this.currency      = 'EGP',
@@ -81,6 +113,28 @@ class AppSettings {
     this.dailyReminderTime = '22:00',
     this.hapticsEnabled = true,
     this.pinnedWidgetAccountIds = const [],
+    this.appLockEnabled = false,
+    this.biometricUnlockEnabled = true,
+    this.appLockTimeoutSeconds = 0,
+    this.privacyScreenEnabled = true,
+    this.monthStartDay = 1,
+    this.numberFormat = 'standard',
+    this.dateFormat = 'system',
+    this.budgetAlertThreshold = 100,
+    this.defaultStartTab = 0,
+    this.rateSyncPolicy = 'daily',
+    this.autoMaskOnLaunch = false,
+    this.smartCategorySuggestions = true,
+    this.compactLists = false,
+    this.recurringSortBy = 'due_asc',
+    this.recurringRemindersEnabled = true,
+    this.creditRemindersEnabled = true,
+    this.loanRemindersEnabled = true,
+    this.certificateRemindersEnabled = true,
+    this.lendedRemindersEnabled = true,
+    this.invoiceRemindersEnabled = true,
+    this.reminderLeadDays = 2,
+    this.defaultReminderTime = '09:00',
   });
 
   Map<String, dynamic> toJson() => {
@@ -94,6 +148,28 @@ class AppSettings {
     'dailyReminderTime': dailyReminderTime,
     'hapticsEnabled': hapticsEnabled,
     'pinnedWidgetAccountIds': pinnedWidgetAccountIds,
+    'appLockEnabled': appLockEnabled,
+    'biometricUnlockEnabled': biometricUnlockEnabled,
+    'appLockTimeoutSeconds': appLockTimeoutSeconds,
+    'privacyScreenEnabled': privacyScreenEnabled,
+    'monthStartDay': monthStartDay,
+    'numberFormat': numberFormat,
+    'dateFormat': dateFormat,
+    'budgetAlertThreshold': budgetAlertThreshold,
+    'defaultStartTab': defaultStartTab,
+    'rateSyncPolicy': rateSyncPolicy,
+    'autoMaskOnLaunch': autoMaskOnLaunch,
+    'smartCategorySuggestions': smartCategorySuggestions,
+    'compactLists': compactLists,
+    'recurringSortBy': recurringSortBy,
+    'recurringRemindersEnabled': recurringRemindersEnabled,
+    'creditRemindersEnabled': creditRemindersEnabled,
+    'loanRemindersEnabled': loanRemindersEnabled,
+    'certificateRemindersEnabled': certificateRemindersEnabled,
+    'lendedRemindersEnabled': lendedRemindersEnabled,
+    'invoiceRemindersEnabled': invoiceRemindersEnabled,
+    'reminderLeadDays': reminderLeadDays,
+    'defaultReminderTime': defaultReminderTime,
   };
 
   static const _validThemeModes = {'system', 'light', 'dark'};
@@ -161,6 +237,56 @@ class AppSettings {
       dailyReminderTime: (j['dailyReminderTime'] as String?) ?? '22:00',
       hapticsEnabled: (j['hapticsEnabled'] as bool?) ?? true,
       pinnedWidgetAccountIds: (j['pinnedWidgetAccountIds'] as List<dynamic>?)?.map((e) => e.toString()).toList() ?? [],
+      appLockEnabled: (j['appLockEnabled'] as bool?) ?? false,
+      biometricUnlockEnabled: (j['biometricUnlockEnabled'] as bool?) ?? true,
+      appLockTimeoutSeconds: (j['appLockTimeoutSeconds'] as int?) ?? 0,
+      privacyScreenEnabled: (j['privacyScreenEnabled'] as bool?) ?? true,
+      monthStartDay: ((j['monthStartDay'] as num?)?.toInt() ?? 1).clamp(1, 28),
+      numberFormat: const {'standard', 'whole', 'compact'}
+              .contains(j['numberFormat'])
+          ? j['numberFormat'] as String
+          : 'standard',
+      dateFormat: const {'system', 'dd/MM/yyyy', 'MM/dd/yyyy', 'yyyy-MM-dd'}
+              .contains(j['dateFormat'])
+          ? j['dateFormat'] as String
+          : 'system',
+      budgetAlertThreshold: const {75, 80, 90, 100}
+              .contains((j['budgetAlertThreshold'] as num?)?.toInt())
+          ? (j['budgetAlertThreshold'] as num).toInt()
+          : 100,
+      defaultStartTab:
+          ((j['defaultStartTab'] as num?)?.toInt() ?? 0).clamp(0, 4),
+      rateSyncPolicy: const {'app_open', 'daily', 'wifi_only', 'manual'}
+              .contains(j['rateSyncPolicy'])
+          ? j['rateSyncPolicy'] as String
+          : 'daily',
+      autoMaskOnLaunch: (j['autoMaskOnLaunch'] as bool?) ?? false,
+      smartCategorySuggestions:
+          (j['smartCategorySuggestions'] as bool?) ?? true,
+      compactLists: (j['compactLists'] as bool?) ?? false,
+      recurringSortBy: const {
+        'due_asc',
+        'due_desc',
+        'amount_desc',
+        'amount_asc',
+        'frequency',
+        'name_asc',
+      }.contains(j['recurringSortBy'])
+          ? j['recurringSortBy'] as String
+          : 'due_asc',
+      recurringRemindersEnabled:
+          (j['recurringRemindersEnabled'] as bool?) ?? true,
+      creditRemindersEnabled: (j['creditRemindersEnabled'] as bool?) ?? true,
+      loanRemindersEnabled: (j['loanRemindersEnabled'] as bool?) ?? true,
+      certificateRemindersEnabled:
+          (j['certificateRemindersEnabled'] as bool?) ?? true,
+      lendedRemindersEnabled: (j['lendedRemindersEnabled'] as bool?) ?? true,
+      invoiceRemindersEnabled: (j['invoiceRemindersEnabled'] as bool?) ?? true,
+      reminderLeadDays: const {0, 1, 2, 3, 7}
+              .contains((j['reminderLeadDays'] as num?)?.toInt())
+          ? (j['reminderLeadDays'] as num).toInt()
+          : 2,
+      defaultReminderTime: (j['defaultReminderTime'] as String?) ?? '09:00',
     );
   }
 }
@@ -223,6 +349,8 @@ class AppProvider extends ChangeNotifier {
   List<Loan> loans = [];
   List<LoanPayment> loanPayments = [];
   List<Certificate> certificates = [];
+  List<LendedPayment> lendedPayments = [];
+  List<Invoice> invoices = [];
 
   final _erService = ExchangeRateService();
   final _notif       = NotificationService();
@@ -235,6 +363,47 @@ class AppProvider extends ChangeNotifier {
   bool get loaded => _loaded;
 
   Timer? _autoPayTimer;
+  final Map<String, DateTime> _blockedAutoPayIds = {};
+  final ValueNotifier<List<CompletedInstallmentCelebration>>
+      pendingInstallmentCelebrations = ValueNotifier(const []);
+
+  void _enqueueInstallmentCelebrations(
+      List<CompletedInstallmentCelebration> items) {
+    if (items.isEmpty) return;
+    final current =
+        List<CompletedInstallmentCelebration>.from(pendingInstallmentCelebrations.value);
+    for (final c in items) {
+      if (!current.any((existing) => existing.recurringId == c.recurringId)) {
+        current.add(c);
+      }
+    }
+    pendingInstallmentCelebrations.value = current;
+  }
+
+  void consumeInstallmentCelebration(String recurringId) {
+    final next = pendingInstallmentCelebrations.value
+        .where((c) => c.recurringId != recurringId)
+        .toList();
+    pendingInstallmentCelebrations.value = next;
+  }
+
+  Future<void> _loadQueuedInstallmentCelebrations() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final raw = prefs.getString('pending_installment_celebrations');
+      if (raw == null || raw.isEmpty) return;
+      final list = jsonDecode(raw) as List<dynamic>;
+      final parsed = list
+          .whereType<Map>()
+          .map((m) => CompletedInstallmentCelebration.fromJson(
+              Map<String, dynamic>.from(m)))
+          .toList();
+      if (parsed.isNotEmpty) {
+        _enqueueInstallmentCelebrations(parsed);
+      }
+      await prefs.remove('pending_installment_celebrations');
+    } catch (_) {}
+  }
 
   final _uuid = const Uuid();
   String newId() => _uuid.v4();
@@ -269,6 +438,11 @@ class AppProvider extends ChangeNotifier {
       settings = AppSettings.fromJson(jsonDecode(raw) as Map<String, dynamic>);
     }
     ServiceLocalizations.setLanguageCode(settings.languageCode);
+    setNumberFormatConfig(settings.numberFormat);
+    setDateFormatConfig(settings.dateFormat);
+    if (settings.autoMaskOnLaunch && !_loaded) {
+      settings.hideBalance = true;
+    }
     final results = await Future.wait<dynamic>([
       DBHelper.getAccounts(),
       DBHelper.getCategories(),
@@ -288,6 +462,8 @@ class AppProvider extends ChangeNotifier {
       DBHelper.getPresets(),
       DBHelper.getAllSplits(),
       DBHelper.getCertificates(),
+      DBHelper.getAllLendedPayments(),
+      DBHelper.getInvoices(),
     ]);
     accounts             = results[0] as List<Account>;
     categories           = results[1] as List<AppCategory>;
@@ -307,6 +483,8 @@ class AppProvider extends ChangeNotifier {
     presets              = results[15] as List<TransactionPreset>;
     splits               = results[16] as List<TransactionSplit>;
     certificates         = results[17] as List<Certificate>;
+    lendedPayments       = results[18] as List<LendedPayment>;
+    invoices             = results[19] as List<Invoice>;
     _rebuildSplitsCache();
     _loaded = true;
     notifyListeners();
@@ -322,27 +500,54 @@ class AppProvider extends ChangeNotifier {
     _loadRates();
     await _recordNetWorthSnapshot();
     await checkAndProcessAutoPay();
+    await _loadQueuedInstallmentCelebrations();
     await checkAndProcessCertificates();
-    try {
-      await CertificateReminderService().rescheduleAllCertificates(certificates);
-    } catch (_) {}
+    await rescheduleAllConfiguredReminders();
+    AppLockService().setSecureFlag(
+      settings.appLockEnabled && settings.privacyScreenEnabled,
+    );
     updateHomeWidgets();
     await refreshAutoBackupState();
-    AutoBackupService.runCatchUpIfNeeded();
+    runAutoBackupCatchUp();
 
     startAutoPayTimer();
   }
 
   /// Schedules a one-shot evaluation timer for the next upcoming auto-pay payment
   /// rather than running a battery-draining continuous 1-minute periodic timer.
+  /// Strictly excludes ended schedules and applies a 15-minute backoff to blocked
+  /// items so Duration.zero spin-loops cannot occur.
   void scheduleNextAutoPayTimer() {
     _autoPayTimer?.cancel();
     _autoPayTimer = null;
 
-    final autoPayItems = recurring.where((r) => r.autoPayEnabled).toList();
-    if (autoPayItems.isEmpty) return;
-
     final now = DateTime.now();
+    // Prune expired blocked entries
+    _blockedAutoPayIds.removeWhere((_, until) => !now.isBefore(until));
+
+    final autoPayItems = recurring
+        .where((r) =>
+            r.autoPayEnabled &&
+            !r.isEnded &&
+            !r.isInstallmentEnded &&
+            !_blockedAutoPayIds.containsKey(r.id))
+        .toList();
+    if (autoPayItems.isEmpty) {
+      // If any blocked items exist, re-check after the earliest backoff expires
+      if (_blockedAutoPayIds.isNotEmpty) {
+        final nextRetry = _blockedAutoPayIds.values
+            .reduce((a, b) => a.isBefore(b) ? a : b);
+        final delay = nextRetry.isBefore(now)
+            ? const Duration(minutes: 15)
+            : nextRetry.difference(now);
+        _autoPayTimer = Timer(delay, () async {
+          await checkAndProcessAutoPay();
+          scheduleNextAutoPayTimer();
+        });
+      }
+      return;
+    }
+
     DateTime? earliestDue;
 
     for (final item in autoPayItems) {
@@ -362,9 +567,12 @@ class AppProvider extends ChangeNotifier {
     }
 
     if (earliestDue != null) {
-      final delay = earliestDue.isBefore(now)
-          ? Duration.zero
+      final rawDelay = earliestDue.isBefore(now)
+          ? const Duration(milliseconds: 500)
           : earliestDue.difference(now);
+      final delay = rawDelay < const Duration(milliseconds: 250)
+          ? const Duration(milliseconds: 250)
+          : rawDelay;
       _autoPayTimer = Timer(delay, () async {
         await checkAndProcessAutoPay();
         scheduleNextAutoPayTimer();
@@ -499,11 +707,16 @@ class AppProvider extends ChangeNotifier {
       await _refreshGoldBalances();
     } else {
       // 1. Serve cached rates immediately so the UI is not blocked.
+      final policy = settings.rateSyncPolicy;
+      final allowNetwork = policy == 'app_open' ||
+          policy == 'daily' ||
+          (policy == 'wifi_only' && await AppLockService().isOnWifi());
+
       final cached = await _erService.getCached();
       if (cached != null && cached.isNotEmpty) {
         var rates = cached;
         final hasXauCached = rates.containsKey('XAU') && (rates['XAU'] ?? 0) > 0;
-        if (!hasXauCached) {
+        if (!hasXauCached && allowNetwork) {
           final xauRate = await _erService.fetchGoldRate();
           if (xauRate != null) {
             rates = Map.from(rates)..['XAU'] = xauRate;
@@ -518,8 +731,15 @@ class AppProvider extends ChangeNotifier {
         await _refreshGoldBalances();
       }
 
-      // 2. If cache is stale (or empty) and cooldown elapsed, fetch fresh in the background.
-      final shouldFetch = await _erService.shouldAttemptFetch();
+      // 2. Respect rateSyncPolicy before fetching fresh rates in the background.
+      if (!allowNetwork) {
+        ratesFetching = false;
+        notifyListeners();
+        return;
+      }
+      final shouldFetch = policy == 'app_open'
+          ? true
+          : await _erService.shouldAttemptFetch();
       if (shouldFetch) {
         // Re-set fetching flag so UI shows spinner during background fetch.
         ratesFetching = true;
@@ -542,6 +762,9 @@ class AppProvider extends ChangeNotifier {
         ratesFetching = false;
         notifyListeners();
         await _refreshGoldBalances();
+      } else {
+        ratesFetching = false;
+        notifyListeners();
       }
     }
   }
@@ -604,12 +827,96 @@ class AppProvider extends ChangeNotifier {
       case 'languageCode':
         settings.languageCode = value as String;
         ServiceLocalizations.setLanguageCode(settings.languageCode);
+    setNumberFormatConfig(settings.numberFormat);
+    setDateFormatConfig(settings.dateFormat);
+    if (settings.autoMaskOnLaunch && !_loaded) {
+      settings.hideBalance = true;
+    }
         break;
       case 'budgetAlertsEnabled':  settings.budgetAlertsEnabled  = value as bool;   break;
       case 'dailyReminderEnabled': settings.dailyReminderEnabled = value as bool;   break;
       case 'dailyReminderTime':    settings.dailyReminderTime    = value as String; break;
       case 'hapticsEnabled': settings.hapticsEnabled = value as bool;   break;
       case 'pinnedWidgetAccountIds': settings.pinnedWidgetAccountIds = value as List<String>; break;
+      case 'appLockEnabled': settings.appLockEnabled = value as bool; break;
+      case 'biometricUnlockEnabled': settings.biometricUnlockEnabled = value as bool; break;
+      case 'appLockTimeoutSeconds': settings.appLockTimeoutSeconds = value as int; break;
+      case 'privacyScreenEnabled': settings.privacyScreenEnabled = value as bool; break;
+      case 'monthStartDay':
+        settings.monthStartDay = (value as int).clamp(1, 28);
+        break;
+      case 'numberFormat':
+        settings.numberFormat = value as String;
+        setNumberFormatConfig(settings.numberFormat);
+        break;
+      case 'dateFormat':
+        settings.dateFormat = value as String;
+        setDateFormatConfig(settings.dateFormat);
+        break;
+      case 'budgetAlertThreshold':
+        settings.budgetAlertThreshold = value as int;
+        break;
+      case 'defaultStartTab':
+        settings.defaultStartTab = (value as int).clamp(0, 4);
+        break;
+      case 'rateSyncPolicy':
+        settings.rateSyncPolicy = value as String;
+        break;
+      case 'autoMaskOnLaunch':
+        settings.autoMaskOnLaunch = value as bool;
+        break;
+      case 'smartCategorySuggestions':
+        settings.smartCategorySuggestions = value as bool;
+        break;
+      case 'compactLists':
+        settings.compactLists = value as bool;
+        break;
+      case 'recurringSortBy':
+        settings.recurringSortBy = value as String;
+        break;
+      case 'recurringRemindersEnabled':
+        settings.recurringRemindersEnabled = value as bool;
+        break;
+      case 'creditRemindersEnabled':
+        settings.creditRemindersEnabled = value as bool;
+        break;
+      case 'loanRemindersEnabled':
+        settings.loanRemindersEnabled = value as bool;
+        break;
+      case 'certificateRemindersEnabled':
+        settings.certificateRemindersEnabled = value as bool;
+        break;
+      case 'lendedRemindersEnabled':
+        settings.lendedRemindersEnabled = value as bool;
+        break;
+      case 'invoiceRemindersEnabled':
+        settings.invoiceRemindersEnabled = value as bool;
+        break;
+      case 'reminderLeadDays':
+        settings.reminderLeadDays = value as int;
+        break;
+      case 'defaultReminderTime':
+        settings.defaultReminderTime = value as String;
+        break;
+    }
+
+    if (key == 'appLockEnabled' || key == 'privacyScreenEnabled') {
+      AppLockService().setSecureFlag(
+        settings.appLockEnabled && settings.privacyScreenEnabled,
+      );
+    }
+
+    if (const {
+      'recurringRemindersEnabled',
+      'creditRemindersEnabled',
+      'loanRemindersEnabled',
+      'certificateRemindersEnabled',
+      'lendedRemindersEnabled',
+      'invoiceRemindersEnabled',
+      'reminderLeadDays',
+      'defaultReminderTime',
+    }.contains(key)) {
+      await rescheduleAllConfiguredReminders();
     }
 
     _saveSettings();
@@ -637,6 +944,108 @@ class AppProvider extends ChangeNotifier {
     settings.currency  = currency;
     settings.onboarded = true;
     await _saveSettings();
+  }
+
+  Future<void> rescheduleAllConfiguredReminders() async {
+    try {
+      final lead = settings.reminderLeadDays.clamp(0, 30);
+      if (settings.recurringRemindersEnabled) {
+        await _notif.rescheduleAll(
+          recurring,
+          settings.currency,
+          currencyOf: _recurringCurrency,
+          leadDays: lead,
+        );
+      } else {
+        for (final r in recurring) {
+          await _notif.cancelReminder(r.id);
+        }
+      }
+      if (settings.lendedRemindersEnabled) {
+        await _lendedNotif.rescheduleAllLended(
+          lended,
+          settings.currency,
+          personNameOf: (id) => personById(id)?.name ?? '',
+          currencyOf: lendedCurrency,
+        );
+      } else {
+        await _lendedNotif.rescheduleAllLended(
+          const [],
+          settings.currency,
+          personNameOf: (_) => '',
+        );
+      }
+      if (settings.loanRemindersEnabled) {
+        await _loanNotif.rescheduleAllLoans(loans);
+      } else {
+        await _loanNotif.rescheduleAllLoans(const []);
+      }
+      if (settings.creditRemindersEnabled) {
+        await CreditReminderService().rescheduleAll(accounts, leadDays: lead);
+      } else {
+        await CreditReminderService().rescheduleAll(const [], leadDays: lead);
+      }
+      if (settings.certificateRemindersEnabled) {
+        await CertificateReminderService()
+            .rescheduleAllCertificates(certificates, leadDays: lead);
+      } else {
+        await CertificateReminderService()
+            .rescheduleAllCertificates(const [], leadDays: lead);
+      }
+      if (settings.invoiceRemindersEnabled) {
+        await InvoiceWarrantyReminderService()
+            .rescheduleAll(invoices, leadDays: lead);
+      } else {
+        await InvoiceWarrantyReminderService()
+            .rescheduleAll(const [], leadDays: lead);
+      }
+    } catch (_) {}
+  }
+
+  /// Suggests the best-matching user category ID for a typed merchant or
+  /// description using bidirectional substring, note fallback, and word overlap
+  /// scoring weighted by frequency and recency.
+  String? suggestCategoryForDescription(String query, String type) {
+    if (!settings.smartCategorySuggestions) return null;
+    final q = query.trim().toLowerCase();
+    if (q.length < 2) return null;
+    final qTokens = q
+        .split(RegExp(r'[^a-z0-9\u0600-\u06FF]+'))
+        .where((w) => w.length >= 2)
+        .toSet();
+    final scores = <String, int>{};
+    for (int i = 0; i < transactions.length; i++) {
+      final t = transactions[i];
+      if (t.isTransfer || t.isInvestment || t.type != type) continue;
+      if (t.categoryId.isEmpty || t.categoryId.startsWith('sys_')) continue;
+      final desc = t.description.trim().toLowerCase();
+      final note = t.note.trim().toLowerCase();
+      int matchScore = 0;
+      if (desc == q) {
+        matchScore = 10;
+      } else if (desc.isNotEmpty &&
+          (desc.contains(q) || (desc.length >= 2 && q.contains(desc)))) {
+        matchScore = 6;
+      } else if (note.isNotEmpty && note.contains(q)) {
+        matchScore = 3;
+      } else if (qTokens.isNotEmpty && desc.isNotEmpty) {
+        final dTokens = desc
+            .split(RegExp(r'[^a-z0-9\u0600-\u06FF]+'))
+            .where((w) => w.length >= 2)
+            .toSet();
+        final overlap = qTokens.intersection(dTokens).length;
+        if (overlap > 0) matchScore = 2 * overlap;
+      }
+      if (matchScore > 0) {
+        // Small recency bonus for the 50 most recent transactions
+        final recencyBonus = i < 50 ? 1 : 0;
+        scores[t.categoryId] =
+            (scores[t.categoryId] ?? 0) + matchScore + recencyBonus;
+      }
+    }
+    if (scores.isEmpty) return null;
+    final best = scores.entries.reduce((a, b) => a.value >= b.value ? a : b);
+    return best.key;
   }
 
   // ── Helpers ───────────────────────────────────────────────────────────
@@ -712,17 +1121,18 @@ class AppProvider extends ChangeNotifier {
     return settings.currency;
   }
 
-  /// Unsettled money lent to others (receivables) converted to main currency.
+  /// Unsettled money lent to others (remaining receivables) converted to main currency.
   double get totalLentMoneyValue => lended
       .where((l) => !l.isSettled && l.type == 'lent')
-      .fold(0.0, (sum, l) => sum + convertToMain(l.amount, lendedCurrency(l)));
+      .fold(0.0, (sum, l) => sum + convertToMain(lendedRemainingAmount(l), lendedCurrency(l)));
 
-  /// Total combined assets: liquid accounts + gold + fixed/investment assets + certificates + lent money.
+  /// Total combined assets: liquid accounts + gold + fixed/investment assets + certificates + savings goals + lent money.
   double get totalWealthAssets =>
       totalLiquidAccountsValue +
       totalGoldValue +
       totalAssetsValue +
       totalCertificatesValue +
+      totalSaved +
       totalLentMoneyValue;
 
   /// Credit card debt and overdraft accounts (accounts with negative balances) converted to main currency.
@@ -730,10 +1140,10 @@ class AppProvider extends ChangeNotifier {
       .where((a) => a.balance < 0)
       .fold(0.0, (sum, a) => sum + convertToMain(-a.balance, a.currency));
 
-  /// Unsettled money borrowed from others (payables) converted to main currency.
+  /// Unsettled money borrowed from others (remaining payables) converted to main currency.
   double get totalBorrowedMoneyValue => lended
       .where((l) => !l.isSettled && l.type == 'borrowed')
-      .fold(0.0, (sum, l) => sum + convertToMain(l.amount, lendedCurrency(l)));
+      .fold(0.0, (sum, l) => sum + convertToMain(lendedRemainingAmount(l), lendedCurrency(l)));
 
   /// Total combined liabilities: credit/overdraft debt + outstanding loan debt + borrowed money.
   double get totalWealthLiabilities =>
@@ -1005,7 +1415,9 @@ class AppProvider extends ChangeNotifier {
     await _serializeMutation(() async {
       await DBHelper.insertAccount(a);
       accounts = await DBHelper.getAccounts();
-      if (a.type == 'credit' && a.creditReminderEnabled) {
+      if (a.type == 'credit' &&
+          a.creditReminderEnabled &&
+          settings.creditRemindersEnabled) {
         await CreditReminderService().scheduleReminder(a);
       }
       notifyListeners();
@@ -1035,7 +1447,7 @@ class AppProvider extends ChangeNotifier {
       }
       if (a.type == 'credit') {
         await CreditReminderService().cancelReminder(a.id);
-        if (a.creditReminderEnabled) {
+        if (a.creditReminderEnabled && settings.creditRemindersEnabled) {
           await CreditReminderService().scheduleReminder(a);
         }
       }
@@ -1309,6 +1721,9 @@ class AppProvider extends ChangeNotifier {
   }
 
   /// Settles a credit card bill from a funding account.
+  /// [amount] is denominated in [cardAccount.currency]. When [fromAccount] has
+  /// a different currency, converts [amount] into [fromAccount.currency] so the
+  /// exact card debt amount is settled.
   Future<void> settleCreditCard({
     required Account cardAccount,
     required Account fromAccount,
@@ -1316,17 +1731,39 @@ class AppProvider extends ChangeNotifier {
     String? note,
   }) async {
     assert(amount > 0, 'Payment amount must be greater than zero');
+    final double fromAmount;
+    final double? toAmount;
+    if (fromAccount.currency == cardAccount.currency) {
+      fromAmount = amount;
+      toAmount = null;
+    } else {
+      if (exchangeRates.isEmpty) {
+        throw const RatesUnavailableException();
+      }
+      final converted = convertBetween(
+        amount,
+        cardAccount.currency,
+        fromAccount.currency,
+      );
+      if (converted == null) {
+        throw const RatesUnavailableException();
+      }
+      fromAmount = converted;
+      toAmount = amount;
+    }
+
     await addTransfer(
       fromId: fromAccount.id,
       toId: cardAccount.id,
-      fromAmount: amount,
+      fromAmount: fromAmount,
+      toAmount: toAmount,
       note: note ?? 'Credit card bill payment — ${cardAccount.name}',
     );
 
     final refreshedCard = accountById(cardAccount.id);
     if (refreshedCard != null && refreshedCard.creditReminderEnabled) {
       await CreditReminderService().cancelReminder(refreshedCard.id);
-      if (refreshedCard.balance < 0) {
+      if (refreshedCard.balance < 0 && settings.creditRemindersEnabled) {
         await CreditReminderService().scheduleReminder(refreshedCard);
       }
     }
@@ -1468,12 +1905,20 @@ class AppProvider extends ChangeNotifier {
     List<TransactionSplit>? splits,
   }) async {
     await _serializeMutation(() async {
-      final oldDelta = _txDelta(original, reverse: true);
-      final newDelta = _txDelta(updated, requireRates: true);
-
       final oldBalanceAccId = balanceAccountIdFor(original.accountId);
       final newBalanceAccId = balanceAccountIdFor(updated.accountId);
       final normalizedCurrency = txCurrency(updated);
+      final origNormalizedCurrency = txCurrency(original);
+
+      final balanceInputsUnchanged = original.amount == updated.amount &&
+          original.type == updated.type &&
+          oldBalanceAccId == newBalanceAccId &&
+          origNormalizedCurrency == normalizedCurrency;
+
+      final double oldDelta =
+          balanceInputsUnchanged ? 0.0 : _txDelta(original, reverse: true);
+      final double newDelta =
+          balanceInputsUnchanged ? 0.0 : _txDelta(updated, requireRates: true);
 
       // Enforce 'sys_transfer' and preserve transferGroupId on transfer legs.
       final isTransferTx = original.isTransfer || updated.isTransfer;
@@ -1554,8 +1999,14 @@ class AppProvider extends ChangeNotifier {
 
     for (final catId in candidateCatIds) {
       final b = budgetForCategory(catId);
-      if (b == null || !budgetExceeded(b)) continue;
-      final pKey = _budgetPeriodKey(b);
+      if (b == null) continue;
+      final allowance = budgetEffectiveAllowance(b);
+      final spent = budgetSpent(b);
+      final threshold = settings.budgetAlertThreshold.clamp(1, 100);
+      final crossed = allowance > 0 && (spent / allowance * 100.0) >= threshold;
+      if (!crossed) continue;
+      final tier = spent > allowance ? 100 : threshold;
+      final pKey = '${_budgetPeriodKey(b)}_$tier';
       if (_alertedBudgetPeriods.contains(pKey)) continue;
       final cat = categoryById(catId);
       if (cat == null) continue;
@@ -1563,8 +2014,9 @@ class AppProvider extends ChangeNotifier {
       await _budgetNotif.showBudgetExceeded(
         b,
         cat.copyWith(name: categoryDisplayName(cat.id)),
-        budgetSpent(b),
-        budgetEffectiveAllowance(b),
+        spent,
+        allowance,
+        threshold,
       );
     }
   }
@@ -1707,6 +2159,101 @@ class AppProvider extends ChangeNotifier {
     });
   }
 
+  /// Atomically edits both legs of an existing transfer group.
+  Future<void> updateTransfer({
+    required String transferGroupId,
+    required String fromId,
+    required String toId,
+    required double fromAmount,
+    double? toAmount,
+    String note = '',
+    String? title,
+    DateTime? date,
+  }) async {
+    if (fromId == toId || fromAmount <= 0) return;
+    await _serializeMutation(() async {
+      final oldLegs = transactions
+          .where((t) => t.transferGroupId == transferGroupId)
+          .toList();
+      for (final leg in oldLegs) {
+        final revDelta = _txDelta(leg, reverse: true);
+        final balAccId = balanceAccountIdFor(leg.accountId);
+        await DBHelper.applyDeleteTransactionWithBalance(
+            leg.id, balAccId, revDelta);
+        _patchAccountBalance(balAccId, revDelta);
+      }
+      transactions = transactions
+          .where((t) => t.transferGroupId != transferGroupId)
+          .toList();
+
+      final effFromId = balanceAccountIdFor(fromId);
+      final effToId = balanceAccountIdFor(toId);
+      final fromAcc = accountById(effFromId);
+      final toAcc = accountById(effToId);
+      final fromCurrency = fromAcc?.currency ?? settings.currency;
+      final toCurrency = toAcc?.currency ?? settings.currency;
+
+      final double creditAmount;
+      if (toAmount != null && toAmount > 0) {
+        creditAmount = toAmount;
+      } else if (fromCurrency == toCurrency) {
+        creditAmount = fromAmount;
+      } else {
+        if (exchangeRates.isEmpty) throw const RatesUnavailableException();
+        final converted = convertBetween(fromAmount, fromCurrency, toCurrency);
+        if (converted == null) throw const RatesUnavailableException();
+        creditAmount = converted;
+      }
+
+      final txDate = date ?? DateTime.now();
+      final cleanTitle = title?.trim() ?? '';
+      final debit = AppTransaction(
+        id: newId(),
+        type: 'expense',
+        amount: fromAmount,
+        description: cleanTitle.isNotEmpty
+            ? '$cleanTitle (Transfer out)'
+            : 'Transfer out',
+        accountId: effFromId,
+        paidViaAccountId: effFromId != fromId ? fromId : null,
+        categoryId: 'sys_transfer',
+        date: txDate,
+        note: note,
+        currency: fromCurrency,
+        transferGroupId: transferGroupId,
+      );
+      final credit = AppTransaction(
+        id: newId(),
+        type: 'income',
+        amount: creditAmount,
+        description: cleanTitle.isNotEmpty
+            ? '$cleanTitle (Transfer in)'
+            : 'Transfer in',
+        accountId: effToId,
+        paidViaAccountId: effToId != toId ? toId : null,
+        categoryId: 'sys_transfer',
+        date: txDate,
+        note: note,
+        currency: toCurrency,
+        transferGroupId: transferGroupId,
+      );
+
+      await DBHelper.applyTransferWithBalances(
+        debit,
+        credit,
+        -fromAmount,
+        creditAmount,
+      );
+      _patchAccountBalance(effFromId, -fromAmount);
+      _patchAccountBalance(effToId, creditAmount);
+      _insertTransactionInMemory(debit);
+      _insertTransactionInMemory(credit);
+      notifyListeners();
+      updateHomeWidgets();
+      recordNetWorthSnapshot();
+    });
+  }
+
   // ── Presets ───────────────────────────────────────────────────────────
   Future<void> addPreset(TransactionPreset p) async {
     await _serializeMutation(() async {
@@ -1800,37 +2347,51 @@ class AppProvider extends ChangeNotifier {
   }
 
   // ── Recurring ─────────────────────────────────────────────────────────
+  String _recurringCurrency(RecurringPayment r) =>
+      accountById(r.accountId)?.currency ?? settings.currency;
+
   Future<void> addRecurring(RecurringPayment r) async {
     await _serializeMutation(() async {
+      _blockedAutoPayIds.remove(r.id);
       await DBHelper.insertRecurring(r);
       recurring = await DBHelper.getRecurring();
       notifyListeners();
-      if (r.reminderEnabled) {
-        await _notif.scheduleReminder(r, settings.currency);
+      if (r.reminderEnabled &&
+          !r.isEnded &&
+          !r.isInstallmentEnded &&
+          settings.recurringRemindersEnabled) {
+        await _notif.scheduleReminder(r, _recurringCurrency(r));
       }
       if (r.autoPayEnabled) {
         await checkAndProcessAutoPay();
       }
+      scheduleNextAutoPayTimer();
     });
   }
 
   Future<void> updateRecurring(RecurringPayment r) async {
     await _serializeMutation(() async {
+      _blockedAutoPayIds.remove(r.id);
       await _notif.cancelReminder(r.id);
       await DBHelper.updateRecurring(r);
       recurring = await DBHelper.getRecurring();
       notifyListeners();
-      if (r.reminderEnabled) {
-        await _notif.scheduleReminder(r, settings.currency);
+      if (r.reminderEnabled &&
+          !r.isEnded &&
+          !r.isInstallmentEnded &&
+          settings.recurringRemindersEnabled) {
+        await _notif.scheduleReminder(r, _recurringCurrency(r));
       }
       if (r.autoPayEnabled) {
         await checkAndProcessAutoPay();
       }
+      scheduleNextAutoPayTimer();
     });
   }
 
   Future<void> deleteRecurring(String id) async {
     await _serializeMutation(() async {
+      _blockedAutoPayIds.remove(id);
       await _notif.cancelReminder(id);
       await DBHelper.deleteRecurring(id);
       await DBHelper.deleteRecurringHistoryFor(id);
@@ -1838,21 +2399,26 @@ class AppProvider extends ChangeNotifier {
       recurring = await DBHelper.getRecurring();
       recurringHistoryCount = await DBHelper.getRecurringHistoryCount();
       notifyListeners();
+      scheduleNextAutoPayTimer();
     });
   }
 
-  Future<void> markRecurringPaid(RecurringPayment r, {DateTime? occurrenceDate}) async {
-    await _serializeMutation(() async {
+  Future<CompletedInstallmentCelebration?> markRecurringPaid(
+    RecurringPayment r, {
+    DateTime? occurrenceDate,
+  }) async {
+    return await _serializeMutation<CompletedInstallmentCelebration?>(() async {
+      if (r.isEnded || r.isInstallmentEnded) return null;
       final effectiveDate = occurrenceDate ?? r.nextDate;
       // Idempotency guard (B10): skip if this cycle date was already paid (e.g. by auto-pay)
       final processor = RecurringPaymentProcessor(AppDatabase.instance);
       if (await processor.hasHistoryForDate(r.id, effectiveDate, action: 'paid')) {
-        return;
+        return null;
       }
 
       final txDate = occurrenceDate ?? DateTime.now();
       if (r.isTransfer) {
-        if (r.toAccountId == null || r.toAccountId!.isEmpty) return;
+        if (r.toAccountId == null || r.toAccountId!.isEmpty) return null;
         await addTransfer(
           fromId: r.accountId,
           toId: r.toAccountId!,
@@ -1874,12 +2440,38 @@ class AppProvider extends ChangeNotifier {
         );
         await addTransaction(t);
       }
-      await _recordHistory(r, 'paid', date: effectiveDate);
 
       final updated = r.copyWith(
         nextDate: r.calcNextDate(),
         paidPayments: r.paidPayments + 1,
       );
+      final completedInstallment =
+          updated.isInstallment && updated.isInstallmentEnded;
+
+      if (completedInstallment) {
+        await _notif.cancelReminder(r.id);
+        await DBHelper.deleteRecurring(r.id);
+        await DBHelper.deleteRecurringHistoryFor(r.id);
+        _historyCache.remove(r.id);
+        _blockedAutoPayIds.remove(r.id);
+        recurring = recurring.where((item) => item.id != r.id).toList();
+        recurringHistoryCount = await DBHelper.getRecurringHistoryCount();
+        notifyListeners();
+        scheduleNextAutoPayTimer();
+        final catColor = categoryById(r.categoryId)?.colorValue ?? kSuccessColorValue;
+        final totalCount = r.totalPayments ?? updated.paidPayments;
+        return CompletedInstallmentCelebration(
+          recurringId: r.id,
+          name: r.name,
+          totalPaid: updated.paidPayments * r.amount,
+          totalPayments: totalCount,
+          currency: _recurringCurrency(r),
+          categoryColorValue: catColor,
+          completedAt: DateTime.now(),
+        );
+      }
+
+      await _recordHistory(r, 'paid', date: effectiveDate);
       await DBHelper.updateRecurring(updated);
       final idx = recurring.indexWhere((item) => item.id == r.id);
       if (idx != -1) {
@@ -1889,22 +2481,87 @@ class AppProvider extends ChangeNotifier {
       }
       notifyListeners();
       await _notif.cancelReminder(r.id);
-      await _notif.scheduleReminder(updated, settings.currency);
+      if (updated.reminderEnabled &&
+          !updated.isEnded &&
+          settings.recurringRemindersEnabled) {
+        await _notif.scheduleReminder(updated, _recurringCurrency(updated));
+      }
+      scheduleNextAutoPayTimer();
+      return null;
     });
   }
 
-  Future<void> skipNextRecurring(RecurringPayment r) async {
-    await _serializeMutation(() async {
+  Future<SkipRecurringResult> skipNextRecurring(
+    RecurringPayment r,
+  ) async {
+    return await _serializeMutation<SkipRecurringResult>(() async {
+      if (r.isEnded || r.isInstallmentEnded) {
+        return const SkipRecurringResult();
+      }
       final processor = RecurringPaymentProcessor(AppDatabase.instance);
       if (await processor.hasHistoryForDate(r.id, r.nextDate)) {
-        return;
+        return const SkipRecurringResult();
       }
-      await _recordHistory(r, 'skipped', date: r.nextDate);
 
       final updated = r.copyWith(
         nextDate: r.calcNextDate(),
         paidPayments: r.paidPayments + 1,
       );
+      final completedInstallment =
+          updated.isInstallment && updated.isInstallmentEnded;
+
+      if (completedInstallment) {
+        final prevHistory = await getHistoryFor(r.id);
+        await _notif.cancelReminder(r.id);
+        await DBHelper.deleteRecurring(r.id);
+        await DBHelper.deleteRecurringHistoryFor(r.id);
+        _historyCache.remove(r.id);
+        _blockedAutoPayIds.remove(r.id);
+        recurring = recurring.where((item) => item.id != r.id).toList();
+        recurringHistoryCount = await DBHelper.getRecurringHistoryCount();
+        notifyListeners();
+        scheduleNextAutoPayTimer();
+        final catColor = categoryById(r.categoryId)?.colorValue ?? kSuccessColorValue;
+        final totalCount = r.totalPayments ?? updated.paidPayments;
+        final celebration = CompletedInstallmentCelebration(
+          recurringId: r.id,
+          name: r.name,
+          totalPaid: updated.paidPayments * r.amount,
+          totalPayments: totalCount,
+          currency: _recurringCurrency(r),
+          categoryColorValue: catColor,
+          completedAt: DateTime.now(),
+        );
+        Future<void> undoFinal() async {
+          await _serializeMutation(() async {
+            await DBHelper.insertRecurring(r);
+            for (final h in prevHistory) {
+              await DBHelper.insertRecurringHistory(h);
+            }
+            _historyCache.remove(r.id);
+            recurring = await DBHelper.getRecurring();
+            recurringHistoryCount = await DBHelper.getRecurringHistoryCount();
+            if (r.reminderEnabled && settings.recurringRemindersEnabled) {
+              await _notif.scheduleReminder(r, _recurringCurrency(r));
+            }
+            notifyListeners();
+            scheduleNextAutoPayTimer();
+          });
+        }
+        return SkipRecurringResult(celebration: celebration, undo: undoFinal);
+      }
+
+      final entry = RecurringHistoryEntry(
+        id: newId(),
+        recurringId: r.id,
+        amount: r.amount,
+        currency: _recurringCurrency(r),
+        action: 'skipped',
+        date: r.nextDate,
+      );
+      await DBHelper.insertRecurringHistory(entry);
+      _historyCache.remove(r.id);
+      recurringHistoryCount++;
       await DBHelper.updateRecurring(updated);
       final idx = recurring.indexWhere((item) => item.id == r.id);
       if (idx != -1) {
@@ -1914,7 +2571,47 @@ class AppProvider extends ChangeNotifier {
       }
       notifyListeners();
       await _notif.cancelReminder(r.id);
-      await _notif.scheduleReminder(updated, settings.currency);
+      if (updated.reminderEnabled &&
+          !updated.isEnded &&
+          settings.recurringRemindersEnabled) {
+        await _notif.scheduleReminder(updated, _recurringCurrency(updated));
+      }
+      scheduleNextAutoPayTimer();
+      return SkipRecurringResult(
+        undo: () => undoSkippedRecurring(updated, entry),
+      );
+    });
+  }
+
+  /// Reverts a skipped recurring occurrence: removes [skippedEntry] from history,
+  /// restores [nextDate] to the skipped date, decrements [paidPayments], and
+  /// reschedules reminders.
+  Future<void> undoSkippedRecurring(
+    RecurringPayment r,
+    RecurringHistoryEntry skippedEntry,
+  ) async {
+    await _serializeMutation(() async {
+      await DBHelper.deleteRecurringHistoryEntry(skippedEntry.id);
+      _historyCache.remove(r.id);
+      final reverted = r.copyWith(
+        nextDate: DateTime(
+          skippedEntry.date.year,
+          skippedEntry.date.month,
+          skippedEntry.date.day,
+        ),
+        paidPayments: (r.paidPayments - 1).clamp(0, r.totalPayments ?? 1 << 30),
+      );
+      await DBHelper.updateRecurring(reverted);
+      recurring = await DBHelper.getRecurring();
+      recurringHistoryCount = await DBHelper.getRecurringHistoryCount();
+      await _notif.cancelReminder(reverted.id);
+      if (reverted.reminderEnabled &&
+          !reverted.isEnded &&
+          settings.recurringRemindersEnabled) {
+        await _notif.scheduleReminder(reverted, _recurringCurrency(reverted));
+      }
+      notifyListeners();
+      scheduleNextAutoPayTimer();
     });
   }
 
@@ -1923,26 +2620,42 @@ class AppProvider extends ChangeNotifier {
   Future<void> checkAndProcessAutoPay() async {
     await _serializeMutation(() async {
       final processor = RecurringPaymentProcessor(AppDatabase.instance);
-      final processed = await processor.processDuePayments(
+      final result = await processor.processDuePaymentsBatch(
         defaultCurrency: settings.currency,
       );
-      if (processed.isNotEmpty) {
+      if (result.blockedIds.isNotEmpty) {
+        final retryAt = DateTime.now().add(const Duration(minutes: 15));
+        for (final id in result.blockedIds) {
+          _blockedAutoPayIds[id] = retryAt;
+        }
+      }
+      if (result.processedIds.isNotEmpty) {
+        for (final id in result.processedIds) {
+          _blockedAutoPayIds.remove(id);
+        }
         transactions = await DBHelper.getTransactions();
         accounts = await DBHelper.getAccounts();
         recurring = await DBHelper.getRecurring();
         _historyCache.clear();
         recurringHistoryCount = await DBHelper.getRecurringHistoryCount();
-        for (final id in processed) {
-          final updatedRec = recurring.where((r) => r.id == id).firstOrNull;
-          if (updatedRec != null && updatedRec.reminderEnabled) {
-            try {
-              await _notif.cancelReminder(updatedRec.id);
+        for (final id in result.processedIds) {
+          try {
+            await _notif.cancelReminder(id);
+            final updatedRec = recurring.where((r) => r.id == id).firstOrNull;
+            if (updatedRec != null &&
+                updatedRec.reminderEnabled &&
+                !updatedRec.isEnded &&
+                !updatedRec.isInstallmentEnded &&
+                settings.recurringRemindersEnabled) {
               await _notif.scheduleReminder(
                 updatedRec,
-                accountById(updatedRec.accountId)?.currency ?? settings.currency,
+                _recurringCurrency(updatedRec),
               );
-            } catch (_) {}
-          }
+            }
+          } catch (_) {}
+        }
+        if (result.completedInstallments.isNotEmpty) {
+          _enqueueInstallmentCelebrations(result.completedInstallments);
         }
         notifyListeners();
         recordNetWorthSnapshot();
@@ -2055,11 +2768,60 @@ class AppProvider extends ChangeNotifier {
     String? accountId,
     String? categoryId,
     double? amount,
+    String? currency,
+    bool useLinkedGoal = false,
     String? note,
   }) async {
     await _serializeMutation(() async {
-      if (accountId != null) {
-        final txAmount = amount ?? item.targetPrice;
+      final txAmount = amount ?? item.targetPrice;
+      final accountCur = accountId != null
+          ? accountById(balanceAccountIdFor(accountId))?.currency
+          : null;
+      final txCurrencyCode = (currency != null && currency.isNotEmpty)
+          ? currency
+          : (accountCur != null && accountCur.isNotEmpty
+              ? accountCur
+              : settings.currency);
+      final goal = item.goalId != null
+          ? savingsGoals.where((g) => g.id == item.goalId).firstOrNull
+          : null;
+
+      if (useLinkedGoal && goal != null && goal.currentAmount > 0) {
+        // Goal funds were already deducted from bank accounts when contributed.
+        // Deduct from the goal without double-charging the bank account, and only
+        // charge any excess above the goal balance if an account is provided.
+        final goalAmtInTxCur =
+            convertBetween(goal.currentAmount, goal.currency, txCurrencyCode) ??
+                goal.currentAmount;
+        final shortfall = txAmount - goalAmtInTxCur;
+
+        final updatedGoal = goal.copyWith(
+          currentAmount: 0.0,
+          isCompleted: true,
+          completedAt: DateTime.now(),
+        );
+        await DBHelper.updateSavingsGoal(updatedGoal);
+        savingsGoals = await DBHelper.getSavingsGoals();
+
+        if (shortfall > 0.01 && accountId != null) {
+          final defaultCat =
+              categories.where((c) => c.type == 'expense').firstOrNull?.id ?? '';
+          final tx = AppTransaction(
+            id: newId(),
+            type: 'expense',
+            amount: shortfall,
+            description: '${item.name} (goal remainder)',
+            accountId: accountId,
+            categoryId: (categoryId != null && categoryId.isNotEmpty)
+                ? categoryId
+                : defaultCat,
+            date: DateTime.now(),
+            note: note ?? (item.notes.isNotEmpty ? item.notes : ''),
+            currency: txCurrencyCode,
+          );
+          await addTransaction(tx);
+        }
+      } else if (accountId != null) {
         final defaultCat =
             categories.where((c) => c.type == 'expense').firstOrNull?.id ?? '';
         final tx = AppTransaction(
@@ -2073,6 +2835,7 @@ class AppProvider extends ChangeNotifier {
               : defaultCat,
           date: DateTime.now(),
           note: note ?? (item.notes.isNotEmpty ? item.notes : ''),
+          currency: txCurrencyCode,
         );
         await addTransaction(tx);
       }
@@ -2080,16 +2843,15 @@ class AppProvider extends ChangeNotifier {
       final updatedItem = item.copyWith(isPurchased: true);
       await updateWishlist(updatedItem);
 
-      if (item.goalId != null) {
-        final goal = savingsGoals.where((g) => g.id == item.goalId).firstOrNull;
-        if (goal != null && !goal.isCompleted) {
-          final completedGoal = goal.copyWith(
-            isCompleted: true,
-            completedAt: DateTime.now(),
-          );
-          await updateSavingsGoal(completedGoal);
-        }
+      if (goal != null && !useLinkedGoal && !goal.isCompleted) {
+        final completedGoal = goal.copyWith(
+          isCompleted: true,
+          completedAt: DateTime.now(),
+        );
+        await updateSavingsGoal(completedGoal);
       }
+      notifyListeners();
+      recordNetWorthSnapshot();
     });
   }
 
@@ -2139,13 +2901,131 @@ class AppProvider extends ChangeNotifier {
       lended.where((l) => l.personId == personId).toList()
         ..sort((a, b) => b.date.compareTo(a.date));
 
+  // ── Lended Partial Repayments (Schema v32) ─────────────────────────────
+  List<LendedPayment> lendedPaymentsFor(String lendedId) =>
+      lendedPayments.where((p) => p.lendedId == lendedId).toList()
+        ..sort((a, b) => b.date.compareTo(a.date));
+
+  double lendedPaidAmount(LendedMoney l) {
+    final targetCur = lendedCurrency(l);
+    return lendedPaymentsFor(l.id).fold(0.0, (sum, p) {
+      final pCur = p.currency.isNotEmpty ? p.currency : targetCur;
+      if (pCur == targetCur) return sum + p.amount;
+      return sum + (convertBetween(p.amount, pCur, targetCur) ?? p.amount);
+    });
+  }
+
+  double lendedRemainingAmount(LendedMoney l) {
+    if (l.isSettled) return 0.0;
+    final rem = l.amount - lendedPaidAmount(l);
+    return rem < 0 ? 0.0 : rem;
+  }
+
+  Future<void> addLendedPayment({
+    required LendedMoney entry,
+    required double amount,
+    String? accountId,
+    DateTime? date,
+    String note = '',
+  }) async {
+    if (amount <= 0) return;
+    await _serializeMutation(() async {
+      final entryCur = lendedCurrency(entry);
+      final payment = LendedPayment(
+        id: newId(),
+        lendedId: entry.id,
+        amount: amount,
+        currency: entryCur,
+        accountId: accountId,
+        date: date ?? DateTime.now(),
+        note: note,
+      );
+      await DBHelper.insertLendedPayment(payment);
+      if (accountId != null && accountId.isNotEmpty) {
+        final targetId = balanceAccountIdFor(accountId);
+        final acc = accountById(targetId);
+        final accCur = acc?.currency ?? entryCur;
+        final double accAmt;
+        if (entryCur == accCur) {
+          accAmt = amount;
+        } else {
+          if (exchangeRates.isEmpty) throw const RatesUnavailableException();
+          accAmt = convertBetween(amount, entryCur, accCur) ??
+              (throw const RatesUnavailableException());
+        }
+        // Lent repayment increases account balance; borrowed repayment decreases it.
+        final delta = entry.type == 'lent' ? accAmt : -accAmt;
+        await DBHelper.applyBalanceDelta(targetId, delta);
+      }
+
+      lendedPayments = await DBHelper.getAllLendedPayments();
+      if (lendedRemainingAmount(entry) <= 0.009 && !entry.isSettled) {
+        final settled = entry.copyWith(isSettled: true);
+        await DBHelper.updateLended(settled);
+        lended = await DBHelper.getLended();
+        await _lendedNotif.cancelLendedReminder(entry.id);
+      }
+      accounts = await DBHelper.getAccounts();
+      notifyListeners();
+      recordNetWorthSnapshot();
+    });
+  }
+
+  Future<VoidCallback> deleteLendedPaymentWithUndo(String paymentId) async {
+    final p = lendedPayments.firstWhere((x) => x.id == paymentId);
+    final entry = lended.where((l) => l.id == p.lendedId).firstOrNull;
+    await _serializeMutation(() async {
+      if (p.accountId != null && p.accountId!.isNotEmpty && entry != null) {
+        final targetId = balanceAccountIdFor(p.accountId!);
+        final acc = accountById(targetId);
+        final pCur = p.currency.isNotEmpty ? p.currency : lendedCurrency(entry);
+        final accCur = acc?.currency ?? pCur;
+        final accAmt = pCur == accCur
+            ? p.amount
+            : (convertBetween(p.amount, pCur, accCur) ?? p.amount);
+        final revDelta = entry.type == 'lent' ? -accAmt : accAmt;
+        await DBHelper.applyBalanceDelta(targetId, revDelta);
+      }
+      await DBHelper.deleteLendedPayment(paymentId);
+      lendedPayments = await DBHelper.getAllLendedPayments();
+      if (entry != null && entry.isSettled && lendedRemainingAmount(entry) > 0.009) {
+        final reopened = entry.copyWith(isSettled: false);
+        await DBHelper.updateLended(reopened);
+        lended = await DBHelper.getLended();
+        if (reopened.reminderEnabled &&
+            reopened.dueDate != null &&
+            settings.lendedRemindersEnabled) {
+          await _lendedNotif.scheduleLendedReminder(
+            reopened,
+            lendedCurrency(reopened),
+            personName: personById(reopened.personId)?.name ?? '',
+          );
+        }
+      }
+      accounts = await DBHelper.getAccounts();
+      notifyListeners();
+      recordNetWorthSnapshot();
+    });
+    return () async {
+      if (entry != null) {
+        await addLendedPayment(
+          entry: entry,
+          amount: p.amount,
+          accountId: p.accountId,
+          date: p.date,
+          note: p.note,
+        );
+      }
+    };
+  }
+
   /// Net balance for a person in [settings.currency]: positive = they owe the user money,
-  /// negative = the user owes them. Only unsettled entries count, mirroring
-  /// how an [Account.balance] only reflects committed state.
+  /// negative = the user owes them. Accounts for partial repayments.
   double personBalance(String personId) => lended
       .where((l) => l.personId == personId && !l.isSettled)
       .fold(0.0, (sum, l) {
-        final converted = convertToMain(l.amount, lendedCurrency(l));
+        final rem = lendedRemainingAmount(l);
+        final converted = convertToMain(rem, lendedCurrency(l));
         return sum + (l.type == 'lent' ? converted : -converted);
       });
 
@@ -2165,9 +3045,10 @@ class AppProvider extends ChangeNotifier {
     final targetAcc = accountById(targetId);
     final entryCur = lendedCurrency(entry);
     final accCur = targetAcc?.currency ?? settings.currency;
+    final rem = lendedRemainingAmount(entry);
     final amt = (entryCur == accCur)
-        ? entry.amount
-        : (convertBetween(entry.amount, entryCur, accCur) ?? entry.amount);
+        ? rem
+        : (convertBetween(rem, entryCur, accCur) ?? rem);
     return entry.type == 'lent' ? -amt : amt;
   }
 
@@ -2186,8 +3067,10 @@ class AppProvider extends ChangeNotifier {
       accounts = await DBHelper.getAccounts();
       notifyListeners();
       recordNetWorthSnapshot();
-      if (l.reminderEnabled && l.dueDate != null) {
-        await _lendedNotif.scheduleLendedReminder(l, settings.currency,
+      if (l.reminderEnabled &&
+          l.dueDate != null &&
+          settings.lendedRemindersEnabled) {
+        await _lendedNotif.scheduleLendedReminder(l, lendedCurrency(l),
             personName: personById(l.personId)?.name ?? '');
       }
     });
@@ -2221,8 +3104,11 @@ class AppProvider extends ChangeNotifier {
       recordNetWorthSnapshot();
       // Always cancel old reminder, then reschedule if still enabled
       await _lendedNotif.cancelLendedReminder(original.id);
-      if (updated.reminderEnabled && updated.dueDate != null && !updated.isSettled) {
-        await _lendedNotif.scheduleLendedReminder(updated, settings.currency,
+      if (updated.reminderEnabled &&
+          updated.dueDate != null &&
+          !updated.isSettled &&
+          settings.lendedRemindersEnabled) {
+        await _lendedNotif.scheduleLendedReminder(updated, lendedCurrency(updated),
             personName: personById(updated.personId)?.name ?? '');
       }
     });
@@ -2284,10 +3170,12 @@ class AppProvider extends ChangeNotifier {
         }
         lended   = await DBHelper.getLended();
         accounts = await DBHelper.getAccounts();
-        if (!record.isSettled) {
+        if (!record.isSettled &&
+            record.reminderEnabled &&
+            settings.lendedRemindersEnabled) {
           final p = lendedPeople.firstWhereOrNull((p) => p.id == record.personId);
           if (p != null) {
-            _lendedNotif.scheduleLendedReminder(record, settings.currency, personName: p.name);
+            _lendedNotif.scheduleLendedReminder(record, lendedCurrency(record), personName: p.name);
           }
         }
         notifyListeners();
@@ -2399,6 +3287,28 @@ class AppProvider extends ChangeNotifier {
     }).toList();
   }
 
+  /// Returns the half-open `[start, end)` range for the billing cycle containing
+  /// [anchor], anchored at `settings.monthStartDay` (1..28).
+  (DateTime start, DateTime end) billingMonthRange(DateTime anchor) {
+    final startDay = settings.monthStartDay.clamp(1, 28);
+    if (startDay == 1) {
+      return (
+        DateTime(anchor.year, anchor.month, 1),
+        DateTime(anchor.year, anchor.month + 1, 1),
+      );
+    }
+    if (anchor.day >= startDay) {
+      return (
+        DateTime(anchor.year, anchor.month, startDay),
+        DateTime(anchor.year, anchor.month + 1, startDay),
+      );
+    }
+    return (
+      DateTime(anchor.year, anchor.month - 1, startDay),
+      DateTime(anchor.year, anchor.month, startDay),
+    );
+  }
+
   DateTime getCurrentPeriodStart(Budget budget, [DateTime? referenceDate]) {
     final now = referenceDate ?? DateTime.now();
     if (budget.period == 'weekly') {
@@ -2406,7 +3316,7 @@ class AppProvider extends ChangeNotifier {
       final offset = settings.weekStart == 'monday' ? (dow - 1) : (dow % 7);
       return DateTime(now.year, now.month, now.day - offset);
     } else {
-      return DateTime(now.year, now.month, 1);
+      return billingMonthRange(now).$1;
     }
   }
 
@@ -2416,7 +3326,8 @@ class AppProvider extends ChangeNotifier {
       final currentStart = getCurrentPeriodStart(budget, now);
       return currentStart.subtract(const Duration(days: 7));
     } else {
-      return DateTime(now.year, now.month - 1, 1);
+      final curStart = billingMonthRange(now).$1;
+      return DateTime(curStart.year, curStart.month - 1, curStart.day);
     }
   }
 
@@ -2455,7 +3366,7 @@ class AppProvider extends ChangeNotifier {
     final periodStart = getCurrentPeriodStart(budget, now);
     final periodEnd = budget.period == 'weekly'
         ? periodStart.add(const Duration(days: 7))
-        : DateTime(now.year, now.month + 1, 1);
+        : billingMonthRange(now).$2;
     return budgetSpentInPeriod(budget, periodStart, periodEnd);
   }
 
@@ -2675,9 +3586,11 @@ class AppProvider extends ChangeNotifier {
     });
   }
 
-  /// Recurring payments due on [day].
+  /// Recurring payments due on [day] (excluding ended schedules).
   List<RecurringPayment> recurringDueOnDay(DateTime day) {
     return recurring.where((r) =>
+        !r.isEnded &&
+        !r.isInstallmentEnded &&
         r.nextDate.year == day.year &&
         r.nextDate.month == day.month &&
         r.nextDate.day == day.day).toList();
@@ -2850,32 +3763,102 @@ class AppProvider extends ChangeNotifier {
   }
 
   Future<void> addSavingsGoal(SavingsGoal g) async {
-    await DBHelper.insertSavingsGoal(g);
-    savingsGoals = await DBHelper.getSavingsGoals();
-    notifyListeners();
+    await _serializeMutation(() async {
+      await DBHelper.insertSavingsGoal(g);
+      savingsGoals = await DBHelper.getSavingsGoals();
+      notifyListeners();
+      recordNetWorthSnapshot();
+      updateHomeWidgets();
+    });
   }
 
   Future<void> updateSavingsGoal(SavingsGoal g) async {
-    await DBHelper.updateSavingsGoal(g);
-    savingsGoals = await DBHelper.getSavingsGoals();
-    notifyListeners();
+    await _serializeMutation(() async {
+      await DBHelper.updateSavingsGoal(g);
+      savingsGoals = await DBHelper.getSavingsGoals();
+      notifyListeners();
+      recordNetWorthSnapshot();
+      updateHomeWidgets();
+    });
   }
 
-  Future<void> deleteSavingsGoal(String id) async {
-    for (final w in wishlist.where((w) => w.goalId == id)) {
-      await DBHelper.updateWishlist(w.copyWith(clearGoalId: true));
-    }
-    wishlist = await DBHelper.getWishlist();
-    await DBHelper.deleteSavingsGoal(id);
-    savingsGoals = await DBHelper.getSavingsGoals();
-    notifyListeners();
+  Future<void> deleteSavingsGoal(String id, {String? refundToAccountId}) async {
+    await _serializeMutation(() async {
+      final goal = savingsGoals.where((g) => g.id == id).firstOrNull;
+      if (goal != null &&
+          refundToAccountId != null &&
+          goal.currentAmount > 0) {
+        final toAcc = accountById(refundToAccountId);
+        if (toAcc != null) {
+          final double accountAmount;
+          if (goal.currency == toAcc.currency) {
+            accountAmount = goal.currentAmount;
+          } else {
+            if (exchangeRates.isEmpty) {
+              throw const RatesUnavailableException();
+            }
+            accountAmount =
+                convertBetween(goal.currentAmount, goal.currency, toAcc.currency) ??
+                    (throw const RatesUnavailableException());
+          }
+          await _updateAccountBalance(refundToAccountId, accountAmount);
+        }
+      }
+      for (final w in wishlist.where((w) => w.goalId == id)) {
+        await DBHelper.updateWishlist(w.copyWith(clearGoalId: true));
+      }
+      wishlist = await DBHelper.getWishlist();
+      await DBHelper.deleteSavingsGoal(id);
+      savingsGoals = await DBHelper.getSavingsGoals();
+      savingsContributions = await DBHelper.getAllSavingsContributions();
+      notifyListeners();
+      recordNetWorthSnapshot();
+      updateHomeWidgets();
+    });
   }
 
-  Future<VoidCallback> deleteSavingsGoalWithUndo(String id) async {
+  Future<VoidCallback> deleteSavingsGoalWithUndo(
+    String id, {
+    String? refundToAccountId,
+  }) async {
     final s = savingsGoals.firstWhere((s) => s.id == id);
-    await deleteSavingsGoal(id);
+    final contribSnapshots =
+        savingsContributions.where((c) => c.goalId == id).toList();
+    final linkedWishlistIds =
+        wishlist.where((w) => w.goalId == id).map((w) => w.id).toList();
+    double? refundedAmt;
+    if (refundToAccountId != null && s.currentAmount > 0) {
+      final toAcc = accountById(refundToAccountId);
+      if (toAcc != null) {
+        refundedAmt = s.currency == toAcc.currency
+            ? s.currentAmount
+            : (convertBetween(s.currentAmount, s.currency, toAcc.currency) ??
+                s.currentAmount);
+      }
+    }
+    await deleteSavingsGoal(id, refundToAccountId: refundToAccountId);
     return () async {
-      await addSavingsGoal(s);
+      await _serializeMutation(() async {
+        await DBHelper.insertSavingsGoal(s);
+        for (final c in contribSnapshots) {
+          await DBHelper.insertSavingsContribution(c);
+        }
+        if (refundToAccountId != null && refundedAmt != null && refundedAmt > 0) {
+          await _updateAccountBalance(refundToAccountId, -refundedAmt);
+        }
+        for (final wid in linkedWishlistIds) {
+          final w = wishlist.where((x) => x.id == wid).firstOrNull;
+          if (w != null) {
+            await DBHelper.updateWishlist(w.copyWith(goalId: id));
+          }
+        }
+        wishlist = await DBHelper.getWishlist();
+        savingsGoals = await DBHelper.getSavingsGoals();
+        savingsContributions = await DBHelper.getAllSavingsContributions();
+        notifyListeners();
+        recordNetWorthSnapshot();
+        updateHomeWidgets();
+      });
     };
   }
 
@@ -2893,10 +3876,18 @@ class AppProvider extends ChangeNotifier {
       final goal = savingsGoals.firstWhere((g) => g.id == goalId);
       final fromAcc = accountById(fromAccountId);
       if (fromAcc == null) return;
-      
-      // Amount is in the account's currency, we need to convert it to goal's currency.
-      final double goalAmount = convertBetween(amount, fromAcc.currency, goal.currency) ?? amount;
-      
+
+      // Amount is in the account's currency; convert to goal's currency.
+      final double goalAmount;
+      if (fromAcc.currency == goal.currency) {
+        goalAmount = amount;
+      } else {
+        if (exchangeRates.isEmpty) throw const RatesUnavailableException();
+        final converted = convertBetween(amount, fromAcc.currency, goal.currency);
+        if (converted == null) throw const RatesUnavailableException();
+        goalAmount = converted;
+      }
+
       final contrib = SavingsContribution(
         id: newId(),
         goalId: goalId,
@@ -2909,21 +3900,23 @@ class AppProvider extends ChangeNotifier {
 
       await DBHelper.insertSavingsContribution(contrib);
       await _updateAccountBalance(fromAccountId, -amount);
-      
+
       final wasCompleted = goal.isCompleted;
       var updatedGoal = goal.copyWith(currentAmount: goal.currentAmount + goalAmount);
-      
+
       if (!wasCompleted && updatedGoal.currentAmount >= updatedGoal.targetAmount) {
         updatedGoal = updatedGoal.copyWith(isCompleted: true, completedAt: DateTime.now());
         if (settings.budgetAlertsEnabled) {
           await _budgetNotif.showGoalCompleted(updatedGoal);
         }
       }
-      
+
       await DBHelper.updateSavingsGoal(updatedGoal);
       savingsGoals = await DBHelper.getSavingsGoals();
       savingsContributions = await DBHelper.getAllSavingsContributions();
       notifyListeners();
+      recordNetWorthSnapshot();
+      updateHomeWidgets();
     });
   }
 
@@ -2937,12 +3930,19 @@ class AppProvider extends ChangeNotifier {
       final goal = savingsGoals.firstWhere((g) => g.id == goalId);
       final toAcc = accountById(toAccountId);
       if (toAcc == null) return;
-      
-      // Cannot withdraw more than we have
-      if (amount > goal.currentAmount) return;
 
-      final double accountAmount = convertBetween(amount, goal.currency, toAcc.currency) ?? amount;
-      
+      if (amount > goal.currentAmount + 0.0001) return;
+
+      final double accountAmount;
+      if (goal.currency == toAcc.currency) {
+        accountAmount = amount;
+      } else {
+        if (exchangeRates.isEmpty) throw const RatesUnavailableException();
+        final converted = convertBetween(amount, goal.currency, toAcc.currency);
+        if (converted == null) throw const RatesUnavailableException();
+        accountAmount = converted;
+      }
+
       final withdrawal = SavingsContribution(
         id: newId(),
         goalId: goalId,
@@ -2955,31 +3955,65 @@ class AppProvider extends ChangeNotifier {
 
       await DBHelper.insertSavingsContribution(withdrawal);
       await _updateAccountBalance(toAccountId, accountAmount);
-      
-      var updatedGoal = goal.copyWith(currentAmount: goal.currentAmount - amount);
-      
+
+      var updatedGoal = goal.copyWith(
+        currentAmount: math.max(0.0, goal.currentAmount - amount),
+      );
+
       if (updatedGoal.isCompleted && updatedGoal.currentAmount < updatedGoal.targetAmount) {
         updatedGoal = updatedGoal.copyWith(isCompleted: false, clearCompletedAt: true);
       }
-      
+
       await DBHelper.updateSavingsGoal(updatedGoal);
       savingsGoals = await DBHelper.getSavingsGoals();
       savingsContributions = await DBHelper.getAllSavingsContributions();
       notifyListeners();
+      recordNetWorthSnapshot();
+      updateHomeWidgets();
     });
   }
 
   // ── Loans ────────────────────────────────────────────────────────────
+  double _loanAccountAmount(
+    double loanAmount,
+    String loanCurrency,
+    String accountId, {
+    bool requireRates = false,
+  }) {
+    final targetId = balanceAccountIdFor(accountId);
+    final acc = accountById(targetId);
+    final accCur = acc?.currency ?? loanCurrency;
+    if (loanCurrency == accCur || loanAmount == 0) return loanAmount;
+    if (exchangeRates.isEmpty) {
+      if (requireRates) throw const RatesUnavailableException();
+      return loanAmount;
+    }
+    final converted = convertBetween(loanAmount, loanCurrency, accCur);
+    if (converted == null) {
+      if (requireRates) throw const RatesUnavailableException();
+      return loanAmount;
+    }
+    return converted;
+  }
+
   Future<void> addLoan(Loan l) async {
     await _serializeMutation(() async {
       await DBHelper.insertLoan(l);
       if (l.transferAccountId != null) {
-        await _updateAccountBalance(l.transferAccountId!, l.principal);
+        final delta = _loanAccountAmount(
+          l.principal,
+          l.currency,
+          l.transferAccountId!,
+          requireRates: true,
+        );
+        await _updateAccountBalance(l.transferAccountId!, delta);
       }
       loans = await DBHelper.getLoans();
       notifyListeners();
       recordNetWorthSnapshot();
-      if (l.reminderEnabled) await _loanNotif.scheduleReminder(l);
+      if (l.reminderEnabled && settings.loanRemindersEnabled) {
+        await _loanNotif.scheduleReminder(l);
+      }
     });
   }
 
@@ -2987,21 +4021,34 @@ class AppProvider extends ChangeNotifier {
     await _serializeMutation(() async {
       await _loanNotif.cancelReminder(l.id);
       final oldL = loans.firstWhere((x) => x.id == l.id);
-      
+
       // Reverse old principal transfer if any
       if (oldL.transferAccountId != null) {
-        await _updateAccountBalance(oldL.transferAccountId!, -oldL.principal);
+        final oldDelta = _loanAccountAmount(
+          oldL.principal,
+          oldL.currency,
+          oldL.transferAccountId!,
+        );
+        await _updateAccountBalance(oldL.transferAccountId!, -oldDelta);
       }
       // Apply new principal transfer if any
       if (l.transferAccountId != null) {
-        await _updateAccountBalance(l.transferAccountId!, l.principal);
+        final newDelta = _loanAccountAmount(
+          l.principal,
+          l.currency,
+          l.transferAccountId!,
+          requireRates: true,
+        );
+        await _updateAccountBalance(l.transferAccountId!, newDelta);
       }
 
       await DBHelper.updateLoan(l);
       loans = await DBHelper.getLoans();
       notifyListeners();
       recordNetWorthSnapshot();
-      if (l.reminderEnabled) await _loanNotif.scheduleReminder(l);
+      if (l.reminderEnabled && settings.loanRemindersEnabled) {
+        await _loanNotif.scheduleReminder(l);
+      }
     });
   }
 
@@ -3009,15 +4056,21 @@ class AppProvider extends ChangeNotifier {
     await _serializeMutation(() async {
       await _loanNotif.cancelReminder(id);
       final l = loans.firstWhere((x) => x.id == id);
-      
+
       // Reverse principal transfer if any
       if (l.transferAccountId != null) {
-        await _updateAccountBalance(l.transferAccountId!, -l.principal);
+        final oldDelta = _loanAccountAmount(
+          l.principal,
+          l.currency,
+          l.transferAccountId!,
+        );
+        await _updateAccountBalance(l.transferAccountId!, -oldDelta);
       }
 
       for (final p in loanPaymentsFor(id)) {
         if (p.accountId != null) {
-          await _updateAccountBalance(p.accountId!, p.amount); // reverse debit
+          final payDelta = _loanAccountAmount(p.amount, p.currency, p.accountId!);
+          await _updateAccountBalance(p.accountId!, payDelta);
         }
       }
       await DBHelper.deleteLoan(id);
@@ -3036,19 +4089,27 @@ class AppProvider extends ChangeNotifier {
       await _serializeMutation(() async {
         await DBHelper.insertLoan(l);
         if (l.transferAccountId != null) {
-          await _updateAccountBalance(l.transferAccountId!, l.principal);
+          final delta = _loanAccountAmount(
+            l.principal,
+            l.currency,
+            l.transferAccountId!,
+          );
+          await _updateAccountBalance(l.transferAccountId!, delta);
         }
         for (final p in payments) {
           await DBHelper.insertLoanPayment(p);
           if (p.accountId != null) {
-            await _updateAccountBalance(p.accountId!, -p.amount);
+            final payDelta = _loanAccountAmount(p.amount, p.currency, p.accountId!);
+            await _updateAccountBalance(p.accountId!, -payDelta);
           }
         }
         loans = await DBHelper.getLoans();
         loanPayments = await DBHelper.getAllLoanPayments();
         notifyListeners();
         recordNetWorthSnapshot();
-        if (l.reminderEnabled) await _loanNotif.scheduleReminder(l);
+        if (l.reminderEnabled && settings.loanRemindersEnabled) {
+        await _loanNotif.scheduleReminder(l);
+      }
       });
     };
   }
@@ -3057,6 +4118,10 @@ class AppProvider extends ChangeNotifier {
     await _serializeMutation(() async {
       final payAmount = amount ?? l.monthlyPayment;
       final useAccount = accountId ?? l.accountId;
+
+      final double? accDelta = useAccount != null
+          ? _loanAccountAmount(payAmount, l.currency, useAccount, requireRates: true)
+          : null;
 
       final payment = LoanPayment(
         id: newId(),
@@ -3068,8 +4133,8 @@ class AppProvider extends ChangeNotifier {
         notes: notes,
       );
       await DBHelper.insertLoanPayment(payment);
-      if (useAccount != null) {
-        await _updateAccountBalance(useAccount, -payAmount); // expense-like debit
+      if (useAccount != null && accDelta != null) {
+        await _updateAccountBalance(useAccount, -accDelta);
       }
       loanPayments = await DBHelper.getAllLoanPayments();
 
@@ -3080,6 +4145,10 @@ class AppProvider extends ChangeNotifier {
         await DBHelper.updateLoan(settled);
         loans = await DBHelper.getLoans();
         await _loanNotif.cancelReminder(l.id);
+      } else if (l.reminderEnabled &&
+          !l.isSettled &&
+          settings.loanRemindersEnabled) {
+        await _loanNotif.scheduleReminder(l);
       }
       notifyListeners();
       recordNetWorthSnapshot();
@@ -3099,6 +4168,9 @@ class AppProvider extends ChangeNotifier {
       );
       await DBHelper.insertLoanPayment(payment);
       loanPayments = await DBHelper.getAllLoanPayments();
+      if (l.reminderEnabled && !l.isSettled && settings.loanRemindersEnabled) {
+        await _loanNotif.scheduleReminder(l);
+      }
       notifyListeners();
     });
   }
@@ -3107,7 +4179,8 @@ class AppProvider extends ChangeNotifier {
     await _serializeMutation(() async {
       final p = loanPayments.firstWhere((x) => x.id == id);
       if (p.accountId != null) {
-        await _updateAccountBalance(p.accountId!, p.amount); // reverse the debit
+        final payDelta = _loanAccountAmount(p.amount, p.currency, p.accountId!);
+        await _updateAccountBalance(p.accountId!, payDelta);
       }
       await DBHelper.deleteLoanPayment(id);
       loanPayments = await DBHelper.getAllLoanPayments();
@@ -3120,7 +4193,7 @@ class AppProvider extends ChangeNotifier {
         final unsettled = loan.copyWith(isSettled: false);
         await DBHelper.updateLoan(unsettled);
         loans = await DBHelper.getLoans();
-        if (unsettled.reminderEnabled) {
+        if (unsettled.reminderEnabled && settings.loanRemindersEnabled) {
           await _loanNotif.scheduleReminder(unsettled);
         }
       }
@@ -3137,7 +4210,8 @@ class AppProvider extends ChangeNotifier {
       await _serializeMutation(() async {
         await DBHelper.insertLoanPayment(p);
         if (p.accountId != null) {
-          await _updateAccountBalance(p.accountId!, -p.amount);
+          final payDelta = _loanAccountAmount(p.amount, p.currency, p.accountId!);
+          await _updateAccountBalance(p.accountId!, -payDelta);
         }
         loanPayments = await DBHelper.getAllLoanPayments();
 
@@ -3283,6 +4357,125 @@ class AppProvider extends ChangeNotifier {
     return saveUri?.toString();
   }
 
+  /// Exports transactions in [from]..[to] as RFC-4180 CSV with UTF-8 BOM.
+  Future<String?> exportTransactionsCsv({
+    required DateTime from,
+    required DateTime to,
+    String? dialogTitle,
+  }) async {
+    final fromStart = DateTime(from.year, from.month, from.day);
+    final toEnd = DateTime(to.year, to.month, to.day, 23, 59, 59);
+    final filtered = transactions
+        .where((t) => !t.date.isBefore(fromStart) && !t.date.isAfter(toEnd))
+        .toList();
+    if (filtered.isEmpty) throw Exception('No transactions in this date range');
+
+    String esc(String v) {
+      if (v.contains(',') || v.contains('"') || v.contains('\n') || v.contains('\r')) {
+        return '"${v.replaceAll('"', '""')}"';
+      }
+      return v;
+    }
+
+    final buf = StringBuffer('\uFEFF');
+    buf.writeln('Date,Description,Type,Amount,Currency,Account,Category,Subcategory,Note');
+    for (final t in filtered) {
+      final accCurrency = accountById(t.accountId)?.currency ?? settings.currency;
+      final displayCurrency = t.currency.isEmpty ? accCurrency : t.currency;
+      final cat = categoryById(t.categoryId);
+      final String parentCatName;
+      final String subCatName;
+      if (isTransactionSplit(t.id)) {
+        final txSplits = getSplits(t.id);
+        parentCatName = txSplits
+            .map((s) => rootCategoryOf(s.categoryId)?.name ?? '')
+            .where((n) => n.isNotEmpty)
+            .toSet()
+            .join('; ');
+        subCatName = txSplits
+            .map((s) => categoryDisplayName(s.categoryId))
+            .where((n) => n.isNotEmpty)
+            .join('; ');
+      } else if (cat != null && cat.isSubcategory) {
+        parentCatName = categoryById(cat.parentId!)?.name ?? cat.name;
+        subCatName = cat.name;
+      } else {
+        parentCatName = cat?.name ?? '';
+        subCatName = '';
+      }
+      buf.writeln([
+        DateFormat('yyyy-MM-dd', 'en_US').format(t.date),
+        t.description,
+        t.type,
+        t.amount.toStringAsFixed(2),
+        displayCurrency,
+        accountById(t.accountId)?.name ?? '',
+        parentCatName,
+        subCatName,
+        t.note,
+      ].map(esc).join(','));
+    }
+
+    final bytes = Uint8List.fromList(utf8.encode(buf.toString()));
+    final fileName =
+        'expensy_${from.year}-${from.month.toString().padLeft(2, '0')}'
+        '_to_${to.year}-${to.month.toString().padLeft(2, '0')}.csv';
+    final saveUri = await FilePickerPlatform.instance.saveFile(
+      dialogTitle: dialogTitle,
+      fileName: fileName,
+      bytes: bytes,
+      mimeType: 'text/csv',
+    );
+    return saveUri?.toString();
+  }
+
+  // ── Standalone Invoices Vault (Schema v32) ─────────────────────────────
+  Future<void> addInvoice(Invoice inv) async {
+    await _serializeMutation(() async {
+      await DBHelper.insertInvoice(inv);
+      invoices = await DBHelper.getInvoices();
+      notifyListeners();
+      if (inv.warrantyReminderEnabled &&
+          inv.warrantyEndDate != null &&
+          settings.invoiceRemindersEnabled) {
+        await InvoiceWarrantyReminderService().scheduleReminder(inv);
+      }
+    });
+  }
+
+  Future<void> updateInvoice(Invoice inv) async {
+    await _serializeMutation(() async {
+      await DBHelper.updateInvoice(inv);
+      invoices = await DBHelper.getInvoices();
+      notifyListeners();
+      if (settings.invoiceRemindersEnabled) {
+        await InvoiceWarrantyReminderService().scheduleReminder(inv);
+      } else {
+        await InvoiceWarrantyReminderService().cancelReminder(inv.id);
+      }
+    });
+  }
+
+  Future<void> deleteInvoice(String id, {bool deleteFiles = true}) async {
+    await _serializeMutation(() async {
+      await InvoiceWarrantyReminderService().cancelReminder(id);
+      await DBHelper.deleteInvoice(id);
+      if (deleteFiles) {
+        await InvoiceStorageService().deleteInvoiceFiles(id);
+      }
+      invoices = await DBHelper.getInvoices();
+      notifyListeners();
+    });
+  }
+
+  Future<VoidCallback> deleteInvoiceWithUndo(String id) async {
+    final inv = invoices.firstWhere((x) => x.id == id);
+    await deleteInvoice(id, deleteFiles: false);
+    return () async {
+      await addInvoice(inv);
+    };
+  }
+
   // ── Auto Backup ────────────────────────────────────────────────────────
   AutoBackupState _autoBackup = const AutoBackupState(
     enabled: false,
@@ -3298,12 +4491,26 @@ class AppProvider extends ChangeNotifier {
     nextRunMs: 0,
   );
   AutoBackupState get autoBackup => _autoBackup;
+  bool _autoBackupRunning = false;
+  bool get autoBackupRunning => _autoBackupRunning;
 
   Future<void> refreshAutoBackupState() async {
     final prefs = await SharedPreferences.getInstance();
     await prefs.reload();
     _autoBackup = AutoBackupState.fromPrefs(prefs);
     notifyListeners();
+  }
+
+  Future<void> runAutoBackupCatchUp() async {
+    if (_autoBackupRunning) return;
+    _autoBackupRunning = true;
+    notifyListeners();
+    try {
+      await AutoBackupService.runCatchUpIfNeeded();
+    } finally {
+      _autoBackupRunning = false;
+      await refreshAutoBackupState();
+    }
   }
 
   Future<bool> chooseAutoBackupFolder() async {
@@ -3337,6 +4544,11 @@ class AppProvider extends ChangeNotifier {
     }
     await refreshAutoBackupState();
     await AutoBackupService.scheduleNext(force: true);
+    if (enabled) {
+      // Run an immediate backup when enabling Auto Backup so the user gets
+      // instant confirmation and a fresh backup right away.
+      unawaited(runAutoBackupNow());
+    }
   }
 
   Future<void> setAutoBackupRetention(int retention) async {
@@ -3370,9 +4582,15 @@ class AppProvider extends ChangeNotifier {
   }
 
   Future<AutoBackupResult> runAutoBackupNow() async {
-    final result = await AutoBackupService.runNow(BackupTrigger.manual);
-    await refreshAutoBackupState();
-    return result;
+    _autoBackupRunning = true;
+    notifyListeners();
+    try {
+      final result = await AutoBackupService.runNow(BackupTrigger.manual);
+      return result;
+    } finally {
+      _autoBackupRunning = false;
+      await refreshAutoBackupState();
+    }
   }
 
   // ── Certificates ──────────────────────────────────────────────────────────
@@ -3397,7 +4615,9 @@ class AppProvider extends ChangeNotifier {
       certificates = [c, ...certificates];
       notifyListeners();
       recordNetWorthSnapshot();
-      await CertificateReminderService().scheduleReminder(c);
+      if (settings.certificateRemindersEnabled) {
+        await CertificateReminderService().scheduleReminder(c);
+      }
     });
   }
 
@@ -3428,7 +4648,11 @@ class AppProvider extends ChangeNotifier {
       }
       notifyListeners();
       recordNetWorthSnapshot();
-      await CertificateReminderService().scheduleReminder(c);
+      if (settings.certificateRemindersEnabled) {
+        await CertificateReminderService().scheduleReminder(c);
+      } else {
+        await CertificateReminderService().cancelReminder(c.id);
+      }
     });
   }
 
@@ -3500,7 +4724,9 @@ class AppProvider extends ChangeNotifier {
       await DBHelper.updateCertificate(settled);
       final idx = certificates.indexWhere((item) => item.id == id);
       if (idx != -1) {
-        certificates[idx] = settled;
+        final next = List<Certificate>.from(certificates);
+        next[idx] = settled;
+        certificates = next;
       }
       notifyListeners();
       recordNetWorthSnapshot();
@@ -3526,9 +4752,9 @@ class AppProvider extends ChangeNotifier {
           999,
         );
 
-        // Catch-up due payouts up to maturity date (bounded to 24 cycles)
+        // Catch-up due payouts up to maturity date (bounded to 3660 cycles / ~10 yrs daily)
         int iterations = 0;
-        while (iterations < 24) {
+        while (iterations < 3660) {
           final nextDate = c.nextUncollectedPeriodDate;
           if (nextDate != null &&
               !nextDate.isAfter(endOfToday) &&
@@ -3604,21 +4830,39 @@ class AppProvider extends ChangeNotifier {
     String? extension,
   }) async {
     final ext = extension?.toLowerCase();
-    String jsonStr;
+    List<int> payloadBytes;
     if (BackupEncryptionService.isEncrypted(bytes) || ext == 'enc') {
       if (password == null || password.isEmpty) {
         throw const FormatException('NEEDS_PASSWORD');
       }
-      jsonStr = await BackupEncryptionService.decrypt(
+      payloadBytes = await BackupEncryptionService.decryptBytes(
         bytes: bytes,
         password: password,
       );
     } else {
+      payloadBytes = bytes;
+    }
+
+    String jsonStr;
+    Map<String, Uint8List>? unpackedInvoiceFiles;
+    if (BackupBuilder.isZipBytes(payloadBytes) || ext == 'zip') {
       try {
-        jsonStr = utf8.decode(bytes);
+        final unpacked = BackupBuilder.unpackZipBytes(payloadBytes);
+        jsonStr = unpacked.jsonStr;
+        unpackedInvoiceFiles = unpacked.invoiceFiles;
+      } on FormatException {
+        rethrow;
       } catch (_) {
         throw const FormatException(
-          'Please select a valid .json or .enc Expensy backup file.',
+          'Please select a valid .zip, .json, or .enc Expensy backup file.',
+        );
+      }
+    } else {
+      try {
+        jsonStr = utf8.decode(payloadBytes);
+      } catch (_) {
+        throw const FormatException(
+          'Please select a valid .zip, .json, or .enc Expensy backup file.',
         );
       }
     }
@@ -3630,6 +4874,9 @@ class AppProvider extends ChangeNotifier {
       );
     }
     final data = Map<String, dynamic>.from(decoded);
+    if (unpackedInvoiceFiles != null && unpackedInvoiceFiles.isNotEmpty) {
+      data['_invoice_files_bytes'] = unpackedInvoiceFiles;
+    }
 
     const knownKeys = {
       'accounts',
@@ -3639,10 +4886,13 @@ class AppProvider extends ChangeNotifier {
       'wishlist',
       'lended_people',
       'lended_money',
+      'lended_payments',
       'assets',
       'budgets',
       'recurring_history',
       'certificates',
+      'invoices',
+      'invoice_files',
       'net_worth_snapshots',
       'version',
       'settings',
@@ -3707,14 +4957,24 @@ class AppProvider extends ChangeNotifier {
 
   Future<void> _createSafetySnapshot() async {
     final snapshot = await DBHelper.exportAll();
+    // Preserve raw binary invoice files in a .zip safety snapshot so Undo Restore recovers scans.
+    Map<String, Uint8List> invoiceFiles = const {};
+    try {
+      final relPaths = BackupBuilder.collectInvoiceRelativePaths(snapshot);
+      if (relPaths.isNotEmpty) {
+        invoiceFiles =
+            await InvoiceStorageService().exportFilesAsBytes(relPaths);
+      }
+    } catch (_) {}
     snapshot['settings'] = settings.toJson();
     snapshot['exported_at'] = DateTime.now().toIso8601String();
-    final jsonStr = jsonEncode(snapshot);
+    final zipBytes =
+        BackupBuilder.buildZipFromData(snapshot, invoiceFiles: invoiceFiles);
     final ts = DateTime.now()
         .toIso8601String()
         .replaceAll(':', '-')
         .replaceAll('.', '-');
-    final fileName = 'expensy_prerestore_$ts.json';
+    final fileName = 'expensy_prerestore_$ts.zip';
 
     Directory? targetDir;
     try {
@@ -3724,7 +4984,7 @@ class AppProvider extends ChangeNotifier {
         primaryDir.createSync(recursive: true);
       }
       final file = File(p.join(primaryDir.path, fileName));
-      await file.writeAsString(jsonStr);
+      await file.writeAsBytes(zipBytes, flush: true);
       lastPreRestoreSnapshotPath = file.path;
       targetDir = primaryDir;
     } catch (primaryErr) {
@@ -3735,7 +4995,7 @@ class AppProvider extends ChangeNotifier {
           fallbackDir.createSync(recursive: true);
         }
         final file = File(p.join(fallbackDir.path, fileName));
-        await file.writeAsString(jsonStr);
+        await file.writeAsBytes(zipBytes, flush: true);
         lastPreRestoreSnapshotPath = file.path;
         targetDir = fallbackDir;
       } catch (fallbackErr) {
@@ -3765,8 +5025,12 @@ class AppProvider extends ChangeNotifier {
       if (path == null) return false;
       final file = File(path);
       if (!file.existsSync()) return false;
-      final jsonStr = await file.readAsString();
-      final data = jsonDecode(jsonStr) as Map<String, dynamic>;
+      final bytes = await file.readAsBytes();
+      final ext = p.extension(path).replaceFirst('.', '');
+      final data = await parseBackupBytes(bytes, extension: ext);
+      final invoiceFilesBytes =
+          data.remove('_invoice_files_bytes') as Map<String, Uint8List>?;
+
       AppSettings? restoredSettings;
       if (data['settings'] is Map) {
         restoredSettings = AppSettings.fromJson(
@@ -3774,7 +5038,24 @@ class AppProvider extends ChangeNotifier {
         );
       }
       await DBHelper.importAll(data);
+      final storage = InvoiceStorageService();
+      if (invoiceFilesBytes != null) {
+        await storage.restoreFilesFromBytes(
+          invoiceFilesBytes,
+          clearExisting: true,
+        );
+      } else if (data['invoice_files'] is Map) {
+        await storage.restoreFilesFromBase64(
+          Map<String, dynamic>.from(data['invoice_files'] as Map),
+          clearExisting: true,
+        );
+      } else {
+        await storage.clearAllInvoiceFiles();
+      }
       if (restoredSettings != null) {
+        if (restoredSettings.appLockEnabled && !(await AppLockService().hasPin())) {
+          restoredSettings.appLockEnabled = false;
+        }
         settings = restoredSettings;
         await _saveSettings();
       }
@@ -3807,10 +5088,32 @@ class AppProvider extends ChangeNotifier {
         );
       }
 
+      final dbData = Map<String, dynamic>.from(data);
+      final invoiceFilesBytes =
+          dbData.remove('_invoice_files_bytes') as Map<String, Uint8List>?;
+
       await _createSafetySnapshot();
-      await DBHelper.importAll(data);
+      await DBHelper.importAll(dbData);
+
+      final storage = InvoiceStorageService();
+      if (invoiceFilesBytes != null) {
+        await storage.restoreFilesFromBytes(
+          invoiceFilesBytes,
+          clearExisting: true,
+        );
+      } else if (dbData['invoice_files'] is Map) {
+        await storage.restoreFilesFromBase64(
+          Map<String, dynamic>.from(dbData['invoice_files'] as Map),
+          clearExisting: true,
+        );
+      } else {
+        await storage.clearAllInvoiceFiles();
+      }
 
       if (parsedSettings != null) {
+        if (parsedSettings.appLockEnabled && !(await AppLockService().hasPin())) {
+          parsedSettings.appLockEnabled = false;
+        }
         settings = parsedSettings;
         await _saveSettings();
       }
@@ -3820,21 +5123,10 @@ class AppProvider extends ChangeNotifier {
       if (netWorthSnapshots.isEmpty) {
         await _executeRecordNetWorthSnapshot();
       }
-      try {
-        await _notif.rescheduleAll(recurring, settings.currency);
-        await _lendedNotif.rescheduleAllLended(
-          lended,
-          settings.currency,
-          personNameOf: (id) => personById(id)?.name ?? '',
-        );
-        await _loanNotif.rescheduleAllLoans(loans);
-        await CreditReminderService().rescheduleAll(accounts);
-        await CertificateReminderService()
-            .rescheduleAllCertificates(certificates);
-      } catch (_) {}
+      await rescheduleAllConfiguredReminders();
 
-      return (data['_originalVersion'] as int?) ??
-          (data['version'] as int?) ??
+      return (dbData['_originalVersion'] as int?) ??
+          (dbData['version'] as int?) ??
           1;
     });
   }
@@ -3861,8 +5153,9 @@ class AppProvider extends ChangeNotifier {
     'categories': ['categories'],
     'recurring': ['recurring_payments', 'recurring_history'],
     'loans': ['loans', 'loan_payments'],
-    'lent_money': ['lended_people', 'lended_money'],
+    'lent_money': ['lended_people', 'lended_money', 'lended_payments'],
     'certificates': ['certificates'],
+    'invoices': ['invoices'],
     'budgets': ['budgets'],
     'assets': ['assets'],
     'wishlist_goals': ['wishlist', 'savings_goals', 'savings_contributions'],
@@ -3871,7 +5164,7 @@ class AppProvider extends ChangeNotifier {
   };
 
   Future<String?> createSelectiveBackup(Set<String> selectedGroups,
-      {String? dialogTitle}) async {
+      {String? dialogTitle, String? password}) async {
     final tables = <String>{};
     for (final group in selectedGroups) {
       final tList = entityGroupTables[group];
@@ -3880,19 +5173,39 @@ class AppProvider extends ChangeNotifier {
     final dt = DateTime.now();
     final timestamp = DateFormat('yyyyMMdd_HHmmss', 'en_US').format(dt);
     final data = await DBHelper.exportSelective(tables);
+    Map<String, Uint8List> invoiceFiles = const {};
+    if (selectedGroups.contains('invoices')) {
+      final relPaths = BackupBuilder.collectInvoiceRelativePaths(data);
+      if (relPaths.isNotEmpty) {
+        invoiceFiles =
+            await InvoiceStorageService().exportFilesAsBytes(relPaths);
+      }
+    }
     if (selectedGroups.contains('settings')) {
       data['settings'] = settings.toJson();
     }
     data['exported_at'] = dt.toIso8601String();
 
-    final jsonStr = const JsonEncoder.withIndent('  ').convert(data);
-    final bytes = Uint8List.fromList(utf8.encode(jsonStr));
+    final zipBytes =
+        BackupBuilder.buildZipFromData(data, invoiceFiles: invoiceFiles);
+    final bool encrypt = password != null && password.isNotEmpty;
+    final Uint8List bytes = encrypt
+        ? await BackupEncryptionService.encryptBytes(
+            data: zipBytes,
+            password: password,
+          )
+        : zipBytes;
+    final fileName = encrypt
+        ? 'expensy_selective_backup_$timestamp.enc'
+        : 'expensy_selective_backup_$timestamp.zip';
+    final mimeType =
+        encrypt ? 'application/octet-stream' : 'application/zip';
 
     final saveUri = await FilePickerPlatform.instance.saveFile(
       dialogTitle: dialogTitle,
-      fileName: 'expensy_selective_backup_$timestamp.json',
+      fileName: fileName,
       bytes: bytes,
-      mimeType: 'application/json',
+      mimeType: mimeType,
     );
     return saveUri?.toString();
   }
@@ -3914,6 +5227,10 @@ class AppProvider extends ChangeNotifier {
         );
       }
 
+      final dbData = Map<String, dynamic>.from(data);
+      final invoiceFilesBytes =
+          dbData.remove('_invoice_files_bytes') as Map<String, Uint8List>?;
+
       await _createSafetySnapshot();
       final tables = <String>{};
       for (final group in selectedGroups) {
@@ -3922,37 +5239,190 @@ class AppProvider extends ChangeNotifier {
       }
 
       if (tables.isNotEmpty) {
-        await DBHelper.importSelective(data, tables);
+        await DBHelper.importSelective(dbData, tables);
+      }
+      if (selectedGroups.contains('invoices')) {
+        final storage = InvoiceStorageService();
+        if (invoiceFilesBytes != null) {
+          await storage.restoreFilesFromBytes(
+            invoiceFilesBytes,
+            clearExisting: true,
+          );
+        } else if (dbData['invoice_files'] is Map) {
+          await storage.restoreFilesFromBase64(
+            Map<String, dynamic>.from(dbData['invoice_files'] as Map),
+            clearExisting: true,
+          );
+        } else {
+          await storage.clearAllInvoiceFiles();
+        }
       }
       if (parsedSettings != null) {
+        if (parsedSettings.appLockEnabled && !(await AppLockService().hasPin())) {
+          parsedSettings.appLockEnabled = false;
+        }
         settings = parsedSettings;
         await _saveSettings();
       }
       _historyCache.clear();
       await load();
 
-      try {
-        if (selectedGroups.contains('recurring')) {
-          await _notif.rescheduleAll(recurring, settings.currency);
+      await rescheduleAllConfiguredReminders();
+    });
+  }
+
+  // ── Generic CSV Import, Template & Factory Reset (v1.3.0) ─────────────
+
+  /// Saves a ready-to-fill generic CSV template file via the native file picker.
+  Future<String?> saveGenericCsvTemplate({
+    String dialogTitle = 'Save CSV Template',
+  }) async {
+    const csv = 'Date,Type,Amount,Currency,Description,Category,Account,Note\r\n'
+        '2026-12-01,expense,120.50,EGP,Supermarket Groceries,Food & Dining,Main Bank,Weekly groceries\r\n'
+        '2026-12-01,income,15000.00,EGP,Monthly Salary,Salary,Main Bank,December salary\r\n';
+    final bytes = Uint8List.fromList(utf8.encode(csv));
+    final saveUri = await FilePickerPlatform.instance.saveFile(
+      dialogTitle: dialogTitle,
+      fileName: 'expensy_import_template.csv',
+      mimeType: 'text/csv',
+      bytes: bytes,
+    );
+    return saveUri?.toString();
+  }
+
+  /// Imports column-mapped rows from a generic CSV file inside a mutex with an
+  /// automatic pre-import safety snapshot (supporting Undo Restore).
+  Future<int> importGenericCsv({
+    required List<List<String>> rows,
+    required int dateCol,
+    required int amountCol,
+    int? typeCol,
+    int? descCol,
+    int? accountCol,
+    int? categoryCol,
+    int? currencyCol,
+    int? noteCol,
+  }) async {
+    return await _serializeMutation<int>(() async {
+      if (transactions.isNotEmpty || accounts.isNotEmpty) {
+        await _createSafetySnapshot();
+      }
+      final defaultAcc = accounts.where((a) => !a.isGold).firstOrNull;
+      final defaultExpCat =
+          userCategories.where((c) => c.type == 'expense').firstOrNull;
+      final defaultIncCat =
+          userCategories.where((c) => c.type == 'income').firstOrNull;
+
+      String cell(List<String> row, int? idx) =>
+          (idx != null && idx < row.length) ? row[idx].trim() : '';
+
+      DateTime? parseDate(String raw) {
+        final s = raw.trim();
+        final direct = DateTime.tryParse(s);
+        if (direct != null) return direct;
+        final m = RegExp(r'^(\d{1,2})[-/\.](\d{1,2})[-/\.](20\d{2})$')
+            .firstMatch(s);
+        if (m != null) {
+          final a = int.tryParse(m.group(1)!);
+          final b = int.tryParse(m.group(2)!);
+          final y = int.tryParse(m.group(3)!);
+          if (a != null && b != null && y != null) {
+            if (b >= 1 && b <= 12 && a >= 1 && a <= 31) return DateTime(y, b, a);
+            if (a >= 1 && a <= 12 && b >= 1 && b <= 31) return DateTime(y, a, b);
+          }
         }
-        if (selectedGroups.contains('lent_money')) {
-          await _lendedNotif.rescheduleAllLended(
-            lended,
-            settings.currency,
-            personNameOf: (id) => personById(id)?.name ?? '',
-          );
-        }
-        if (selectedGroups.contains('loans')) {
-          await _loanNotif.rescheduleAllLoans(loans);
-        }
-        if (selectedGroups.contains('accounts')) {
-          await CreditReminderService().rescheduleAll(accounts);
-        }
-        if (selectedGroups.contains('certificates')) {
-          await CertificateReminderService()
-              .rescheduleAllCertificates(certificates);
-        }
-      } catch (_) {}
+        return null;
+      }
+
+      int imported = 0;
+      for (final row in rows) {
+        final date = parseDate(cell(row, dateCol));
+        final rawAmt = cell(row, amountCol)
+            .replaceAll(',', '')
+            .replaceAll(RegExp(r'[^\d\.\-]'), '');
+        final parsedAmt = double.tryParse(rawAmt);
+        if (date == null || parsedAmt == null || parsedAmt == 0) continue;
+
+        final typeHint = cell(row, typeCol).toLowerCase();
+        final isIncome = typeHint.contains('inc') ||
+            typeHint.contains('cr') ||
+            typeHint.contains('deposit') ||
+            (typeHint.isEmpty && parsedAmt > 0);
+        final type = isIncome ? 'income' : 'expense';
+        final absAmt = parsedAmt.abs();
+
+        final accName = cell(row, accountCol);
+        var acc = accounts
+            .where((a) => a.name.toLowerCase() == accName.toLowerCase())
+            .firstOrNull;
+        acc ??= defaultAcc;
+        if (acc == null) continue;
+
+        final catName = cell(row, categoryCol);
+        var cat = userCategories
+            .where((c) =>
+                c.type == type &&
+                c.name.toLowerCase() == catName.toLowerCase())
+            .firstOrNull;
+        cat ??= isIncome ? defaultIncCat : defaultExpCat;
+
+        final desc = cell(row, descCol);
+        final note = cell(row, noteCol);
+        final cur = cell(row, currencyCol).toUpperCase();
+
+        await addTransaction(AppTransaction(
+          id: newId(),
+          type: type,
+          amount: absAmt,
+          description: desc.isNotEmpty ? desc : (cat?.name ?? 'Imported'),
+          accountId: acc.id,
+          categoryId: cat?.id ?? '',
+          date: date,
+          note: note,
+          currency: cur.isNotEmpty ? cur : acc.currency,
+        ));
+        imported++;
+      }
+      lastExternalImportCount = imported;
+      return imported;
+    });
+  }
+
+  /// Creates a local safety snapshot, wipes all data tables, deletes local
+  /// invoice files, cancels notifications, clears App Lock PIN, resets
+  /// settings to defaults, and reloads cleanly.
+  Future<void> factoryResetAllData() async {
+    await _serializeMutation(() async {
+      await _createSafetySnapshot();
+
+      // Clear all local invoice scans & orphaned directories
+      await InvoiceStorageService().clearAllInvoiceFiles();
+
+      // Wipe all tables via empty importAll (re-seeds system categories automatically)
+      final emptyData = <String, dynamic>{
+        'version': AppDatabase.currentSchemaVersion,
+        for (final t in AppDatabase.backupTables) t: <Map<String, dynamic>>[],
+      };
+      await DBHelper.importAll(emptyData);
+
+      // Clear App Lock PIN and privacy flag
+      await AppLockService().clearPin();
+      await AppLockService().setSecureFlag(false);
+
+      // Reset settings while keeping onboarded=true so user stays in app cleanly
+      final preservedLang = settings.languageCode;
+      settings = AppSettings(
+        onboarded: true,
+        languageCode: preservedLang,
+      );
+      setNumberFormatConfig(settings.numberFormat);
+      setDateFormatConfig(settings.dateFormat);
+      await _saveSettings();
+
+      _historyCache.clear();
+      _alertedBudgetPeriods.clear();
+      _blockedAutoPayIds.clear();
+      await load();
     });
   }
 
@@ -4298,6 +5768,10 @@ class AppProvider extends ChangeNotifier {
 
   Future<void> _restoreGreenStash(String jsonStr) async {
     await _serializeMutation(() async {
+      if (transactions.isNotEmpty || accounts.isNotEmpty || savingsGoals.isNotEmpty) {
+        await _createSafetySnapshot();
+      }
+
       final decoded = jsonDecode(jsonStr);
       if (decoded is! Map || decoded['data'] is! List) {
         throw const FormatException('Invalid GreenStash format.');
@@ -4486,6 +5960,18 @@ class AppProvider extends ChangeNotifier {
     });
   }
 
+  ({int budgets, int recurring, int presets, int transactions, int splits})
+      getCategoryDeletionUsage(String id) {
+    final family = categoryFamilyIds(id);
+    return (
+      budgets: budgets.where((b) => family.contains(b.categoryId)).length,
+      recurring: recurring.where((r) => family.contains(r.categoryId)).length,
+      presets: presets.where((p) => family.contains(p.categoryId)).length,
+      transactions: transactions.where((t) => family.contains(t.categoryId)).length,
+      splits: splits.where((s) => family.contains(s.categoryId)).length,
+    );
+  }
+
   Future<VoidCallback> deleteCategoryWithUndo(String id) async {
     final cat = categories.firstWhere((c) => c.id == id);
     final idx = categories.indexOf(cat);
@@ -4493,12 +5979,19 @@ class AppProvider extends ChangeNotifier {
         .where((c) => c.parentId == id)
         .map((c) => c)
         .toList();
+    final orphanBudgets =
+        budgets.where((b) => b.categoryId == id).toList();
     categories = categories
         .where((c) => c.id != id)
         .map((c) => c.parentId == id ? c.copyWith(clearParentId: true) : c)
         .toList();
+    budgets = budgets.where((b) => b.categoryId != id).toList();
     await DBHelper.deleteCategory(id);
+    for (final ob in orphanBudgets) {
+      await DBHelper.deleteBudget(ob.id);
+    }
     notifyListeners();
+    updateHomeWidgets();
     return () {
       final next = List<AppCategory>.from(categories);
       final restoreIdx = idx.clamp(0, next.length);
@@ -4509,12 +6002,19 @@ class AppProvider extends ChangeNotifier {
         }
       }
       categories = next;
+      if (orphanBudgets.isNotEmpty) {
+        budgets = [...budgets, ...orphanBudgets];
+      }
       notifyListeners();
       _serializeMutation(() async {
         await DBHelper.insertCategory(cat);
         for (final child in childSnapshots) {
           await DBHelper.updateCategory(child);
         }
+        for (final ob in orphanBudgets) {
+          await DBHelper.insertBudget(ob);
+        }
+        updateHomeWidgets();
       });
     };
   }

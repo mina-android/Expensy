@@ -37,20 +37,33 @@ class BudgetNotificationService {
     return (await android?.areNotificationsEnabled()) ?? false;
   }
 
+  static int _stableHash(String input) {
+    var hash = 0;
+    for (var i = 0; i < input.length; i++) {
+      hash = (31 * hash + input.codeUnitAt(i)) & 0x0FFFFFFF;
+    }
+    return hash;
+  }
+
   Future<void> showBudgetExceeded(
       Budget budget, AppCategory category, double spentAmount,
-      [double? allowanceAmount]) async {
+      [double? allowanceAmount, int thresholdPercent = 100]) async {
     if (!(await hasPermission())) return;
     final limit = allowanceAmount ?? budget.amount;
-    final overAmount = spentAmount - limit;
-    if (overAmount <= 0) return;
+    if (limit <= 0) return;
+
+    final pct = (spentAmount / limit * 100.0);
+    final isOver = spentAmount > limit;
+    if (!isOver && pct < thresholdPercent) return;
 
     final nf = NumberFormat.currency(symbol: '');
-    final amountStr = nf.format(overAmount).trim();
+    final tier = isOver ? 100 : thresholdPercent;
 
-    // Stable ID that resets daily so budget alerts don't spam (range 4,000,000..4,399,999).
+    // Stable ID that resets daily per tier so 75% warnings and 100% exceeded
+    // alerts never suppress each other (range 4,000,000..4,399,999).
     final today = DateFormat('yyyy-MM-dd', 'en_US').format(DateTime.now());
-    final id = 4000000 + ((('budget_${budget.id}_$today').hashCode & 0x0FFFFFFF) % 400000);
+    final id = 4000000 +
+        (_stableHash('budget_${budget.id}_${tier}_$today') % 400000);
 
     const androidDetails = AndroidNotificationDetails(
       'expensy_budget',
@@ -71,10 +84,23 @@ class BudgetNotificationService {
     final periodStr =
         budget.period == 'weekly' ? loc.budget_weekly : loc.budget_monthly;
 
+    final String title;
+    final String body;
+    if (isOver) {
+      final amountStr = nf.format(spentAmount - limit).trim();
+      title = loc.notif_overBudgetTitle;
+      body = loc.notif_overBudgetBody(catName, amountStr, periodStr);
+    } else {
+      final pctInt = pct.round().clamp(1, 100);
+      final remainingStr = nf.format((limit - spentAmount).clamp(0.0, limit)).trim();
+      title = 'Budget Warning: $pctInt% Used';
+      body = 'You\'ve used $pctInt% of your $periodStr $catName budget ($remainingStr remaining).';
+    }
+
     await _plugin.show(
       id: id,
-      title: loc.notif_overBudgetTitle,
-      body: loc.notif_overBudgetBody(catName, amountStr, periodStr),
+      title: title,
+      body: body,
       notificationDetails: details,
     );
   }
@@ -87,7 +113,7 @@ class BudgetNotificationService {
 
     // Stable ID that resets daily (range 4,000,000..4,399,999).
     final today = DateFormat('yyyy-MM-dd', 'en_US').format(DateTime.now());
-    final id = 4000000 + ((('goal_${goal.id}_$today').hashCode & 0x0FFFFFFF) % 400000);
+    final id = 4000000 + (_stableHash('goal_${goal.id}_$today') % 400000);
 
     const androidDetails = AndroidNotificationDetails(
       'expensy_budget',

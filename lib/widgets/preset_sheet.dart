@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 import '../l10n/app_localizations.dart';
 import '../models/models.dart';
@@ -137,7 +137,8 @@ class _PresetSheetState extends State<PresetSheet> {
     setState(() => _submitted = true);
     final l10n = AppLocalizations.of(context)!;
     final title = _titleCtrl.text.trim();
-    final amount = double.tryParse(_amountCtrl.text);
+    final amount = ExpressionEvaluator.evaluate(_amountCtrl.text.trim()) ??
+        double.tryParse(_amountCtrl.text.trim());
 
     if (title.isEmpty || amount == null || amount <= 0) return;
     if (_accountId == null) return;

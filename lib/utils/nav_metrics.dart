@@ -1,5 +1,5 @@
 // lib/utils/nav_metrics.dart
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Single source of truth for floating navigation bar metrics, FAB positioning,
 /// and tab screen scroll padding.

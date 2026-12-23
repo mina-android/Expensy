@@ -1454,7 +1454,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get backup_createBackup => '创建备份';
 
   @override
-  String get backup_saveAsJson => '另存为 JSON';
+  String get backup_saveAsJson => '保存为 ZIP 压缩包';
 
   @override
   String get backup_exportsAllAppDataToA => '将所有应用数据导出到便携文件';
@@ -1463,7 +1463,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get backup_restoreBackup_ => '恢复备份';
 
   @override
-  String get backup_loadFromJson => '从 JSON 加载';
+  String get backup_loadFromJson => '从备份恢复';
 
   @override
   String get backup_picksABackupFileAndR => '选择备份文件并恢复';
@@ -1709,7 +1709,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get onboarding_restoreABackup => '恢复备份';
 
   @override
-  String get onboarding_loadAPreviouslySaved => '加载之前保存的 Expensy JSON 文件';
+  String get onboarding_loadAPreviouslySaved => '加载之前保存的 Expensy 备份文件';
 
   @override
   String get onboarding_or => '或';
@@ -3447,7 +3447,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get backup_selectiveBackupBtn => '选择性备份...';
 
   @override
-  String get backup_selectiveBackupDesc => '选择要导出为 JSON 文件的财务数据类别。';
+  String get backup_selectiveBackupDesc => '选择要导出到备份压缩包的财务数据项。';
 
   @override
   String get backup_selectedRestoredSuccess => '所选数据恢复成功！';

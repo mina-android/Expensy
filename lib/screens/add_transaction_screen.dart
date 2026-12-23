@@ -1,5 +1,5 @@
 // lib/screens/add_transaction_screen.dart
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import '../l10n/app_localizations.dart';
 import 'package:provider/provider.dart';
 import 'package:intl/intl.dart';
@@ -739,14 +739,16 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
                   child: Row(children: [
                     Icon(Icons.swap_horiz_rounded, size: 16, color: cs.primary),
                     const SizedBox(width: 6),
-                    Text(
-                      l10n.add_transaction_conversionPreview(
-                          formatAmount(convertedPreview, accCurrency),
-                          acc?.name ?? l10n.add_transaction_accountFallback),
-                      style: TextStyle(
-                          fontSize: 12,
-                          color: cs.onPrimaryContainer,
-                          fontWeight: FontWeight.w600),
+                    Expanded(
+                      child: Text(
+                        l10n.add_transaction_conversionPreview(
+                            formatAmount(convertedPreview, accCurrency),
+                            acc?.name ?? l10n.add_transaction_accountFallback),
+                        style: TextStyle(
+                            fontSize: 12,
+                            color: cs.onPrimaryContainer,
+                            fontWeight: FontWeight.w600),
+                      ),
                     ),
                   ]),
                 ),
@@ -797,10 +799,51 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
                 controller: _descCtrl,
                 textInputAction: TextInputAction.next,
                 textCapitalization: TextCapitalization.sentences,
+                onChanged: (_) {
+                  if (app.settings.smartCategorySuggestions && !_isTransferMode) {
+                    setState(() {});
+                  }
+                },
                 decoration: InputDecoration(
                     labelText: l10n.add_transaction_descriptionOptional,
                     prefixIcon: const Icon(Icons.notes_outlined)),
               ),
+              if (!_isTransferMode && app.settings.smartCategorySuggestions)
+                Builder(builder: (context) {
+                  final suggestedId = app.suggestCategoryForDescription(
+                    _descCtrl.text,
+                    _type,
+                  );
+                  if (suggestedId == null || suggestedId == _categoryId) {
+                    return const SizedBox.shrink();
+                  }
+                  final suggestedCat = app.categoryById(suggestedId);
+                  if (suggestedCat == null) return const SizedBox.shrink();
+                  return Padding(
+                    padding: const EdgeInsets.only(top: 8),
+                    child: Align(
+                      alignment: AlignmentDirectional.centerStart,
+                      child: ActionChip(
+                        avatar: Icon(
+                          Icons.auto_awesome_rounded,
+                          size: 16,
+                          color: Color(suggestedCat.colorValue),
+                        ),
+                        label: Text(
+                          'Use ${app.categoryDisplayName(suggestedId, l10n: l10n)}',
+                          style: const TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                        onPressed: () {
+                          AppHaptics.tap(context, HapticStrength.selection);
+                          setState(() => _categoryId = suggestedId);
+                        },
+                      ),
+                    ),
+                  );
+                }),
               const SizedBox(height: 16),
 
               // ── Account(s) ────────────────────────────────────────────────

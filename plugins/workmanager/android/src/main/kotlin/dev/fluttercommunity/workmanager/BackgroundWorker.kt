@@ -66,8 +66,8 @@ class BackgroundWorker(
     override fun startWork(): ListenableFuture<Result> {
         startTime = System.currentTimeMillis()
 
-        engine = FlutterEngine(applicationContext)
-
+        // Ensure FlutterLoader is initialized BEFORE instantiating FlutterEngine
+        // to avoid cold-start crashes on modern Flutter 3.x background isolates.
         if (!flutterLoader.initialized()) {
             flutterLoader.startInitialization(applicationContext)
         }
@@ -78,7 +78,19 @@ class BackgroundWorker(
             Handler(Looper.getMainLooper())
         ) {
             val callbackHandle = SharedPreferenceHelper.getCallbackHandle(applicationContext)
+            if (callbackHandle == -1L) {
+                Log.e(TAG, "No WorkManager callback handle registered")
+                stopEngine(Result.failure())
+                return@ensureInitializationCompleteAsync
+            }
+
             val callbackInfo = FlutterCallbackInformation.lookupCallbackInformation(callbackHandle)
+            if (callbackInfo == null) {
+                Log.e(TAG, "Failed to look up FlutterCallbackInformation for handle=$callbackHandle")
+                stopEngine(Result.failure())
+                return@ensureInitializationCompleteAsync
+            }
+
             val dartBundlePath = flutterLoader.findAppBundlePath()
 
             if (isInDebug) {
@@ -93,18 +105,23 @@ class BackgroundWorker(
                 )
             }
 
+            try {
+                engine = FlutterEngine(applicationContext)
+                engine?.let { engine ->
+                    backgroundChannel = MethodChannel(engine.dartExecutor, BACKGROUND_CHANNEL_NAME)
+                    backgroundChannel.setMethodCallHandler(this@BackgroundWorker)
 
-            engine?.let { engine ->
-                backgroundChannel = MethodChannel(engine.dartExecutor, BACKGROUND_CHANNEL_NAME)
-                backgroundChannel.setMethodCallHandler(this@BackgroundWorker)
-
-                engine.dartExecutor.executeDartCallback(
-                    DartExecutor.DartCallback(
-                        applicationContext.assets,
-                        dartBundlePath,
-                        callbackInfo
+                    engine.dartExecutor.executeDartCallback(
+                        DartExecutor.DartCallback(
+                            applicationContext.assets,
+                            dartBundlePath,
+                            callbackInfo
+                        )
                     )
-                )
+                } ?: stopEngine(Result.failure())
+            } catch (e: Exception) {
+                Log.e(TAG, "Failed to start background FlutterEngine", e)
+                stopEngine(Result.failure())
             }
         }
 

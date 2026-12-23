@@ -413,7 +413,17 @@ class RecurringPayment {
 
   bool get isTransfer => paymentType == 'transfer';
   bool get isInstallment => recurringType == 'installment';
-  bool get isInstallmentEnded => endDate != null && remainingPayments == 0;
+
+  static DateTime _dateOnly(DateTime d) => DateTime(d.year, d.month, d.day);
+
+  /// True when a finite schedule's [nextDate] has passed [endDate] (date-only).
+  bool get isEnded {
+    if (endDate == null) return false;
+    return _dateOnly(nextDate).isAfter(_dateOnly(endDate!));
+  }
+
+  bool get isInstallmentEnded =>
+      isInstallment && endDate != null && ((remainingPayments ?? 1) == 0 || isEnded);
 
   RecurringPayment({
     required this.id,
@@ -479,66 +489,85 @@ class RecurringPayment {
   }
 
   int _countPayments(DateTime first, DateTime last) {
-    if (last.isBefore(first)) return 0;
-    switch (freqUnit) {
-      case 'days':
-      case 'day':
-        return (last.difference(first).inDays ~/ freqVal) + 1;
-      case 'weeks':
-      case 'week':
-        return (last.difference(first).inDays ~/ (freqVal * 7)) + 1;
-      case 'months':
-      case 'month':
-        final months = (last.year - first.year) * 12 + last.month - first.month;
-        return (months ~/ freqVal) + 1;
-      case 'years':
-      case 'year':
-        return ((last.year - first.year) ~/ freqVal) + 1;
-      default:
-        final months = (last.year - first.year) * 12 + last.month - first.month;
-        return (months ~/ freqVal) + 1;
-    }
-  }
+    final startDay = _dateOnly(first);
+    final endDay = _dateOnly(last);
+    if (endDay.isBefore(startDay) || freqVal <= 0) return 0;
 
-  // Advances [from] by one recurrence cycle, normalizing singular units and clamping month lengths.
-  DateTime advanceDateFrom(DateTime from) {
-    if (freqVal <= 0) return from.add(const Duration(days: 30));
+    // Fast path for large daily/weekly spans? Still step cleanly with a generous cap.
     switch (freqUnit.toLowerCase()) {
       case 'days':
       case 'day':
-        return from.add(Duration(days: freqVal));
+        return (endDay.difference(startDay).inDays ~/ freqVal) + 1;
       case 'weeks':
       case 'week':
-        return from.add(Duration(days: freqVal * 7));
+        return (endDay.difference(startDay).inDays ~/ (freqVal * 7)) + 1;
       case 'months':
       case 'month':
-        final m = from.month + freqVal;
-        final y = from.year + (m - 1) ~/ 12;
-        final mon = ((m - 1) % 12) + 1;
-        final day = from.day.clamp(1, DateTime(y, mon + 1, 0).day);
-        return DateTime(y, mon, day);
       case 'years':
       case 'year':
-        final y = from.year + freqVal;
-        final day = from.day.clamp(1, DateTime(y, from.month + 1, 0).day);
-        return DateTime(y, from.month, day);
+        int count = 0;
+        DateTime cursor = startDay;
+        final anchor = startDay.day;
+        while (!cursor.isAfter(endDay) && count < 1200) {
+          count++;
+          cursor = advanceDateFrom(cursor, anchorDay: anchor);
+        }
+        return count;
       default:
-        return from.add(Duration(days: freqVal * 30));
+        int count = 0;
+        DateTime cursor = startDay;
+        final anchor = startDay.day;
+        while (!cursor.isAfter(endDay) && count < 1200) {
+          count++;
+          cursor = advanceDateFrom(cursor, anchorDay: anchor);
+        }
+        return count;
     }
   }
 
-  DateTime calcNextDate() => advanceDateFrom(nextDate);
+  // Advances [from] by one recurrence cycle, normalizing singular units,
+  // stripping time-of-day, and preserving [anchorDay] (defaults to startDate.day)
+  // so Jan 31 -> Feb 28 -> Mar 31 never drifts permanently.
+  DateTime advanceDateFrom(DateTime from, {int? anchorDay}) {
+    final base = _dateOnly(from);
+    if (freqVal <= 0) return DateTime(base.year, base.month, base.day + 30);
+    final targetDay = anchorDay ?? startDate.day;
+    switch (freqUnit.toLowerCase()) {
+      case 'days':
+      case 'day':
+        return DateTime(base.year, base.month, base.day + freqVal);
+      case 'weeks':
+      case 'week':
+        return DateTime(base.year, base.month, base.day + (freqVal * 7));
+      case 'months':
+      case 'month':
+        final m = base.month + freqVal;
+        final y = base.year + (m - 1) ~/ 12;
+        final mon = ((m - 1) % 12) + 1;
+        final day = targetDay.clamp(1, DateTime(y, mon + 1, 0).day);
+        return DateTime(y, mon, day);
+      case 'years':
+      case 'year':
+        final y = base.year + freqVal;
+        final day = targetDay.clamp(1, DateTime(y, base.month + 1, 0).day);
+        return DateTime(y, base.month, day);
+      default:
+        return DateTime(base.year, base.month, base.day + (freqVal * 30));
+    }
+  }
+
+  DateTime calcNextDate() => advanceDateFrom(nextDate, anchorDay: startDate.day);
 
   List<DateTime> get upcomingPaymentDates {
     if (endDate == null) return const [];
     final rem = remainingPayments ?? 0;
     if (rem <= 0 || freqVal <= 0) return const [];
     final dates = <DateTime>[];
-    DateTime current = nextDate;
-    final endDay = DateTime(endDate!.year, endDate!.month, endDate!.day, 23, 59, 59);
+    DateTime current = _dateOnly(nextDate);
+    final endDay = _dateOnly(endDate!);
     while (!current.isAfter(endDay) && dates.length < rem) {
       dates.add(current);
-      current = advanceDateFrom(current);
+      current = advanceDateFrom(current, anchorDay: startDate.day);
     }
     return dates;
   }
@@ -1918,5 +1947,274 @@ class Certificate {
         totalCollectedAmount: totalCollectedAmount ?? this.totalCollectedAmount,
       );
 }
+
+/// Metadata queued/returned when a recurring expense installment completes its
+/// final payment and is automatically removed from active recurring schedules.
+class CompletedInstallmentCelebration {
+  final String recurringId;
+  final String name;
+  final double totalPaid;
+  final int totalPayments;
+  final String currency;
+  final int categoryColorValue;
+  final DateTime completedAt;
+
+  const CompletedInstallmentCelebration({
+    required this.recurringId,
+    required this.name,
+    required this.totalPaid,
+    required this.totalPayments,
+    required this.currency,
+    required this.categoryColorValue,
+    required this.completedAt,
+  });
+
+  Map<String, dynamic> toJson() => {
+        'recurringId': recurringId,
+        'name': name,
+        'totalPaid': totalPaid,
+        'totalPayments': totalPayments,
+        'currency': currency,
+        'categoryColorValue': categoryColorValue,
+        'completedAt': completedAt.toIso8601String(),
+      };
+
+  static CompletedInstallmentCelebration fromJson(Map<String, dynamic> m) =>
+      CompletedInstallmentCelebration(
+        recurringId: (m['recurringId'] as String?) ?? '',
+        name: (m['name'] as String?) ?? '',
+        totalPaid: (m['totalPaid'] as num?)?.toDouble() ?? 0.0,
+        totalPayments: (m['totalPayments'] as int?) ?? 0,
+        currency: (m['currency'] as String?) ?? 'EGP',
+        categoryColorValue: (m['categoryColorValue'] as int?) ?? 0xFF2E7D32,
+        completedAt: m['completedAt'] != null
+            ? DateTime.tryParse(m['completedAt'] as String) ?? DateTime.now()
+            : DateTime.now(),
+      );
+}
+
+/// Partial repayment recorded against a [LendedMoney] entry (Schema v32).
+class LendedPayment {
+  final String id;
+  final String lendedId;
+  final double amount;
+  final String currency;
+  final String? accountId;
+  final DateTime date;
+  final String note;
+
+  const LendedPayment({
+    required this.id,
+    required this.lendedId,
+    required this.amount,
+    this.currency = '',
+    this.accountId,
+    required this.date,
+    this.note = '',
+  });
+
+  Map<String, dynamic> toMap() => {
+        'id': id,
+        'lended_id': lendedId,
+        'amount': amount,
+        'currency': currency,
+        'account_id': accountId,
+        'date': date.toIso8601String(),
+        'note': note,
+      };
+
+  static LendedPayment fromMap(Map<String, dynamic> m) => LendedPayment(
+        id: (m['id'] as String?) ?? '',
+        lendedId: (m['lended_id'] as String?) ?? '',
+        amount: (m['amount'] as num?)?.toDouble() ?? 0.0,
+        currency: (m['currency'] as String?) ?? '',
+        accountId: (m['account_id'] as String?)?.isNotEmpty == true
+            ? m['account_id'] as String
+            : null,
+        date: m['date'] != null
+            ? DateTime.tryParse(m['date'] as String) ?? DateTime.now()
+            : DateTime.now(),
+        note: (m['note'] as String?) ?? '',
+      );
+}
+
+/// Standalone purchased-item invoice with optional warranty & scanned pages (Schema v32).
+class Invoice {
+  final String id;
+  final String title;
+  final String vendor;
+  final double amount;
+  final String currency;
+  final DateTime purchaseDate;
+  final int? warrantyMonths;
+  final DateTime? warrantyEndDate;
+  final bool warrantyReminderEnabled;
+  final String categoryTag;
+  final String notes;
+
+  /// Relative paths under `<appDocs>/invoices/` stored as JSON array in SQLite.
+  final List<String> filePaths;
+  final String mimeType;
+  final DateTime createdAt;
+
+  const Invoice({
+    required this.id,
+    required this.title,
+    this.vendor = '',
+    this.amount = 0.0,
+    this.currency = 'EGP',
+    required this.purchaseDate,
+    this.warrantyMonths,
+    this.warrantyEndDate,
+    this.warrantyReminderEnabled = false,
+    this.categoryTag = '',
+    this.notes = '',
+    this.filePaths = const [],
+    this.mimeType = 'image/jpeg',
+    required this.createdAt,
+  });
+
+  bool get hasWarranty => warrantyEndDate != null;
+
+  bool get isWarrantyActive {
+    if (warrantyEndDate == null) return false;
+    final now = DateTime.now();
+    final today = DateTime(now.year, now.month, now.day);
+    final end = DateTime(
+        warrantyEndDate!.year, warrantyEndDate!.month, warrantyEndDate!.day);
+    return !end.isBefore(today);
+  }
+
+  int? get warrantyDaysRemaining {
+    if (warrantyEndDate == null) return null;
+    final now = DateTime.now();
+    final today = DateTime(now.year, now.month, now.day);
+    final end = DateTime(
+        warrantyEndDate!.year, warrantyEndDate!.month, warrantyEndDate!.day);
+    return end.difference(today).inDays;
+  }
+
+  bool get isWarrantyExpiringSoon {
+    final rem = warrantyDaysRemaining;
+    return rem != null && rem >= 0 && rem <= 30;
+  }
+
+  double get warrantyProgress {
+    if (warrantyEndDate == null) return 0.0;
+    final total = warrantyEndDate!.difference(purchaseDate).inDays;
+    if (total <= 0) return 1.0;
+    final elapsed = DateTime.now().difference(purchaseDate).inDays;
+    return (elapsed / total).clamp(0.0, 1.0);
+  }
+
+  bool get isPdf => mimeType == 'application/pdf';
+
+  Map<String, dynamic> toMap() => {
+        'id': id,
+        'title': title,
+        'vendor': vendor,
+        'amount': amount,
+        'currency': currency,
+        'purchase_date': purchaseDate.toIso8601String(),
+        'warranty_months': warrantyMonths,
+        'warranty_end_date': warrantyEndDate?.toIso8601String(),
+        'warranty_reminder_enabled': warrantyReminderEnabled ? 1 : 0,
+        'category_tag': categoryTag,
+        'notes': notes,
+        'file_paths': _encodePaths(filePaths),
+        'mime_type': mimeType,
+        'created_at': createdAt.toIso8601String(),
+      };
+
+  static String _encodePaths(List<String> paths) {
+    if (paths.isEmpty) return '[]';
+    final escaped = paths
+        .map((p) => '"${p.replaceAll('\\', '\\\\').replaceAll('"', '\\"')}"')
+        .join(',');
+    return '[$escaped]';
+  }
+
+  static List<String> _decodePaths(dynamic raw) {
+    if (raw is List) return raw.map((e) => e.toString()).toList();
+    if (raw is! String || raw.trim().isEmpty || raw.trim() == '[]') {
+      return const [];
+    }
+    final s = raw.trim();
+    if (s.startsWith('[') && s.endsWith(']')) {
+      final inner = s.substring(1, s.length - 1).trim();
+      if (inner.isEmpty) return const [];
+      final parts = <String>[];
+      final re = RegExp(r'"((?:\\.|[^"\\])*)"');
+      for (final m in re.allMatches(inner)) {
+        parts.add(m
+            .group(1)!
+            .replaceAll(r'\"', '"')
+            .replaceAll(r'\\', '\\'));
+      }
+      return parts;
+    }
+    return const [];
+  }
+
+  static Invoice fromMap(Map<String, dynamic> m) => Invoice(
+        id: (m['id'] as String?) ?? '',
+        title: (m['title'] as String?) ?? '',
+        vendor: (m['vendor'] as String?) ?? '',
+        amount: (m['amount'] as num?)?.toDouble() ?? 0.0,
+        currency: (m['currency'] as String?) ?? 'EGP',
+        purchaseDate: m['purchase_date'] != null
+            ? DateTime.tryParse(m['purchase_date'] as String) ?? DateTime.now()
+            : DateTime.now(),
+        warrantyMonths: m['warranty_months'] as int?,
+        warrantyEndDate: m['warranty_end_date'] != null
+            ? DateTime.tryParse(m['warranty_end_date'] as String)
+            : null,
+        warrantyReminderEnabled:
+            (m['warranty_reminder_enabled'] as int? ?? 0) == 1,
+        categoryTag: (m['category_tag'] as String?) ?? '',
+        notes: (m['notes'] as String?) ?? '',
+        filePaths: _decodePaths(m['file_paths']),
+        mimeType: (m['mime_type'] as String?) ?? 'image/jpeg',
+        createdAt: m['created_at'] != null
+            ? DateTime.tryParse(m['created_at'] as String) ?? DateTime.now()
+            : DateTime.now(),
+      );
+
+  Invoice copyWith({
+    String? title,
+    String? vendor,
+    double? amount,
+    String? currency,
+    DateTime? purchaseDate,
+    int? warrantyMonths,
+    bool clearWarranty = false,
+    DateTime? warrantyEndDate,
+    bool? warrantyReminderEnabled,
+    String? categoryTag,
+    String? notes,
+    List<String>? filePaths,
+    String? mimeType,
+  }) =>
+      Invoice(
+        id: id,
+        title: title ?? this.title,
+        vendor: vendor ?? this.vendor,
+        amount: amount ?? this.amount,
+        currency: currency ?? this.currency,
+        purchaseDate: purchaseDate ?? this.purchaseDate,
+        warrantyMonths:
+            clearWarranty ? null : (warrantyMonths ?? this.warrantyMonths),
+        warrantyEndDate:
+            clearWarranty ? null : (warrantyEndDate ?? this.warrantyEndDate),
+        warrantyReminderEnabled:
+            warrantyReminderEnabled ?? this.warrantyReminderEnabled,
+        categoryTag: categoryTag ?? this.categoryTag,
+        notes: notes ?? this.notes,
+        filePaths: filePaths ?? this.filePaths,
+        mimeType: mimeType ?? this.mimeType,
+        createdAt: createdAt,
+      );
+}
+
 
 

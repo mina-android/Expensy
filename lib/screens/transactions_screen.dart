@@ -2,7 +2,7 @@
 // All state mutations and queries route through AppProvider to preserve UI-DB decoupling.
 // Follows Material 3 and AMOLED surface conventions via popupSurfaceColor(cs) and semantic constants.
 // lib/screens/transactions_screen.dart
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import '../l10n/app_localizations.dart';
 import 'package:provider/provider.dart';
 import 'package:intl/intl.dart';
@@ -32,9 +32,16 @@ class TransactionsScreen extends StatefulWidget {
 // ── class _TransactionsScreenState ──────────────────────────────────────────────────────────
 // Encapsulates UI state and rendering logic for _TransactionsScreenState.
 class _TransactionsScreenState extends State<TransactionsScreen> {
+  final TextEditingController _searchCtrl = TextEditingController();
   String  _search    = '';
   String  _filter    = 'all';   // all|income|expense
   String? _accFilter;
+
+  @override
+  void dispose() {
+    _searchCtrl.dispose();
+    super.dispose();
+  }
 
   // New selections & advanced filters
   final Set<String> _selectedIds = {};
@@ -327,6 +334,7 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
                   ),
                 ),
                 child: TextField(
+                  controller: _searchCtrl,
                   decoration: InputDecoration(
                     hintText: l10n.transactions_searchTransactions,
                     hintStyle: TextStyle(
@@ -341,7 +349,10 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
                     suffixIcon: _search.isNotEmpty
                         ? IconButton(
                             icon: const Icon(Icons.close_rounded, size: 18),
-                            onPressed: () => setState(() => _search = ''),
+                            onPressed: () {
+                              _searchCtrl.clear();
+                              setState(() => _search = '');
+                            },
                           )
                         : null,
                     isDense: true,
@@ -926,15 +937,19 @@ class _TxTile extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.end,
             children: [
           Text(
-            '${isInc ? '+' : '-'}${formatAmount(t.amount, displayCurrency)}',
+            t.isTransfer
+                ? '↔ ${formatAmount(t.amount, displayCurrency)}'
+                : '${isInc ? '+' : '-'}${formatAmount(t.amount, displayCurrency)}',
             style: TextStyle(
                 fontSize: 13.5,
                 fontWeight: FontWeight.w800,
-                color: isInc
-                    ? kSuccessColor
-                    : (isDark
-                        ? const Color(0xFFE57373)
-                        : kDangerColor)),
+                color: t.isTransfer
+                    ? cs.primary
+                    : (isInc
+                        ? kSuccessColor
+                        : (isDark
+                            ? const Color(0xFFE57373)
+                            : kDangerColor))),
           ),
           if (t.note.isNotEmpty)
             Icon(Icons.sticky_note_2_outlined,
@@ -942,6 +957,10 @@ class _TxTile extends StatelessWidget {
         ]),
         onTap: onTap,
         onLongPress: onLongPress,
+        dense: app.settings.compactLists,
+        visualDensity: app.settings.compactLists
+            ? const VisualDensity(vertical: -2)
+            : VisualDensity.standard,
       ),
     );
   }
@@ -1039,10 +1058,9 @@ class _LendedTile extends StatelessWidget {
     final l10n = AppLocalizations.of(context)!;
     final cs = Theme.of(context).colorScheme;
     final person = app.personById(l.personId);
-    final isLent = l.type == 'lent';
     final acc = l.accountId != null ? app.accountById(l.accountId!) : null;
-    final accCurrency = acc?.currency ?? app.settings.currency;
-    final displayCurrency = accCurrency;
+    final isLent = l.type == 'lent';
+    final displayCurrency = app.lendedCurrency(l);
 
     final personColor = Color(
         person?.colorValue ?? (isLent ? kAssetsColorValue : 0xFFE65140));
@@ -1128,6 +1146,10 @@ class _LendedTile extends StatelessWidget {
         ),
         onTap: onTap,
         onLongPress: onLongPress,
+        dense: app.settings.compactLists,
+        visualDensity: app.settings.compactLists
+            ? const VisualDensity(vertical: -2)
+            : VisualDensity.standard,
       ),
     );
   }
@@ -1176,8 +1198,10 @@ class _LoanPaymentTile extends StatelessWidget {
   Widget build(BuildContext context) {
     final loan = app.loans.where((l) => l.id == p.loanId).firstOrNull;
     final acc = p.accountId != null ? app.accountById(p.accountId!) : null;
-    final displayCurrency = acc?.currency ?? p.currency;
-    const loanColor = Color(0xFF4A148C);
+    final displayCurrency = p.currency.isNotEmpty
+        ? p.currency
+        : (acc?.currency ?? app.settings.currency);
+    final loanColor = loanAccentColor(Theme.of(context).brightness);
 
     final cs = Theme.of(context).colorScheme;
     final l10n = AppLocalizations.of(context)!;
@@ -1196,7 +1220,7 @@ class _LoanPaymentTile extends StatelessWidget {
                 decoration: BoxDecoration(
                     color: loanColor.withValues(alpha: 0.15),
                     borderRadius: BorderRadius.circular(14)),
-                child: const Icon(Icons.account_balance_outlined, color: loanColor, size: 20),
+                child: Icon(Icons.account_balance_outlined, color: loanColor, size: 20),
               ),
         title: Text(loan?.name ?? l10n.transactions_loanFallback,
             style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 14)),
@@ -1205,9 +1229,13 @@ class _LoanPaymentTile extends StatelessWidget {
           style: TextStyle(fontSize: 11, color: cs.onSurface.withValues(alpha: 0.5)),
         ),
         trailing: Text('-${formatAmount(p.amount, displayCurrency)}',
-            style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w800, color: loanColor)),
+            style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w800, color: loanColor)),
         onTap: onTap,
         onLongPress: onLongPress,
+        dense: app.settings.compactLists,
+        visualDensity: app.settings.compactLists
+            ? const VisualDensity(vertical: -2)
+            : VisualDensity.standard,
       ),
     );
   }

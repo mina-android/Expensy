@@ -8,9 +8,12 @@ import 'daily_reminder_service.dart';
 import 'lended_notification_service.dart';
 import 'loan_reminder_service.dart';
 import 'notification_service.dart';
+import 'invoice_warranty_reminder_service.dart';
 
 class NotificationBootstrap {
   static bool _initialized = false;
+  static void Function(String payload)? onNotificationTap;
+  static String? pendingLaunchPayload;
 
   /// Consolidates notification plugin, timezone, and service initialization into
   /// a single unified pass during app boot, avoiding redundant serial initializations.
@@ -23,7 +26,28 @@ class NotificationBootstrap {
     const androidSettings = AndroidInitializationSettings('ic_notification');
     const initSettings = InitializationSettings(android: androidSettings);
     final plugin = FlutterLocalNotificationsPlugin();
-    await plugin.initialize(settings: initSettings);
+    await plugin.initialize(
+      settings: initSettings,
+      onDidReceiveNotificationResponse: (response) {
+        final payload = response.payload;
+        if (payload != null && payload.isNotEmpty) {
+          if (onNotificationTap != null) {
+            onNotificationTap!(payload);
+          } else {
+            pendingLaunchPayload = payload;
+          }
+        }
+      },
+    );
+    try {
+      final launch = await plugin.getNotificationAppLaunchDetails();
+      if (launch?.didNotificationLaunchApp == true) {
+        final p = launch?.notificationResponse?.payload;
+        if (p != null && p.isNotEmpty) {
+          pendingLaunchPayload = p;
+        }
+      }
+    } catch (_) {}
 
     final android = plugin.resolvePlatformSpecificImplementation<
         AndroidFlutterLocalNotificationsPlugin>();
@@ -74,6 +98,13 @@ class NotificationBootstrap {
           description: 'Reminders when a certificate or deposit payout is due',
           importance: Importance.high,
         )),
+        android.createNotificationChannel(const AndroidNotificationChannel(
+          'expensy_invoices',
+          'Warranty Reminders',
+          description: 'Reminders before purchased item warranties expire',
+          importance: Importance.high,
+          playSound: true,
+        )),
       ]);
     }
 
@@ -85,6 +116,7 @@ class NotificationBootstrap {
       LoanReminderService().initialize(),
       CreditReminderService().initialize(),
       CertificateReminderService().initialize(),
+      InvoiceWarrantyReminderService().initialize(),
     ]);
 
     _initialized = true;

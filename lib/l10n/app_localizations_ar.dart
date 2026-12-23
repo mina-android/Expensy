@@ -1481,7 +1481,7 @@ class AppLocalizationsAr extends AppLocalizations {
   String get backup_createBackup => 'إنشاء نسخة احتياطية';
 
   @override
-  String get backup_saveAsJson => 'حفظ كملف JSON';
+  String get backup_saveAsJson => 'حفظ كأرشيف ZIP';
 
   @override
   String get backup_exportsAllAppDataToA =>
@@ -1491,7 +1491,7 @@ class AppLocalizationsAr extends AppLocalizations {
   String get backup_restoreBackup_ => 'استعادة النسخة الاحتياطية';
 
   @override
-  String get backup_loadFromJson => 'تحميل من JSON';
+  String get backup_loadFromJson => 'استعادة من نسخة احتياطية';
 
   @override
   String get backup_picksABackupFileAndR => 'يختار ملف نسخة احتياطية ويستعيده';
@@ -1742,7 +1742,7 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get onboarding_loadAPreviouslySaved =>
-      'تحميل ملف JSON محفوظ مسبقًا لـ Expensy';
+      'تحميل ملف نسخة احتياطية محفوظ مسبقاً من Expensy';
 
   @override
   String get onboarding_or => 'أو';
@@ -3564,7 +3564,7 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get backup_selectiveBackupDesc =>
-      'اختر البيانات المالية التي تريد تصديرها إلى ملف JSON.';
+      'اختر البيانات المالية التي تريد تصديرها إلى أرشيف نسخة احتياطية.';
 
   @override
   String get backup_selectedRestoredSuccess =>

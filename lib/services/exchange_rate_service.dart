@@ -101,7 +101,9 @@ class ExchangeRateService {
     if (lastAttempt == null) return true;
     final parsed = DateTime.tryParse(lastAttempt);
     if (parsed == null) return true;
-    return DateTime.now().difference(parsed) >= _minRetryInterval;
+    final diff = DateTime.now().difference(parsed);
+    // Negative delta means the clock moved backward — allow immediate retry.
+    return diff.isNegative || diff >= _minRetryInterval;
   }
 
   // ── Internals ───────────────────────────────────────────────────────────
@@ -197,6 +199,8 @@ class ExchangeRateService {
     if (fetched == null) return false;
     final parsed = DateTime.tryParse(fetched);
     if (parsed == null) return false;
-    return DateTime.now().difference(parsed) < _staleAfter;
+    final diff = DateTime.now().difference(parsed);
+    // Negative delta means the clock moved backward — treat cache as stale.
+    return !diff.isNegative && diff < _staleAfter;
   }
 }

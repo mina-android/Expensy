@@ -1,5 +1,5 @@
 // lib/widgets/shared_widgets.dart
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import '../l10n/app_localizations.dart';
 import '../models/models.dart';
 import '../theme/app_theme.dart';
@@ -202,7 +202,8 @@ class LinearProgressCard extends StatelessWidget {
 }
 
 // ── Delete confirm ────────────────────────────────────────────────────────────
-Future<bool> showDeleteConfirm(BuildContext context, String name) async {
+Future<bool> showDeleteConfirm(BuildContext context, String name,
+    [String? detailMessage]) async {
   AppHaptics.tap(context, HapticStrength.medium);
   final l10n = AppLocalizations.of(context)!;
   final cs = Theme.of(context).colorScheme;
@@ -221,7 +222,7 @@ Future<bool> showDeleteConfirm(BuildContext context, String name) async {
       ),
       title: Text(l10n.shared_widgets_delete, textAlign: TextAlign.center),
       content: Text(
-        l10n.shared_widgets_deleteConfirm(name),
+        detailMessage ?? l10n.shared_widgets_deleteConfirm(name),
         textAlign: TextAlign.center,
       ),
       actionsAlignment: MainAxisAlignment.center,
@@ -696,6 +697,7 @@ class ExpandableFab extends StatefulWidget {
   final VoidCallback? onTransfer;
   final List<ExpandableFabItem>? items;
   final Color? color;
+  final bool showLabel;
   final CrossAxisAlignment alignment;
 
   const ExpandableFab({
@@ -706,6 +708,7 @@ class ExpandableFab extends StatefulWidget {
     this.onTransfer,
     this.items,
     this.color,
+    this.showLabel = true,
     this.alignment = CrossAxisAlignment.end,
   });
 
@@ -821,61 +824,88 @@ class _ExpandableFabState extends State<ExpandableFab>
             isDark: isDark,
           );
         }),
-        Material(
-          color: Colors.transparent,
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(22)),
-          clipBehavior: Clip.antiAlias,
-          child: InkWell(
-            onTap: _toggle,
-            child: Container(
-              height: 48,
-              padding: const EdgeInsets.symmetric(horizontal: 18),
-              decoration: BoxDecoration(
-                borderRadius: BorderRadius.circular(22),
-                gradient: LinearGradient(
-                  begin: Alignment.topLeft,
-                  end: Alignment.bottomRight,
-                  colors: [
-                    primaryColor,
-                    Color.lerp(primaryColor, Colors.black, isDark ? 0.25 : 0.15)!,
+        Builder(builder: (context) {
+          final isIconOnly = !widget.showLabel || widget.label.trim().isEmpty;
+          final fgColor =
+              ThemeData.estimateBrightnessForColor(primaryColor) ==
+                      Brightness.dark
+                  ? Colors.white
+                  : Colors.black87;
+          final radius = isIconOnly ? 20.0 : 22.0;
+          return Material(
+            color: Colors.transparent,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(radius),
+            ),
+            clipBehavior: Clip.antiAlias,
+            child: InkWell(
+              onTap: _toggle,
+              child: Container(
+                width: isIconOnly ? 56 : null,
+                height: isIconOnly ? 56 : 48,
+                padding: isIconOnly
+                    ? EdgeInsets.zero
+                    : const EdgeInsets.symmetric(horizontal: 18),
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(radius),
+                  gradient: LinearGradient(
+                    begin: Alignment.topLeft,
+                    end: Alignment.bottomRight,
+                    colors: [
+                      primaryColor,
+                      Color.lerp(
+                        primaryColor,
+                        Colors.black,
+                        isDark ? 0.22 : 0.12,
+                      )!,
+                    ],
+                  ),
+                  border: Border.all(
+                    color: Colors.white.withValues(alpha: isDark ? 0.25 : 0.4),
+                    width: 1.2,
+                  ),
+                  boxShadow: [
+                    BoxShadow(
+                      color:
+                          primaryColor.withValues(alpha: isDark ? 0.45 : 0.35),
+                      blurRadius: 18,
+                      spreadRadius: 0,
+                      offset: const Offset(0, 7),
+                    ),
                   ],
                 ),
-                border: Border.all(
-                  color: Colors.white.withValues(alpha: isDark ? 0.25 : 0.4),
-                  width: 1.2,
-                ),
-                boxShadow: [
-                  BoxShadow(
-                    color: primaryColor.withValues(alpha: isDark ? 0.45 : 0.35),
-                    blurRadius: 18,
-                    spreadRadius: 0,
-                    offset: const Offset(0, 7),
-                  ),
-                ],
-              ),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Text(
-                    widget.label,
-                    style: const TextStyle(
-                      color: Colors.white,
-                      fontWeight: FontWeight.w700,
-                      fontSize: 14.5,
-                      letterSpacing: -0.2,
-                    ),
-                  ),
-                  const SizedBox(width: 8),
-                  AnimatedRotation(
-                    turns: _open ? 0.125 : 0,
-                    duration: const Duration(milliseconds: 180),
-                    child: const Icon(Icons.add_rounded, color: Colors.white, size: 22),
-                  ),
-                ],
+                alignment: isIconOnly ? Alignment.center : null,
+                child: isIconOnly
+                    ? AnimatedRotation(
+                        turns: _open ? 0.125 : 0,
+                        duration: const Duration(milliseconds: 180),
+                        child: Icon(Icons.add_rounded, color: fgColor, size: 28),
+                      )
+                    : Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Text(
+                            widget.label,
+                            style: TextStyle(
+                              color: fgColor,
+                              fontWeight: FontWeight.w700,
+                              fontSize: 14.5,
+                              letterSpacing: -0.2,
+                            ),
+                          ),
+                          const SizedBox(width: 8),
+                          AnimatedRotation(
+                            turns: _open ? 0.125 : 0,
+                            duration: const Duration(milliseconds: 180),
+                            child: Icon(Icons.add_rounded,
+                                color: fgColor, size: 22),
+                          ),
+                        ],
+                      ),
               ),
             ),
-          ),
-        ),
+          );
+        }),
       ],
     );
   }
@@ -1113,7 +1143,7 @@ class SheetShell extends StatelessWidget {
     super.key,
     this.title,
     this.subtitle,
-    this.showHandle = false,
+    this.showHandle = true,
     this.maxHeightFactor = 0.88,
     required this.children,
   });
@@ -1121,7 +1151,9 @@ class SheetShell extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
-    final bottomInset = MediaQuery.viewInsetsOf(context).bottom;
+    final viewInset = MediaQuery.viewInsetsOf(context).bottom;
+    final viewPadding = MediaQuery.viewPaddingOf(context).bottom;
+    final bottomInset = viewInset > viewPadding ? viewInset : viewPadding;
     return Padding(
       padding: EdgeInsets.only(
         bottom: bottomInset + 16,

@@ -1,17 +1,18 @@
 // note: Data export screen generating filtered CSV, Excel (.xlsx), and formatted PDF financial statements.
 // All state mutations and queries route through AppProvider to preserve UI-DB decoupling.
 // lib/screens/export_screen.dart
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import '../theme/app_theme.dart';
 import 'package:provider/provider.dart';
 import '../l10n/app_localizations.dart';
 import '../providers/app_provider.dart';
 import '../services/pdf_report_service.dart';
 import '../utils/haptics.dart';
+import '../widgets/fintech_components.dart';
 
 // ── enum ExportFormat ──────────────────────────────────────────────────────────
 // Encapsulates UI state and rendering logic for ExportFormat.
-enum ExportFormat { excel, pdf }
+enum ExportFormat { excel, pdf, csv }
 
 // ── class ExportScreen ──────────────────────────────────────────────────────────
 // Encapsulates UI state and rendering logic for ExportScreen.
@@ -67,6 +68,31 @@ class _ExportScreenState extends State<ExportScreen> {
             from: _from,
             to: _to,
             dialogTitle: l10n.export_exportAsExcel,
+          );
+      if (!mounted) return;
+      if (path != null) {
+        AppHaptics.tap(context, HapticStrength.light);
+        setState(() => _ok = path);
+      }
+    } catch (e) {
+      if (!mounted) return;
+      setState(() => _err = e.toString());
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Future<void> _exportCsv(AppLocalizations l10n) async {
+    setState(() {
+      _busy = true;
+      _ok = null;
+      _err = null;
+    });
+    try {
+      final path = await context.read<AppProvider>().exportTransactionsCsv(
+            from: _from,
+            to: _to,
+            dialogTitle: 'Export as CSV',
           );
       if (!mounted) return;
       if (path != null) {
@@ -180,24 +206,28 @@ class _ExportScreenState extends State<ExportScreen> {
                   ?.copyWith(letterSpacing: 1),
             ),
             const SizedBox(height: 10),
-            SegmentedButton<ExportFormat>(
-              segments: [
-                ButtonSegment<ExportFormat>(
+            FintechSegmentedControl<ExportFormat>(
+              activeColor: cs.primary,
+              activeTextColor: cs.onPrimary,
+              selectedValue: _selectedFormat,
+              onValueChanged: (val) => setState(() => _selectedFormat = val),
+              items: [
+                FintechSegmentItem<ExportFormat>(
                   value: ExportFormat.excel,
-                  icon: const Icon(Icons.table_chart_outlined),
-                  label: Text(l10n.export_formatExcelOption),
+                  icon: Icons.table_chart_outlined,
+                  label: l10n.export_formatExcelOption,
                 ),
-                ButtonSegment<ExportFormat>(
+                FintechSegmentItem<ExportFormat>(
                   value: ExportFormat.pdf,
-                  icon: const Icon(Icons.picture_as_pdf_outlined),
-                  label: Text(l10n.export_formatPdfOption),
+                  icon: Icons.picture_as_pdf_outlined,
+                  label: l10n.export_formatPdfOption,
+                ),
+                const FintechSegmentItem<ExportFormat>(
+                  value: ExportFormat.csv,
+                  icon: Icons.description_outlined,
+                  label: 'CSV',
                 ),
               ],
-              selected: {_selectedFormat},
-              onSelectionChanged: (newSelection) {
-                AppHaptics.tap(context, HapticStrength.light);
-                setState(() => _selectedFormat = newSelection.first);
-              },
             ),
             const SizedBox(height: 24),
 
@@ -252,7 +282,9 @@ class _ExportScreenState extends State<ExportScreen> {
                   Icon(
                     isPdf
                         ? Icons.picture_as_pdf_rounded
-                        : Icons.table_chart_outlined,
+                        : (_selectedFormat == ExportFormat.csv
+                            ? Icons.description_outlined
+                            : Icons.table_chart_outlined),
                     color: cs.primary,
                     size: 26,
                   ),
@@ -294,7 +326,15 @@ class _ExportScreenState extends State<ExportScreen> {
             FilledButton.icon(
               onPressed: count == 0 || _busy
                   ? null
-                  : () => isPdf ? _exportPdf(l10n) : _exportExcel(l10n),
+                  : () {
+                      if (_selectedFormat == ExportFormat.pdf) {
+                        _exportPdf(l10n);
+                      } else if (_selectedFormat == ExportFormat.csv) {
+                        _exportCsv(l10n);
+                      } else {
+                        _exportExcel(l10n);
+                      }
+                    },
               icon: _busy
                   ? const SizedBox(
                       width: 18,
@@ -305,14 +345,22 @@ class _ExportScreenState extends State<ExportScreen> {
                       ),
                     )
                   : Icon(
-                      isPdf
+                      _selectedFormat == ExportFormat.pdf
                           ? Icons.picture_as_pdf_rounded
-                          : Icons.save_alt_rounded,
+                          : (_selectedFormat == ExportFormat.csv
+                              ? Icons.description_rounded
+                              : Icons.save_alt_rounded),
                     ),
               label: Text(
                 _busy
-                    ? (isPdf ? l10n.export_pdfGenerating : l10n.export_exporting)
-                    : (isPdf ? l10n.export_exportAsPdf : l10n.export_exportAsExcel),
+                    ? (_selectedFormat == ExportFormat.pdf
+                        ? l10n.export_pdfGenerating
+                        : l10n.export_exporting)
+                    : (_selectedFormat == ExportFormat.pdf
+                        ? l10n.export_exportAsPdf
+                        : (_selectedFormat == ExportFormat.csv
+                            ? 'Export as CSV (.csv)'
+                            : l10n.export_exportAsExcel)),
               ),
               style: FilledButton.styleFrom(
                 minimumSize: const Size.fromHeight(52),

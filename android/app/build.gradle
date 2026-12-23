@@ -11,7 +11,7 @@ if (keystorePropertiesFile.exists()) {
 
 android {
     namespace = "com.ma.expensy"
-    compileSdk = flutter.compileSdkVersion
+    compileSdk = 37
     ndkVersion = flutter.ndkVersion
 
     compileOptions {
@@ -73,6 +73,11 @@ android {
 dependencies {
     // Required for flutter_local_notifications on Android < API 26
     coreLibraryDesugaring 'com.android.tools:desugar_jdk_libs:2.1.5'
+    // Biometric authentication for App Lock
+    implementation 'androidx.biometric:biometric:1.4.0'
+    // ML Kit Document Scanner + 100% offline on-device OCR for Invoices Vault
+    implementation 'com.google.android.gms:play-services-mlkit-document-scanner:16.0.0'
+    implementation 'com.google.mlkit:text-recognition:16.0.1'
 }
 
 flutter {

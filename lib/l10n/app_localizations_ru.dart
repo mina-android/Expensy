@@ -1499,7 +1499,7 @@ class AppLocalizationsRu extends AppLocalizations {
   String get backup_createBackup => 'Создать резервную копию';
 
   @override
-  String get backup_saveAsJson => 'Сохранить как JSON';
+  String get backup_saveAsJson => 'Сохранить как ZIP-архив';
 
   @override
   String get backup_exportsAllAppDataToA =>
@@ -1509,7 +1509,7 @@ class AppLocalizationsRu extends AppLocalizations {
   String get backup_restoreBackup_ => 'Восстановить резервную копию';
 
   @override
-  String get backup_loadFromJson => 'Загрузить из JSON';
+  String get backup_loadFromJson => 'Восстановить из резервной копии';
 
   @override
   String get backup_picksABackupFileAndR =>
@@ -1761,7 +1761,7 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get onboarding_loadAPreviouslySaved =>
-      'Загрузить ранее сохраненный JSON файл Expensy';
+      'Загрузить ранее сохранённый файл резервной копии Expensy';
 
   @override
   String get onboarding_or => 'или';
@@ -3585,7 +3585,7 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get backup_selectiveBackupDesc =>
-      'Выберите разделы данных для экспорта в JSON.';
+      'Выберите финансовые данные, которые нужно экспортировать в архив резервной копии.';
 
   @override
   String get backup_selectedRestoredSuccess =>
