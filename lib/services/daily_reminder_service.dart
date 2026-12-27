@@ -1,6 +1,8 @@
+// lib/services/daily_reminder_service.dart
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:timezone/timezone.dart' as tz;
 import '../utils/service_localizations.dart';
+import 'notification_core.dart';
 
 class DailyReminderService {
   static final DailyReminderService _instance =
@@ -8,34 +10,38 @@ class DailyReminderService {
   factory DailyReminderService() => _instance;
   DailyReminderService._internal();
 
-  final FlutterLocalNotificationsPlugin _plugin =
-      FlutterLocalNotificationsPlugin();
+  static const int dailyReminderId = 999999; // Stable ID
+  static const _channelId = 'expensy_daily_reminder';
+  static String get _channelName =>
+      ServiceLocalizations.current.notifChannel_daily_name;
+  static String get _channelDesc =>
+      ServiceLocalizations.current.notifChannel_daily_desc;
+
   bool _initialized = false;
 
   Future<void> initialize() async {
     if (_initialized) return;
-    const androidInit =
-        AndroidInitializationSettings('ic_notification');
-    const initSettings = InitializationSettings(android: androidInit);
-    await _plugin.initialize(settings: initSettings);
+    final ready = await NotificationCore.ensureInitialized();
+    if (!ready) return;
     _initialized = true;
   }
 
+  Future<void> _ensureInit() async {
+    if (!_initialized) await initialize();
+  }
+
   Future<void> requestPermissions() async {
-    final android = _plugin.resolvePlatformSpecificImplementation<
-        AndroidFlutterLocalNotificationsPlugin>();
-    await android?.requestNotificationsPermission();
+    await _ensureInit();
+    await NotificationCore.requestPermissions(exactAlarms: true);
   }
 
   Future<bool> hasPermission() async {
-    final android = _plugin.resolvePlatformSpecificImplementation<
-        AndroidFlutterLocalNotificationsPlugin>();
-    return (await android?.areNotificationsEnabled()) ?? false;
+    await _ensureInit();
+    return NotificationCore.hasPermission();
   }
 
-  static const int dailyReminderId = 999999; // Stable ID
-
-  tz.TZDateTime _toUtcTZDate(int hour, int minute) {
+  tz.TZDateTime _nextDailyUtcTZDate(int hour, int minute) {
+    NotificationCore.ensureTimeZones();
     final nowLocal = DateTime.now();
     var localTarget =
         DateTime(nowLocal.year, nowLocal.month, nowLocal.day, hour, minute);
@@ -61,48 +67,47 @@ class DailyReminderService {
     );
   }
 
-  Future<void> scheduleDailyReminder(String timeString) async {
-    if (!_initialized) await initialize();
-    if (!_initialized) return;
-    if (!(await hasPermission())) return;
-
-    // Parse timeString (e.g. '22:00')
-    final parts = timeString.split(':');
-    if (parts.length != 2) return;
-    final hour = int.tryParse(parts[0]) ?? 22;
-    final minute = int.tryParse(parts[1]) ?? 0;
-
-    final scheduledDate = _toUtcTZDate(hour, minute);
-
-    const androidDetails = AndroidNotificationDetails(
-      'expensy_daily_reminder',
-      'Daily Transaction Reminder',
-      channelDescription: 'Nightly nudge to log your daily spending.',
+  static NotificationDetails get _details => NotificationDetails(
+    android: AndroidNotificationDetails(
+      _channelId,
+      _channelName,
+      channelDescription: _channelDesc,
       importance: Importance.high,
       priority: Priority.high,
       category: AndroidNotificationCategory.reminder,
       playSound: true,
       enableVibration: true,
       styleInformation: BigTextStyleInformation(''),
-    );
-    const details = NotificationDetails(android: androidDetails);
+    ),
+  );
 
+  Future<void> scheduleDailyReminder(String timeString) async {
+    await _ensureInit();
+    if (!(await hasPermission())) return;
+
+    final parts = timeString.split(':');
+    if (parts.length != 2) return;
+    final parsed = NotificationCore.parseHourMinute(
+      timeString,
+      defaultHour: 22,
+      defaultMinute: 0,
+    );
+
+    final scheduledDate = _nextDailyUtcTZDate(parsed.hour, parsed.minute);
     final loc = ServiceLocalizations.current;
-    await _plugin.zonedSchedule(
+
+    await NotificationCore.scheduleWithFallback(
       id: dailyReminderId,
       title: loc.notif_dailyReminderTitle,
       body: loc.notif_dailyReminderBody,
       scheduledDate: scheduledDate,
-      notificationDetails: details,
-      androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
+      notificationDetails: _details,
       matchDateTimeComponents: DateTimeComponents.time,
     );
   }
 
   Future<void> cancelDailyReminder() async {
-    if (!_initialized) return;
-    try {
-      await _plugin.cancel(id: dailyReminderId);
-    } catch (_) {}
+    await _ensureInit();
+    await NotificationCore.cancel(dailyReminderId);
   }
 }

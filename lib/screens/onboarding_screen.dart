@@ -8,8 +8,10 @@ import '../theme/app_theme.dart';
 import '../widgets/shared_widgets.dart';
 import '../widgets/app_numeric_keypad.dart';
 import '../utils/haptics.dart';
+import '../utils/snackbar.dart';
 import '../utils/service_localizations.dart';
 import '../services/notification_service.dart';
+import 'backup_screen.dart';
 import 'main_shell.dart';
 
 const List<int> _kColors = [
@@ -67,160 +69,6 @@ Widget _fintechHeroIcon(BuildContext context, IconData icon, {Color? color}) {
   );
 }
 
-class _FintechPrimaryButton extends StatelessWidget {
-  final VoidCallback? onPressed;
-  final String label;
-  final Widget? icon;
-  final bool loading;
-
-  const _FintechPrimaryButton({
-    required this.onPressed,
-    required this.label,
-    this.icon,
-    this.loading = false,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    final cs = Theme.of(context).colorScheme;
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    final bg = cs.primary;
-    final fg = cs.onPrimary;
-
-    return Material(
-      color: Colors.transparent,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-      clipBehavior: Clip.antiAlias,
-      child: InkWell(
-        onTap: onPressed == null
-            ? null
-            : () {
-                AppHaptics.tap(context, HapticStrength.light);
-                onPressed!();
-              },
-        child: Container(
-          height: 52,
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(16),
-            gradient: LinearGradient(
-              begin: Alignment.topLeft,
-              end: Alignment.bottomRight,
-              colors: [
-                bg,
-                Color.lerp(bg, Colors.black, isDark ? 0.25 : 0.15)!,
-              ],
-            ),
-            border: Border.all(
-              color: Colors.white.withValues(alpha: isDark ? 0.25 : 0.35),
-              width: 1.2,
-            ),
-            boxShadow: [
-              BoxShadow(
-                color: bg.withValues(alpha: isDark ? 0.4 : 0.3),
-                blurRadius: 14,
-                offset: const Offset(0, 4),
-              ),
-            ],
-          ),
-          alignment: Alignment.center,
-          child: loading
-              ? SizedBox(
-                  width: 20,
-                  height: 20,
-                  child: CircularProgressIndicator(
-                    strokeWidth: 2,
-                    color: fg,
-                  ),
-                )
-              : Row(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    if (icon != null) ...[
-                      icon!,
-                      const SizedBox(width: 8),
-                    ],
-                    Text(
-                      label,
-                      style: TextStyle(
-                        color: fg,
-                        fontWeight: FontWeight.w800,
-                        fontSize: 15,
-                        letterSpacing: -0.2,
-                      ),
-                    ),
-                  ],
-                ),
-        ),
-      ),
-    );
-  }
-}
-
-class _FintechSecondaryButton extends StatelessWidget {
-  final VoidCallback? onPressed;
-  final String label;
-  final Widget? icon;
-
-  const _FintechSecondaryButton({
-    required this.onPressed,
-    required this.label,
-    this.icon,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    final cs = Theme.of(context).colorScheme;
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-
-    return Material(
-      color: Colors.transparent,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-      clipBehavior: Clip.antiAlias,
-      child: InkWell(
-        onTap: onPressed == null
-            ? null
-            : () {
-                AppHaptics.tap(context, HapticStrength.light);
-                onPressed!();
-              },
-        child: Container(
-          height: 52,
-          decoration: BoxDecoration(
-            color: cs.surfaceContainerHigh.withValues(alpha: isDark ? 0.4 : 0.6),
-            borderRadius: BorderRadius.circular(16),
-            border: Border.all(
-              color: isDark
-                  ? Colors.white.withValues(alpha: 0.1)
-                  : Colors.black.withValues(alpha: 0.08),
-              width: 1,
-            ),
-          ),
-          alignment: Alignment.center,
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.center,
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              if (icon != null) ...[
-                icon!,
-                const SizedBox(width: 8),
-              ],
-              Text(
-                label,
-                style: TextStyle(
-                  color: cs.onSurface,
-                  fontWeight: FontWeight.w700,
-                  fontSize: 14.5,
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-}
-
 class OnboardingScreen extends StatefulWidget {
   const OnboardingScreen({super.key});
   @override
@@ -243,6 +91,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
 
   bool _restoring = false;
   bool _restoredFromBackup = false;
+  bool _finishing = false;
   String? _restoreError;
 
   // Step 2 — Name
@@ -338,6 +187,13 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
     }
 
     if (_page == 4) {
+      if (_accNameCtrl.text.trim().isEmpty) {
+        showAppSnackbar(
+          context,
+          AppLocalizations.of(context)!.onboarding_accountNameRequired,
+        );
+        return;
+      }
       // Branching: If bank, advance to Debit Card (page 5). Else, jump to Notifications (page 6).
       if (_accType == 'bank') {
         _goTo(5);
@@ -376,19 +232,101 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
 
   Future<void> _restoreFromWelcome() async {
     final l10n = AppLocalizations.of(context)!;
+    final app = context.read<AppProvider>();
     setState(() {
       _restoring = true;
       _restoreError = null;
     });
+    Map<String, dynamic>? backupData;
     try {
-      final app = context.read<AppProvider>();
-      final originalVersion = await app.restoreBackup(
-        onPasswordRequired: () => showBackupPasswordDialog(context),
-      );
-      if (originalVersion == 0) {
+      final picked = await app.pickBackupFileBytes();
+      if (picked == null || !mounted) {
         if (mounted) setState(() => _restoring = false);
         return;
       }
+
+      String? password;
+      String? retryError;
+      while (mounted) {
+        try {
+          backupData = await app.parseBackupBytesWithPassword(
+            picked.bytes,
+            picked.name,
+            password,
+            extension: picked.extension,
+          );
+          break;
+        } on FormatException catch (e) {
+          if (e.message == 'NEEDS_PASSWORD') {
+            if (!mounted) return;
+            final entered = await showBackupPasswordDialog(
+              context,
+              errorText: retryError,
+            );
+            if (!mounted || entered == null) {
+              if (mounted) setState(() => _restoring = false);
+              return;
+            }
+            password = entered;
+            retryError = null;
+            continue;
+          }
+          if (password != null &&
+              e.message == l10n.backup_encWrongPassword) {
+            if (!mounted) return;
+            final entered = await showBackupPasswordDialog(
+              context,
+              errorText: l10n.backup_wrongPasswordRetry,
+            );
+            if (!mounted || entered == null) {
+              if (mounted) setState(() => _restoring = false);
+              return;
+            }
+            password = entered;
+            continue;
+          }
+          if (mounted) {
+            setState(() {
+              _restoring = false;
+              _restoreError = e.message;
+            });
+          }
+          return;
+        }
+      }
+
+      if (backupData == null || !mounted) {
+        if (mounted) setState(() => _restoring = false);
+        return;
+      }
+
+      if (backupData['selective'] == true) {
+        setState(() => _restoring = false);
+        final resolved = backupData;
+        await showModalBottomSheet(
+          context: context,
+          isScrollControlled: true,
+          builder: (_) => SelectiveRestoreSheet(
+            data: resolved,
+            onRestored: () async {
+              if (!app.settings.onboarded) {
+                await app.completeOnboarding(
+                  name: app.settings.userName,
+                  currency: app.settings.currency,
+                );
+              }
+              if (mounted) {
+                showAppSnackbar(context, l10n.backup_selectedRestoredSuccess);
+                setState(() => _restoredFromBackup = true);
+                _goTo(6);
+              }
+            },
+          ),
+        );
+        return;
+      }
+
+      await app.restoreBackupData(backupData);
       if (!app.settings.onboarded) {
         await app.completeOnboarding(
           name: app.settings.userName,
@@ -400,7 +338,6 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
           _restoring = false;
           _restoredFromBackup = true;
         });
-        // Direct to notification request page instead of immediately pushing MainShell
         _goTo(6);
       }
     } on FormatException catch (e) {
@@ -422,12 +359,12 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
 
   Future<void> _restoreExternal(String source) async {
     final l10n = AppLocalizations.of(context)!;
+    final app = context.read<AppProvider>();
     setState(() {
       _restoring = true;
       _restoreError = null;
     });
     try {
-      final app = context.read<AppProvider>();
       final success = await app.restoreExternalBackup(source);
 
       if (!success) {
@@ -442,6 +379,25 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
         );
       }
       if (mounted) {
+        final res = app.lastImportResult;
+        if (source == 'greenstash' && res != null) {
+          showAppSnackbar(
+            context,
+            l10n.backup_greenStashImportedSummary(
+              res.imported,
+              res.contributions,
+            ),
+          );
+        } else if (source == 'trackwallet' && res != null) {
+          showAppSnackbar(
+            context,
+            l10n.backup_trackWalletImportedSummary(
+              res.imported,
+              res.skipped,
+              res.duplicates,
+            ),
+          );
+        }
         setState(() {
           _restoring = false;
           _restoredFromBackup = true;
@@ -466,58 +422,64 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
   }
 
   Future<void> _finish() async {
-    final l10n = AppLocalizations.of(context)!;
-    final app = context.read<AppProvider>();
-    if (!app.settings.onboarded) {
-      await app.completeOnboarding(
-        name: _nameCtrl.text.trim().isEmpty
-            ? l10n.onboarding_defaultUser
-            : _nameCtrl.text.trim(),
-        currency: _currency,
-      );
-    }
-
-    if (!_restoredFromBackup) {
-      final accName = _accNameCtrl.text.trim();
-      String? bankAccId;
-      if (accName.isNotEmpty) {
-        bankAccId = app.newId();
-        await app.addAccount(Account(
-          id: bankAccId,
-          name: accName,
-          type: _accType,
-          currency: _accCur,
-          balance: ExpressionEvaluator.evaluate(_accBalCtrl.text) ?? 0,
-          colorValue: _accColor,
-          excludeFromTotal: _accExcludeFromTotal,
-        ));
-      }
-
-      final cardName = _cardNameCtrl.text.trim();
-      if (cardName.isNotEmpty && _accType == 'bank' && bankAccId != null) {
-        await app.addAccount(Account(
-          id: app.newId(),
-          name: cardName,
-          type: 'debit',
-          currency: _accCur,
-          balance: 0,
-          colorValue: _cardColor,
-          linkedAccountId: bankAccId,
-          cardHolderName: _cardHolderCtrl.text.trim().isNotEmpty
-              ? _cardHolderCtrl.text.trim()
+    if (_finishing) return;
+    _finishing = true;
+    try {
+      final l10n = AppLocalizations.of(context)!;
+      final app = context.read<AppProvider>();
+      if (!app.settings.onboarded) {
+        await app.completeOnboarding(
+          name: _nameCtrl.text.trim().isEmpty
+              ? l10n.onboarding_defaultUser
               : _nameCtrl.text.trim(),
-          cardNumberLast4: _cardDigitsCtrl.text.trim().isNotEmpty
-              ? _cardDigitsCtrl.text.trim()
-              : '1234',
-        ));
+          currency: _currency,
+        );
       }
-    }
 
-    if (mounted) {
-      Navigator.pushReplacement(
-        context,
-        ExpensyRoute(builder: (_) => const MainShell()),
-      );
+      if (!_restoredFromBackup) {
+        final accName = _accNameCtrl.text.trim();
+        String? bankAccId;
+        if (accName.isNotEmpty) {
+          bankAccId = app.newId();
+          await app.addAccount(Account(
+            id: bankAccId,
+            name: accName,
+            type: _accType,
+            currency: _accCur,
+            balance: ExpressionEvaluator.evaluate(_accBalCtrl.text) ?? 0,
+            colorValue: _accColor,
+            excludeFromTotal: _accExcludeFromTotal,
+          ));
+        }
+
+        final cardName = _cardNameCtrl.text.trim();
+        if (cardName.isNotEmpty && _accType == 'bank' && bankAccId != null) {
+          await app.addAccount(Account(
+            id: app.newId(),
+            name: cardName,
+            type: 'debit',
+            currency: _accCur,
+            balance: 0,
+            colorValue: _cardColor,
+            linkedAccountId: bankAccId,
+            cardHolderName: _cardHolderCtrl.text.trim().isNotEmpty
+                ? _cardHolderCtrl.text.trim()
+                : _nameCtrl.text.trim(),
+            cardNumberLast4: _cardDigitsCtrl.text.trim().isNotEmpty
+                ? _cardDigitsCtrl.text.trim()
+                : '1234',
+          ));
+        }
+      }
+
+      if (mounted) {
+        Navigator.pushReplacement(
+          context,
+          ExpensyRoute(builder: (_) => const MainShell()),
+        );
+      }
+    } finally {
+      _finishing = false;
     }
   }
 
@@ -546,8 +508,8 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                       duration: const Duration(milliseconds: 300),
                       curve: Curves.easeInOut,
                       height: 5,
-                      margin: EdgeInsets.only(
-                        right: i < _totalPages - 1 ? 6 : 0,
+                      margin: EdgeInsetsDirectional.only(
+                        end: i < _totalPages - 1 ? 6 : 0,
                       ),
                       decoration: BoxDecoration(
                         color: i <= _page
@@ -621,13 +583,16 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                 ),
                 _PageNotification(
                   onAllow: () async {
+                    if (_finishing) return;
                     AppHaptics.tap(context, HapticStrength.light);
                     try {
                       await NotificationService().requestPermissions();
                     } catch (_) {}
+                    if (!mounted) return;
                     await _finish();
                   },
                   onSkip: () async {
+                    if (_finishing) return;
                     AppHaptics.tap(context, HapticStrength.light);
                     await _finish();
                   },
@@ -645,10 +610,14 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                   Row(children: [
                     Expanded(
                       flex: 1,
-                      child: _FintechSecondaryButton(
+                      child: OutlinedButton(
+                        style: OutlinedButton.styleFrom(
+                          minimumSize: const Size.fromHeight(48),
+                        ),
                         onPressed: _page == 0
                             ? null
                             : () {
+                                AppHaptics.tap(context, HapticStrength.light);
                                 if (_page == 5) {
                                   _goTo(4);
                                 } else if (_page == 6) {
@@ -660,15 +629,21 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                                   );
                                 }
                               },
-                        label: l10n.onboarding_back,
+                        child: Text(l10n.onboarding_back),
                       ),
                     ),
                     const SizedBox(width: 12),
                     Expanded(
                       flex: 2,
-                      child: _FintechPrimaryButton(
-                        onPressed: _next,
-                        label: l10n.onboarding_continue,
+                      child: FilledButton(
+                        style: FilledButton.styleFrom(
+                          minimumSize: const Size.fromHeight(48),
+                        ),
+                        onPressed: () {
+                          AppHaptics.tap(context, HapticStrength.light);
+                          _next();
+                        },
+                        child: Text(l10n.onboarding_continue),
                       ),
                     ),
                   ]),
@@ -849,9 +824,7 @@ class _PageWelcome extends StatelessWidget {
             color: cs.surfaceContainerLow,
             borderRadius: BorderRadius.circular(20),
             border: Border.all(
-              color: isDark
-                  ? Colors.white.withValues(alpha: 0.08)
-                  : Colors.black.withValues(alpha: 0.05),
+              color: hairlineBorderColor(cs),
               width: 1,
             ),
           ),
@@ -890,14 +863,29 @@ class _PageWelcome extends StatelessWidget {
               ),
             ]),
             const SizedBox(height: 16),
-            _FintechPrimaryButton(
-              onPressed: restoring ? null : onRestore,
-              loading: restoring,
-              icon: const Icon(Icons.upload_file_rounded,
-                  size: 18, color: Colors.white),
-              label: restoring
+            FilledButton.icon(
+              style: FilledButton.styleFrom(
+                minimumSize: const Size.fromHeight(48),
+              ),
+              onPressed: restoring
+                  ? null
+                  : () {
+                      AppHaptics.tap(context, HapticStrength.light);
+                      onRestore();
+                    },
+              icon: restoring
+                  ? SizedBox(
+                      width: 18,
+                      height: 18,
+                      child: CircularProgressIndicator(
+                        strokeWidth: 2,
+                        color: cs.onPrimary,
+                      ),
+                    )
+                  : const Icon(Icons.upload_file_rounded, size: 18),
+              label: Text(restoring
                   ? l10n.onboarding_restoring
-                  : l10n.onboarding_chooseBackupFile,
+                  : l10n.onboarding_chooseBackupFile),
             ),
             if (error != null) ...[
               const SizedBox(height: 12),
@@ -932,18 +920,34 @@ class _PageWelcome extends StatelessWidget {
 
         const SizedBox(height: 12),
         // External GreenStash restore button
-        _FintechSecondaryButton(
-          onPressed: restoring ? null : () => onRestoreExternal('greenstash'),
+        OutlinedButton.icon(
+          style: OutlinedButton.styleFrom(
+            minimumSize: const Size.fromHeight(48),
+          ),
+          onPressed: restoring
+              ? null
+              : () {
+                  AppHaptics.tap(context, HapticStrength.light);
+                  onRestoreExternal('greenstash');
+                },
           icon: Icon(Icons.savings_outlined, size: 18, color: cs.primary),
-          label: l10n.onboarding_restoreGreenStash,
+          label: Text(l10n.onboarding_restoreGreenStash),
         ),
         const SizedBox(height: 10),
         // External TrackWallet CSV restore button
-        _FintechSecondaryButton(
-          onPressed: restoring ? null : () => onRestoreExternal('trackwallet'),
+        OutlinedButton.icon(
+          style: OutlinedButton.styleFrom(
+            minimumSize: const Size.fromHeight(48),
+          ),
+          onPressed: restoring
+              ? null
+              : () {
+                  AppHaptics.tap(context, HapticStrength.light);
+                  onRestoreExternal('trackwallet');
+                },
           icon: Icon(Icons.account_balance_wallet_outlined,
               size: 18, color: cs.primary),
-          label: l10n.onboarding_restoreTrackWallet,
+          label: Text(l10n.onboarding_restoreTrackWallet),
         ),
 
         const SizedBox(height: 20),
@@ -974,11 +978,18 @@ class _PageWelcome extends StatelessWidget {
         ]),
         const SizedBox(height: 20),
 
-        _FintechPrimaryButton(
-          onPressed: restoring ? null : onStartFresh,
-          icon: const Icon(Icons.add_circle_outline_rounded,
-              size: 18, color: Colors.white),
-          label: l10n.onboarding_startFresh,
+        FilledButton.icon(
+          style: FilledButton.styleFrom(
+            minimumSize: const Size.fromHeight(48),
+          ),
+          onPressed: restoring
+              ? null
+              : () {
+                  AppHaptics.tap(context, HapticStrength.light);
+                  onStartFresh();
+                },
+          icon: const Icon(Icons.add_circle_outline_rounded, size: 18),
+          label: Text(l10n.onboarding_startFresh),
         ),
       ]),
     );
@@ -1029,26 +1040,6 @@ class _PageName extends StatelessWidget {
             labelText: l10n.onboarding_yourName,
             errorText: nameError,
             prefixIcon: const Icon(Icons.person_outline_rounded),
-            border: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(16),
-            ),
-            enabledBorder: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(16),
-              borderSide: BorderSide(
-                  color: cs.outlineVariant.withValues(alpha: 0.6)),
-            ),
-            focusedBorder: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(16),
-              borderSide: BorderSide(color: cs.primary, width: 2),
-            ),
-            errorBorder: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(16),
-              borderSide: BorderSide(color: cs.error, width: 1.5),
-            ),
-            focusedErrorBorder: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(16),
-              borderSide: BorderSide(color: cs.error, width: 2),
-            ),
           ),
           textCapitalization: TextCapitalization.words,
         ),
@@ -1106,7 +1097,7 @@ class _PageCurrency extends StatelessWidget {
               AppHaptics.tap(context, HapticStrength.light);
               final picked =
                   await showCurrencyPicker(context, current: currency);
-              if (picked != null) onChanged(picked);
+              if (picked != null && context.mounted) onChanged(picked);
             },
             child: Container(
               padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 18),
@@ -1151,7 +1142,7 @@ class _PageCurrency extends StatelessWidget {
                       ),
                       const SizedBox(height: 2),
                       Text(
-                        info.name,
+                        localizedCurrencyName(currency, l10n),
                         style: TextStyle(
                           fontSize: 13,
                           color: cs.onSurface.withValues(alpha: 0.6),
@@ -1213,7 +1204,7 @@ class _PageCurrency extends StatelessWidget {
             AppHaptics.tap(context, HapticStrength.light);
             final picked =
                 await showCurrencyPicker(context, current: currency);
-            if (picked != null) onChanged(picked);
+            if (picked != null && context.mounted) onChanged(picked);
           },
           icon: const Icon(Icons.search_rounded, size: 18),
           label: Text(l10n.onboarding_searchAllCurrencies),
@@ -1221,10 +1212,6 @@ class _PageCurrency extends StatelessWidget {
             minimumSize: const Size.fromHeight(48),
             side: BorderSide(
                 color: cs.outlineVariant.withValues(alpha: 0.6)),
-            shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(16)),
-            textStyle:
-                const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w600),
           ),
         ),
       ]),
@@ -1260,23 +1247,19 @@ class _PageAccount extends StatefulWidget {
 }
 
 class _PageAccountState extends State<_PageAccount> {
-  bool _showKeypad = false;
-
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
     final cs = Theme.of(context).colorScheme;
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final sym = currencyInfo(widget.currency).symbol;
-    final kbOpen = MediaQuery.of(context).viewInsets.bottom > 100;
-    final showPad = _showKeypad && !kbOpen;
 
     return SingleChildScrollView(
-      padding: EdgeInsets.only(
-        left: 24,
-        right: 24,
-        top: 24,
-        bottom: MediaQuery.of(context).viewInsets.bottom + 24,
+      padding: EdgeInsetsDirectional.fromSTEB(
+        24,
+        24,
+        24,
+        MediaQuery.of(context).viewInsets.bottom + 24,
       ),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         const SizedBox(height: 12),
@@ -1302,24 +1285,9 @@ class _PageAccountState extends State<_PageAccount> {
 
         TextField(
           controller: widget.nameCtrl,
-          onTap: () {
-            if (_showKeypad) setState(() => _showKeypad = false);
-          },
           decoration: InputDecoration(
             labelText: l10n.onboarding_accountName,
             prefixIcon: const Icon(Icons.label_outline_rounded),
-            border: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(16),
-            ),
-            enabledBorder: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(16),
-              borderSide: BorderSide(
-                  color: cs.outlineVariant.withValues(alpha: 0.6)),
-            ),
-            focusedBorder: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(16),
-              borderSide: BorderSide(color: cs.primary, width: 2),
-            ),
           ),
         ),
         const SizedBox(height: 18),
@@ -1345,7 +1313,7 @@ class _PageAccountState extends State<_PageAccount> {
               ('wallet', l10n.onboarding_wallet, Icons.account_balance_wallet_rounded),
             ])
               Padding(
-                padding: const EdgeInsets.only(right: 8),
+                padding: const EdgeInsetsDirectional.only(end: 8),
                 child: Material(
                   color: widget.type == opt.$1
                       ? (isDark
@@ -1369,9 +1337,7 @@ class _PageAccountState extends State<_PageAccount> {
                               ? (isDark
                                   ? cs.primary.withValues(alpha: 0.5)
                                   : cs.primary)
-                              : (isDark
-                                  ? Colors.white.withValues(alpha: 0.06)
-                                  : Colors.black.withValues(alpha: 0.04)),
+                              : hairlineBorderColor(cs),
                           width: 1,
                         ),
                       ),
@@ -1382,7 +1348,7 @@ class _PageAccountState extends State<_PageAccount> {
                             opt.$3,
                             size: 16,
                             color: widget.type == opt.$1
-                                ? (isDark ? cs.primary : Colors.white)
+                                ? (isDark ? cs.primary : cs.onPrimary)
                                 : cs.onSurface.withValues(alpha: 0.7),
                           ),
                           const SizedBox(width: 8),
@@ -1394,7 +1360,7 @@ class _PageAccountState extends State<_PageAccount> {
                                   ? FontWeight.w700
                                   : FontWeight.w500,
                               color: widget.type == opt.$1
-                                  ? (isDark ? cs.primary : Colors.white)
+                                  ? (isDark ? cs.primary : cs.onPrimary)
                                   : cs.onSurface.withValues(alpha: 0.8),
                             ),
                           ),
@@ -1440,97 +1406,21 @@ class _PageAccountState extends State<_PageAccount> {
         ],
 
         // Currency Selector Card
-        Text(
-          l10n.onboarding_currency,
-          style: TextStyle(
-            fontSize: 12,
-            fontWeight: FontWeight.w700,
-            letterSpacing: 0.8,
-            color: cs.onSurface.withValues(alpha: 0.6),
-          ),
-        ),
-        const SizedBox(height: 10),
-        Material(
-          color: cs.surfaceContainerLow,
-          borderRadius: BorderRadius.circular(16),
-          child: InkWell(
-            borderRadius: BorderRadius.circular(16),
-            onTap: () async {
-              AppHaptics.tap(context, HapticStrength.light);
-              final picked =
-                  await showCurrencyPicker(context, current: widget.currency);
-              if (picked != null) widget.onCurrency(picked);
-            },
-            child: Container(
-              padding:
-                  const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
-              decoration: BoxDecoration(
-                borderRadius: BorderRadius.circular(16),
-                border: Border.all(
-                  color: isDark
-                      ? Colors.white.withValues(alpha: 0.08)
-                      : Colors.black.withValues(alpha: 0.05),
-                  width: 1,
-                ),
-              ),
-              child: Row(children: [
-                Icon(Icons.monetization_on_outlined,
-                    size: 20, color: cs.primary),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Text(
-                    '${widget.currency}  ${currencyInfo(widget.currency).symbol}  —  ${currencyInfo(widget.currency).name}',
-                    style: const TextStyle(
-                        fontWeight: FontWeight.w600, fontSize: 13.5),
-                  ),
-                ),
-                Icon(Icons.keyboard_arrow_down_rounded,
-                    color: cs.onSurface.withValues(alpha: 0.5)),
-              ]),
-            ),
-          ),
+        FintechCurrencyField(
+          currencyCode: widget.currency,
+          labelText: l10n.onboarding_currency,
+          showName: true,
+          onChanged: (picked) {
+            if (mounted) widget.onCurrency(picked);
+          },
         ),
         const SizedBox(height: 16),
 
         // Starting Balance field is ALWAYS visible for all account types
-        TextField(
+        AmountInputField(
           controller: widget.balCtrl,
-          readOnly: true,
-          showCursor: true,
-          onTap: () {
-            FocusScope.of(context).unfocus();
-            setState(() => _showKeypad = true);
-          },
-          decoration: InputDecoration(
-            labelText: l10n.onboarding_startingBalance,
-            prefixText: '$sym ',
-            border: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(16),
-            ),
-            enabledBorder: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(16),
-              borderSide: BorderSide(
-                  color: cs.outlineVariant.withValues(alpha: 0.6)),
-            ),
-            focusedBorder: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(16),
-              borderSide: BorderSide(color: cs.primary, width: 2),
-            ),
-            suffixIcon: IconButton(
-              icon: Icon(
-                showPad
-                    ? Icons.keyboard_hide_outlined
-                    : Icons.dialpad_outlined,
-                size: 20,
-                color: cs.primary,
-              ),
-              onPressed: () {
-                AppHaptics.tap(context, HapticStrength.light);
-                FocusScope.of(context).unfocus();
-                setState(() => _showKeypad = !_showKeypad);
-              },
-            ),
-          ),
+          labelText: l10n.onboarding_startingBalance,
+          prefixText: '$sym ',
         ),
         const SizedBox(height: 16),
 
@@ -1594,7 +1484,7 @@ class _PageAccountState extends State<_PageAccount> {
                           duration: const Duration(milliseconds: 120),
                           width: 36,
                           height: 36,
-                          margin: const EdgeInsets.only(right: 10),
+                          margin: const EdgeInsetsDirectional.only(end: 10),
                           decoration: BoxDecoration(
                             color: Color(col),
                             shape: BoxShape.circle,
@@ -1621,13 +1511,6 @@ class _PageAccountState extends State<_PageAccount> {
             ),
           ),
         ),
-        if (showPad) ...[
-          const SizedBox(height: 16),
-          AppNumericKeypad(
-            controller: widget.balCtrl,
-            compact: true,
-          ),
-        ],
         const SizedBox(height: 20),
       ]),
     );
@@ -1674,11 +1557,11 @@ class _PageDebitCardState extends State<_PageDebitCard> {
         : widget.digitsCtrl.text.trim();
 
     return SingleChildScrollView(
-      padding: EdgeInsets.only(
-        left: 24,
-        right: 24,
-        top: 24,
-        bottom: MediaQuery.of(context).viewInsets.bottom + 24,
+      padding: EdgeInsetsDirectional.fromSTEB(
+        24,
+        24,
+        24,
+        MediaQuery.of(context).viewInsets.bottom + 24,
       ),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         const SizedBox(height: 12),
@@ -1881,18 +1764,6 @@ class _PageDebitCardState extends State<_PageDebitCard> {
           decoration: InputDecoration(
             labelText: l10n.onboarding_cardName,
             prefixIcon: const Icon(Icons.credit_card_outlined),
-            border: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(16),
-            ),
-            enabledBorder: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(16),
-              borderSide: BorderSide(
-                  color: cs.outlineVariant.withValues(alpha: 0.6)),
-            ),
-            focusedBorder: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(16),
-              borderSide: BorderSide(color: cs.primary, width: 2),
-            ),
           ),
         ),
         const SizedBox(height: 14),
@@ -1903,18 +1774,6 @@ class _PageDebitCardState extends State<_PageDebitCard> {
           decoration: InputDecoration(
             labelText: l10n.onboarding_cardholderName,
             prefixIcon: const Icon(Icons.person_outline_rounded),
-            border: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(16),
-            ),
-            enabledBorder: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(16),
-              borderSide: BorderSide(
-                  color: cs.outlineVariant.withValues(alpha: 0.6)),
-            ),
-            focusedBorder: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(16),
-              borderSide: BorderSide(color: cs.primary, width: 2),
-            ),
           ),
           textCapitalization: TextCapitalization.characters,
         ),
@@ -1929,18 +1788,6 @@ class _PageDebitCardState extends State<_PageDebitCard> {
             counterText: '',
             labelText: l10n.onboarding_last4Digits,
             prefixIcon: const Icon(Icons.numbers_rounded),
-            border: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(16),
-            ),
-            enabledBorder: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(16),
-              borderSide: BorderSide(
-                  color: cs.outlineVariant.withValues(alpha: 0.6)),
-            ),
-            focusedBorder: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(16),
-              borderSide: BorderSide(color: cs.primary, width: 2),
-            ),
           ),
         ),
         const SizedBox(height: 18),
@@ -1971,7 +1818,7 @@ class _PageDebitCardState extends State<_PageDebitCard> {
                           duration: const Duration(milliseconds: 120),
                           width: 36,
                           height: 36,
-                          margin: const EdgeInsets.only(right: 10),
+                          margin: const EdgeInsetsDirectional.only(end: 10),
                           decoration: BoxDecoration(
                             color: Color(col),
                             shape: BoxShape.circle,
@@ -2101,19 +1948,30 @@ class _PageNotification extends StatelessWidget {
           const SizedBox(height: 40),
 
           // Primary and secondary fintech buttons
-          _FintechPrimaryButton(
-            onPressed: onAllow,
-            label: l10n.onboarding_allowNotifications,
-            icon: Icon(
+          FilledButton.icon(
+            style: FilledButton.styleFrom(
+              minimumSize: const Size.fromHeight(48),
+            ),
+            onPressed: () {
+              AppHaptics.tap(context, HapticStrength.light);
+              onAllow();
+            },
+            label: Text(l10n.onboarding_allowNotifications),
+            icon: const Icon(
               Icons.notifications_active_rounded,
-              color: cs.onPrimary,
               size: 20,
             ),
           ),
           const SizedBox(height: 12),
-          _FintechSecondaryButton(
-            onPressed: onSkip,
-            label: l10n.onboarding_maybeLater,
+          OutlinedButton(
+            style: OutlinedButton.styleFrom(
+              minimumSize: const Size.fromHeight(48),
+            ),
+            onPressed: () {
+              AppHaptics.tap(context, HapticStrength.light);
+              onSkip();
+            },
+            child: Text(l10n.onboarding_maybeLater),
           ),
         ],
       ),

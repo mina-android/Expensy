@@ -1,42 +1,93 @@
-// lib/widgets/shared_widgets.dart
+﻿// lib/widgets/shared_widgets.dart
 import 'package:material_ui/material_ui.dart';
 import '../l10n/app_localizations.dart';
 import '../models/models.dart';
+import '../services/app_lock_service.dart';
 import '../theme/app_theme.dart';
 import '../utils/haptics.dart';
+import '../utils/service_localizations.dart';
 import '../utils/snackbar.dart';
 import '../screens/certificate_detail_screen.dart';
 import '../screens/certificates_screen.dart';
 import 'package:provider/provider.dart';
 import '../providers/app_provider.dart';
+import 'app_numeric_keypad.dart';
+import 'fintech_components.dart';
 
 // ── Empty state ───────────────────────────────────────────────────────────────
 class EmptyState extends StatelessWidget {
   final IconData icon;
   final String message;
   final String? subMessage;
-  const EmptyState(
-      {super.key, required this.icon, required this.message, this.subMessage});
+  final String? actionLabel;
+  final VoidCallback? onAction;
+  final IconData? actionIcon;
+  const EmptyState({
+    super.key,
+    required this.icon,
+    required this.message,
+    this.subMessage,
+    this.actionLabel,
+    this.onAction,
+    this.actionIcon,
+  });
 
   @override
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
     return Center(
-        child: Column(mainAxisSize: MainAxisSize.min, children: [
-      Icon(icon, size: 64, color: cs.onSurface.withValues(alpha: 0.2)),
-      const SizedBox(height: 16),
-      Text(message,
-          style: TextStyle(
-              fontSize: 17,
-              fontWeight: FontWeight.w600,
-              color: cs.onSurface.withValues(alpha: 0.5))),
-      if (subMessage != null) ...[
-        const SizedBox(height: 6),
-        Text(subMessage!,
-            style: TextStyle(
-                fontSize: 13, color: cs.onSurface.withValues(alpha: 0.35))),
-      ],
-    ]));
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 32),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(icon, size: 64, color: cs.onSurface.withValues(alpha: 0.2)),
+            const SizedBox(height: 16),
+            Text(
+              message,
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                fontSize: 17,
+                fontWeight: FontWeight.w600,
+                color: cs.onSurface.withValues(alpha: 0.5),
+              ),
+            ),
+            if (subMessage != null) ...[
+              const SizedBox(height: 6),
+              Text(
+                subMessage!,
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                  fontSize: 13,
+                  color: cs.onSurface.withValues(alpha: 0.35),
+                ),
+              ),
+            ],
+            if (actionLabel != null && onAction != null) ...[
+              const SizedBox(height: 18),
+              FilledButton.tonalIcon(
+                onPressed: () {
+                  AppHaptics.tap(context, HapticStrength.light);
+                  onAction!();
+                },
+                icon: Icon(actionIcon ?? Icons.add_rounded, size: 18),
+                label: Text(
+                  actionLabel!,
+                  style: const TextStyle(fontWeight: FontWeight.w700),
+                ),
+                style: FilledButton.styleFrom(
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(14),
+                  ),
+                ),
+              ),
+            ],
+          ],
+        ),
+      ),
+    );
   }
 }
 
@@ -47,7 +98,7 @@ class SectionHeader extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Padding(
-        padding: const EdgeInsets.fromLTRB(4, 16, 0, 6),
+        padding: const EdgeInsetsDirectional.fromSTEB(4, 16, 0, 6),
         child: Text(title.toUpperCase(),
             style: TextStyle(
                 fontSize: 11,
@@ -210,22 +261,11 @@ Future<bool> showDeleteConfirm(BuildContext context, String name,
 
   final ok = await showDialog<bool>(
     context: context,
-    builder: (ctx) => AlertDialog(
-      icon: Container(
-        width: 48,
-        height: 48,
-        decoration: BoxDecoration(
-          color: cs.error.withValues(alpha: 0.12),
-          shape: BoxShape.circle,
-        ),
-        child: Icon(Icons.delete_outline_rounded, color: cs.error, size: 26),
-      ),
-      title: Text(l10n.shared_widgets_delete, textAlign: TextAlign.center),
-      content: Text(
-        detailMessage ?? l10n.shared_widgets_deleteConfirm(name),
-        textAlign: TextAlign.center,
-      ),
-      actionsAlignment: MainAxisAlignment.center,
+    builder: (ctx) => FintechDialog(
+      icon: Icon(Icons.delete_outline_rounded, color: cs.error, size: 26),
+      title: l10n.shared_widgets_delete,
+      content: detailMessage ?? l10n.shared_widgets_deleteConfirm(name),
+      isDestructive: true,
       actions: [
         Row(
           children: [
@@ -309,6 +349,7 @@ class AccountCardPicker extends StatelessWidget {
               : ((acc.isCredit && (acc.creditLimit ?? 0) > 0)
                   ? acc.availableCredit
                   : acc.balance);
+          final selectedFg = onColorFor(color);
           return GestureDetector(
             onTap: isDisabled ? null : () => onSelected(acc.id),
             child: AnimatedContainer(
@@ -340,7 +381,7 @@ class AccountCardPicker extends StatelessWidget {
                       color: isDisabled
                           ? cs.onSurface.withValues(alpha: 0.3)
                           : sel
-                              ? Colors.white
+                              ? selectedFg
                               : color),
                   const SizedBox(height: 3),
                   Text(acc.name,
@@ -352,9 +393,14 @@ class AccountCardPicker extends StatelessWidget {
                           color: isDisabled
                               ? cs.onSurface.withValues(alpha: 0.3)
                               : sel
-                                  ? Colors.white
+                                  ? selectedFg
                                   : color)),
-                  Text(formatAmount(balance, acc.currency),
+                  Text(
+                      formatAmountMasked(
+                        balance,
+                        acc.currency,
+                        app?.settings.hideBalance ?? false,
+                      ),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: TextStyle(
@@ -362,7 +408,7 @@ class AccountCardPicker extends StatelessWidget {
                           color: isDisabled
                               ? cs.onSurface.withValues(alpha: 0.2)
                               : sel
-                                  ? Colors.white.withValues(alpha: 0.8)
+                                  ? selectedFg.withValues(alpha: 0.8)
                                   : cs.onSurface.withValues(alpha: 0.5))),
                 ],
               ),
@@ -503,8 +549,8 @@ class CategoryChipPicker extends StatelessWidget {
             decoration: BoxDecoration(
               color: Color(activeRoot.colorValue).withValues(alpha: 0.06),
               borderRadius: BorderRadius.circular(14),
-              border: Border(
-                left: BorderSide(
+              border: BorderDirectional(
+                start: BorderSide(
                   color: Color(activeRoot.colorValue).withValues(alpha: 0.55),
                   width: 3,
                 ),
@@ -548,6 +594,101 @@ class CategoryIconOption {
   const CategoryIconOption(this.icon, this.label);
 }
 
+/// Localized label for a [kCategoryIconOptions] entry (`catIcon_<safeKey>` ARB
+/// keys); [label] is the stable English identifier. Falls back to [label].
+String localizedCategoryIconLabel(String label, AppLocalizations? l10n) {
+  if (l10n == null) return label;
+  return switch (label) {
+    'Bank' => l10n.catIcon_bank,
+    'Cash' => l10n.catIcon_cash,
+    'Card' => l10n.catIcon_card,
+    'Savings' => l10n.catIcon_savings,
+    'Investment' => l10n.catIcon_investment,
+    'Exchange' => l10n.catIcon_exchange,
+    'Wallet' => l10n.catIcon_wallet,
+    'Money' => l10n.catIcon_money,
+    'Receipt' => l10n.catIcon_receipt,
+    'Bill' => l10n.catIcon_bill,
+    'Dollar' => l10n.catIcon_dollar,
+    'Gift' => l10n.catIcon_gift,
+    'Food' => l10n.catIcon_food,
+    'Coffee' => l10n.catIcon_coffee,
+    'Fast Food' => l10n.catIcon_fastFood,
+    'Grocery' => l10n.catIcon_grocery,
+    'Home' => l10n.catIcon_home,
+    'House' => l10n.catIcon_house,
+    'Electricity' => l10n.catIcon_electricity,
+    'Water' => l10n.catIcon_water,
+    'Internet' => l10n.catIcon_internet,
+    'Gas' => l10n.catIcon_gas,
+    'Car' => l10n.catIcon_car,
+    'Bus' => l10n.catIcon_bus,
+    'Flight' => l10n.catIcon_flight,
+    'Taxi' => l10n.catIcon_taxi,
+    'Bike' => l10n.catIcon_bike,
+    'Train' => l10n.catIcon_train,
+    'Shopping' => l10n.catIcon_shopping,
+    'Cart' => l10n.catIcon_cart,
+    'Clothes' => l10n.catIcon_clothes,
+    'Electronics' => l10n.catIcon_electronics,
+    'Health' => l10n.catIcon_health,
+    'Medical' => l10n.catIcon_medical,
+    'Hospital' => l10n.catIcon_hospital,
+    'Gym' => l10n.catIcon_gym,
+    'Spa' => l10n.catIcon_spa,
+    'Movie' => l10n.catIcon_movie,
+    'Gaming' => l10n.catIcon_gaming,
+    'Music' => l10n.catIcon_music,
+    'Book' => l10n.catIcon_book,
+    'School' => l10n.catIcon_school,
+    'Sports' => l10n.catIcon_sports,
+    'Travel' => l10n.catIcon_travel,
+    'Work' => l10n.catIcon_work,
+    'Business' => l10n.catIcon_business,
+    'Laptop' => l10n.catIcon_laptop,
+    'People' => l10n.catIcon_people,
+    'Handshake' => l10n.catIcon_handshake,
+    'Label' => l10n.catIcon_label,
+    'Star' => l10n.catIcon_star,
+    'Trophy' => l10n.catIcon_trophy,
+    'Category' => l10n.catIcon_category,
+    'Pets' => l10n.catIcon_pets,
+    'Child' => l10n.catIcon_child,
+    'Phone' => l10n.catIcon_phone,
+    'Subscription' => l10n.catIcon_subscription,
+    'Insurance' => l10n.catIcon_insurance,
+    'Tax' => l10n.catIcon_tax,
+    'Rent' => l10n.catIcon_rent,
+    'Salary' => l10n.catIcon_salary,
+    'Charity' => l10n.catIcon_charity,
+    'Laundry' => l10n.catIcon_laundry,
+    'Parking' => l10n.catIcon_parking,
+    'EV' => l10n.catIcon_ev,
+    'Repairs' => l10n.catIcon_repairs,
+    'Salon' => l10n.catIcon_salon,
+    'Bakery' => l10n.catIcon_bakery,
+    'Drinks' => l10n.catIcon_drinks,
+    'Pharmacy' => l10n.catIcon_pharmacy,
+    'Dentist' => l10n.catIcon_dentist,
+    'Streaming' => l10n.catIcon_streaming,
+    'Camera' => l10n.catIcon_camera,
+    'Cloud' => l10n.catIcon_cloud,
+    'Shipping' => l10n.catIcon_shipping,
+    'Cleaning' => l10n.catIcon_cleaning,
+    'Garden' => l10n.catIcon_garden,
+    'Furniture' => l10n.catIcon_furniture,
+    'Hotel' => l10n.catIcon_hotel,
+    'Beach' => l10n.catIcon_beach,
+    'Security' => l10n.catIcon_security,
+    'Certificate' => l10n.catIcon_certificate,
+    'Hobby' => l10n.catIcon_hobby,
+    'News' => l10n.catIcon_news,
+    'Family' => l10n.catIcon_family,
+    'Emergency' => l10n.catIcon_emergency,
+    'Refund' => l10n.catIcon_refund,
+    _ => label,
+  };
+}
 const List<CategoryIconOption> kCategoryIconOptions = [
   // ── Finance ──────────────────────────────────────────────────────────
   CategoryIconOption(Icons.account_balance_outlined, 'Bank'),
@@ -614,6 +755,37 @@ const List<CategoryIconOption> kCategoryIconOptions = [
   CategoryIconOption(Icons.child_care_outlined, 'Child'),
   CategoryIconOption(Icons.phone_outlined, 'Phone'),
   CategoryIconOption(Icons.subscriptions_outlined, 'Subscription'),
+  // ── Appended v1.4.0 icons (strictly at end — 1-based index preserved!) ──
+  CategoryIconOption(Icons.shield_outlined, 'Insurance'),
+  CategoryIconOption(Icons.percent_rounded, 'Tax'),
+  CategoryIconOption(Icons.key_outlined, 'Rent'),
+  CategoryIconOption(Icons.paid_outlined, 'Salary'),
+  CategoryIconOption(Icons.volunteer_activism_outlined, 'Charity'),
+  CategoryIconOption(Icons.local_laundry_service_outlined, 'Laundry'),
+  CategoryIconOption(Icons.local_parking_outlined, 'Parking'),
+  CategoryIconOption(Icons.ev_station_outlined, 'EV'),
+  CategoryIconOption(Icons.build_outlined, 'Repairs'),
+  CategoryIconOption(Icons.content_cut_outlined, 'Salon'),
+  CategoryIconOption(Icons.bakery_dining_outlined, 'Bakery'),
+  CategoryIconOption(Icons.local_bar_outlined, 'Drinks'),
+  CategoryIconOption(Icons.medication_outlined, 'Pharmacy'),
+  CategoryIconOption(Icons.healing_outlined, 'Dentist'),
+  CategoryIconOption(Icons.tv_outlined, 'Streaming'),
+  CategoryIconOption(Icons.photo_camera_outlined, 'Camera'),
+  CategoryIconOption(Icons.cloud_outlined, 'Cloud'),
+  CategoryIconOption(Icons.local_shipping_outlined, 'Shipping'),
+  CategoryIconOption(Icons.cleaning_services_outlined, 'Cleaning'),
+  CategoryIconOption(Icons.yard_outlined, 'Garden'),
+  CategoryIconOption(Icons.chair_outlined, 'Furniture'),
+  CategoryIconOption(Icons.hotel_outlined, 'Hotel'),
+  CategoryIconOption(Icons.beach_access_outlined, 'Beach'),
+  CategoryIconOption(Icons.security_outlined, 'Security'),
+  CategoryIconOption(Icons.workspace_premium_outlined, 'Certificate'),
+  CategoryIconOption(Icons.palette_outlined, 'Hobby'),
+  CategoryIconOption(Icons.newspaper_outlined, 'News'),
+  CategoryIconOption(Icons.family_restroom_outlined, 'Family'),
+  CategoryIconOption(Icons.emergency_outlined, 'Emergency'),
+  CategoryIconOption(Icons.replay_rounded, 'Refund'),
 ];
 
 // ── Searchable currency dialog ────────────────────────────────────────────────
@@ -622,56 +794,60 @@ Future<String?> showCurrencyPicker(BuildContext context,
   final ctrl = TextEditingController();
   final l10n = AppLocalizations.of(context)!;
   String query = '';
-  return showDialog<String>(
-    context: context,
-    builder: (ctx) => StatefulBuilder(
-      builder: (ctx, setS) => AlertDialog(
-        title: Text(l10n.shared_widgets_selectCurrency),
-        contentPadding: const EdgeInsets.fromLTRB(12, 16, 12, 0),
-        content: SizedBox(
-          width: double.maxFinite,
-          child: Column(mainAxisSize: MainAxisSize.min, children: [
-            TextField(
-              controller: ctrl,
-              autofocus: false,
-              decoration: InputDecoration(
-                  hintText: l10n.shared_widgets_searchByCode,
-                  prefixIcon: const Icon(Icons.search),
-                  isDense: true),
-              onChanged: (v) => setS(() => query = v.toLowerCase()),
-            ),
-            const SizedBox(height: 8),
-            SizedBox(
-              height: 340,
-              child: ListView(
-                children: kCurrencies
-                    .where((c) =>
-                        query.isEmpty ||
-                        c.code.toLowerCase().contains(query) ||
-                        c.name.toLowerCase().contains(query))
-                    .map((cur) => ListTile(
-                          dense: true,
-                          leading: Text(cur.symbol,
-                              style: const TextStyle(
-                                  fontWeight: FontWeight.w800, fontSize: 16)),
-                          title: Text('${cur.code} — ${cur.name}'),
-                          selected: current == cur.code,
-                          selectedColor: Theme.of(ctx).colorScheme.primary,
-                          onTap: () => Navigator.pop(ctx, cur.code),
-                        ))
-                    .toList(),
+  try {
+    final result = await showDialog<String>(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setS) => FintechDialog(
+          title: l10n.shared_widgets_selectCurrency,
+          contentPadding: const EdgeInsets.fromLTRB(12, 16, 12, 0),
+          body: SizedBox(
+            width: double.maxFinite,
+            child: Column(mainAxisSize: MainAxisSize.min, children: [
+              FintechSearchBar(
+                controller: ctrl,
+                hintText: l10n.shared_widgets_searchByCode,
+                onChanged: (v) => setS(() => query = v.toLowerCase()),
               ),
-            ),
-          ]),
+              const SizedBox(height: 8),
+              SizedBox(
+                height: 340,
+                child: ListView(
+                  children: kCurrencies
+                      .where((c) =>
+                          query.isEmpty ||
+                          c.code.toLowerCase().contains(query) ||
+                          localizedCurrencyName(c.code, l10n)
+                              .toLowerCase()
+                              .contains(query))
+                      .map((cur) => ListTile(
+                            dense: true,
+                            leading: Text(cur.symbol,
+                                style: const TextStyle(
+                                    fontWeight: FontWeight.w800, fontSize: 16)),
+                            title: Text(
+                                '${cur.code} — ${localizedCurrencyName(cur.code, l10n)}'),
+                            selected: current == cur.code,
+                            selectedColor: Theme.of(ctx).colorScheme.primary,
+                            onTap: () => Navigator.pop(ctx, cur.code),
+                          ))
+                      .toList(),
+                ),
+              ),
+            ]),
+          ),
+          actions: [
+            TextButton(
+                onPressed: () => Navigator.pop(ctx),
+                child: Text(l10n.shared_widgets_cancel)),
+          ],
         ),
-        actions: [
-          TextButton(
-              onPressed: () => Navigator.pop(ctx),
-              child: Text(l10n.shared_widgets_cancel)),
-        ],
       ),
-    ),
-  );
+    );
+    return result;
+  } finally {
+    ctrl.dispose();
+  }
 }
 
 // ── Expandable FAB ────────────────────────────────────────────────────────────
@@ -719,6 +895,7 @@ class ExpandableFab extends StatefulWidget {
 class _ExpandableFabState extends State<ExpandableFab>
     with SingleTickerProviderStateMixin {
   late AnimationController _controller;
+  AppProvider? _app;
   bool _open = false;
 
   @override
@@ -744,6 +921,7 @@ class _ExpandableFabState extends State<ExpandableFab>
 
   @override
   void dispose() {
+    _app?.tabIndexNotifier.removeListener(_onTabChange);
     _controller.dispose();
     super.dispose();
   }
@@ -758,8 +936,11 @@ class _ExpandableFabState extends State<ExpandableFab>
   void didChangeDependencies() {
     super.didChangeDependencies();
     final app = context.read<AppProvider>();
-    app.tabIndexNotifier.removeListener(_onTabChange);
-    app.tabIndexNotifier.addListener(_onTabChange);
+    if (_app != app) {
+      _app?.tabIndexNotifier.removeListener(_onTabChange);
+      _app = app;
+      _app!.tabIndexNotifier.addListener(_onTabChange);
+    }
   }
 
   void _toggle({bool haptic = true}) {
@@ -926,6 +1107,8 @@ class _ExpandableFabState extends State<ExpandableFab>
                 : AlignmentDirectional.bottomCenter))
         .resolve(textDir);
 
+    final actionFg = onColorFor(color);
+
     return Align(
       alignment: widget.alignment == CrossAxisAlignment.end
           ? AlignmentDirectional.centerEnd
@@ -976,15 +1159,15 @@ class _ExpandableFabState extends State<ExpandableFab>
                     children: [
                       Text(
                         label,
-                        style: const TextStyle(
-                          color: Colors.white,
+                        style: TextStyle(
+                          color: actionFg,
                           fontWeight: FontWeight.w700,
                           fontSize: 13.5,
                           letterSpacing: -0.2,
                         ),
                       ),
                       const SizedBox(width: 8),
-                      Icon(icon, color: Colors.white, size: 19),
+                      Icon(icon, color: actionFg, size: 19),
                     ],
                   ),
                 ),
@@ -1027,9 +1210,14 @@ class AppDropdownFormField<T> extends StatelessWidget {
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
     final isDark = Theme.of(context).brightness == Brightness.dark;
+    final T? effectiveValue =
+        (value != null && items.any((item) => item.value == value))
+            ? value
+            : null;
 
     return DropdownButtonFormField<T>(
-      initialValue: value,
+      key: ValueKey<Object?>(effectiveValue),
+      initialValue: effectiveValue,
       items: items,
       onChanged: onChanged,
       validator: validator,
@@ -1099,10 +1287,10 @@ class AppDropdown<T> extends StatelessWidget {
     final isDark = Theme.of(context).brightness == Brightness.dark;
 
     return Container(
-      padding: padding ?? const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+      padding: padding ?? const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
       decoration: BoxDecoration(
         color: cs.surfaceContainerHighest.withValues(alpha: isDark ? 0.35 : 0.45),
-        borderRadius: BorderRadius.circular(14),
+        borderRadius: BorderRadius.circular(16),
         border: Border.all(
           color: cs.outlineVariant.withValues(alpha: isDark ? 0.35 : 0.45),
           width: 1,
@@ -1240,12 +1428,16 @@ class StatusBadge extends StatelessWidget {
             Icon(icon, size: 12, color: color),
             const SizedBox(width: 4),
           ],
-          Text(
-            label,
-            style: TextStyle(
-              fontSize: 10,
-              fontWeight: FontWeight.w700,
-              color: color,
+          Flexible(
+            child: Text(
+              label,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                fontSize: 10,
+                fontWeight: FontWeight.w700,
+                color: color,
+              ),
             ),
           ),
         ],
@@ -1416,16 +1608,20 @@ Future<void> showTransferTransactionDialog(
 
   await showDialog(
     context: context,
-    builder: (ctx) => AlertDialog(
-      title: Text(l10n.transactions_transferTitle),
-      content: Text(l10n.transactions_transferBody),
+    builder: (ctx) => FintechDialog(
+      title: l10n.transactions_transferTitle,
+      content: l10n.transactions_transferBody,
+      isDestructive: true,
       actions: [
         TextButton(
           onPressed: () => Navigator.pop(ctx),
           child: Text(l10n.shared_widgets_cancel),
         ),
         FilledButton(
-          style: FilledButton.styleFrom(backgroundColor: cs.error),
+          style: FilledButton.styleFrom(
+            backgroundColor: cs.error,
+            foregroundColor: cs.onError,
+          ),
           onPressed: () async {
             Navigator.pop(ctx);
             final undo = await app.deleteTransactionWithUndo(t.id);
@@ -1456,9 +1652,9 @@ Future<void> showCertificateTransactionDialog(
 
   await showDialog(
     context: context,
-    builder: (ctx) => AlertDialog(
-      title: Text(l10n.transactions_certTitle),
-      content: Text(l10n.transactions_certBody),
+    builder: (ctx) => FintechDialog(
+      title: l10n.transactions_certTitle,
+      content: l10n.transactions_certBody,
       actions: [
         TextButton(
           onPressed: () => Navigator.pop(ctx),
@@ -1487,56 +1683,730 @@ Future<void> showCertificateTransactionDialog(
   );
 }
 
-Future<String?> showBackupPasswordDialog(BuildContext context) async {
-  final l10n = AppLocalizations.of(context)!;
-  final ctrl = TextEditingController();
-  bool obscure = true;
-  final result = await showDialog<String>(
+Future<String?> showBackupPasswordDialog(
+  BuildContext context, {
+  String? title,
+  String? message,
+  String? actionLabel,
+  String? errorText,
+}) {
+  return showDialog<String>(
     context: context,
-    builder: (ctx) => StatefulBuilder(
-      builder: (ctx, setDialogState) => AlertDialog(
-        title: Text(l10n.backup_encryptedTitle),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              l10n.backup_encryptedPrompt,
-              style: const TextStyle(fontSize: 13),
-            ),
-            const SizedBox(height: 12),
-            TextField(
-              controller: ctrl,
-              obscureText: obscure,
-              autofocus: true,
-              decoration: InputDecoration(
-                labelText: l10n.backup_password,
-                suffixIcon: IconButton(
-                  icon: Icon(
-                    obscure
-                        ? Icons.visibility_outlined
-                        : Icons.visibility_off_outlined,
-                  ),
-                  onPressed: () => setDialogState(() => obscure = !obscure),
-                ),
-              ),
-              onSubmitted: (v) => Navigator.pop(ctx, v.trim()),
-            ),
-          ],
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx, null),
-            child: Text(l10n.shared_widgets_cancel),
+    builder: (_) => _BackupPasswordDialog(
+      title: title,
+      message: message,
+      actionLabel: actionLabel,
+      initialError: errorText,
+    ),
+  );
+}
+
+class _BackupPasswordDialog extends StatefulWidget {
+  final String? title;
+  final String? message;
+  final String? actionLabel;
+  final String? initialError;
+
+  const _BackupPasswordDialog({
+    this.title,
+    this.message,
+    this.actionLabel,
+    this.initialError,
+  });
+
+  @override
+  State<_BackupPasswordDialog> createState() => _BackupPasswordDialogState();
+}
+
+class _BackupPasswordDialogState extends State<_BackupPasswordDialog> {
+  final _ctrl = TextEditingController();
+  bool _obscure = true;
+  String? _error;
+
+  @override
+  void initState() {
+    super.initState();
+    _error = widget.initialError;
+  }
+
+  @override
+  void dispose() {
+    _ctrl.dispose();
+    super.dispose();
+  }
+
+  void _submit(AppLocalizations l10n) {
+    final pwd = _ctrl.text.trim();
+    if (pwd.isEmpty) {
+      setState(() => _error = l10n.backup_passwordEmpty);
+      return;
+    }
+    Navigator.pop(context, pwd);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context)!;
+    return FintechDialog(
+      title: widget.title ?? l10n.backup_encryptedTitle,
+      body: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            widget.message ?? l10n.backup_encryptedPrompt,
+            style: const TextStyle(fontSize: 13),
           ),
-          FilledButton(
-            onPressed: () => Navigator.pop(ctx, ctrl.text.trim()),
-            child: Text(l10n.backup_decryptContinue),
+          const SizedBox(height: 12),
+          TextField(
+            controller: _ctrl,
+            obscureText: _obscure,
+            autofocus: true,
+            textInputAction: TextInputAction.done,
+            decoration: InputDecoration(
+              labelText: l10n.backup_password,
+              errorText: _error,
+              suffixIcon: IconButton(
+                icon: Icon(
+                  _obscure
+                      ? Icons.visibility_outlined
+                      : Icons.visibility_off_outlined,
+                ),
+                onPressed: () => setState(() => _obscure = !_obscure),
+              ),
+            ),
+            onChanged: (_) {
+              if (_error != null) setState(() => _error = null);
+            },
+            onSubmitted: (_) => _submit(l10n),
           ),
         ],
       ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(context, null),
+          child: Text(l10n.shared_widgets_cancel),
+        ),
+        FilledButton(
+          style: FilledButton.styleFrom(minimumSize: const Size(0, 48)),
+          onPressed: () => _submit(l10n),
+          child: Text(widget.actionLabel ?? l10n.backup_decryptContinue),
+        ),
+      ],
+    );
+  }
+}
+
+/// Prompts the user to create and confirm a password for encrypting a new
+/// backup archive. Returns `null` if cancelled, or a non-empty password.
+Future<String?> showCreateBackupPasswordDialog(
+  BuildContext context, {
+  String? title,
+  String? message,
+  String? actionLabel,
+}) {
+  return showDialog<String>(
+    context: context,
+    builder: (_) => _CreateBackupPasswordDialog(
+      title: title,
+      message: message,
+      actionLabel: actionLabel,
     ),
   );
-  ctrl.dispose();
-  return result;
+}
+
+class _CreateBackupPasswordDialog extends StatefulWidget {
+  final String? title;
+  final String? message;
+  final String? actionLabel;
+
+  const _CreateBackupPasswordDialog({
+    this.title,
+    this.message,
+    this.actionLabel,
+  });
+
+  @override
+  State<_CreateBackupPasswordDialog> createState() =>
+      _CreateBackupPasswordDialogState();
+}
+
+class _CreateBackupPasswordDialogState
+    extends State<_CreateBackupPasswordDialog> {
+  final _passCtrl = TextEditingController();
+  final _confirmCtrl = TextEditingController();
+  bool _obscurePass = true;
+  bool _obscureConfirm = true;
+  String? _passError;
+  String? _confirmError;
+
+  @override
+  void dispose() {
+    _passCtrl.dispose();
+    _confirmCtrl.dispose();
+    super.dispose();
+  }
+
+  void _submit(AppLocalizations l10n) {
+    final pwd = _passCtrl.text.trim();
+    final confirm = _confirmCtrl.text.trim();
+    if (pwd.isEmpty) {
+      setState(() {
+        _passError = l10n.backup_passwordEmpty;
+        _confirmError = null;
+      });
+      return;
+    }
+    if (pwd != confirm) {
+      setState(() {
+        _passError = null;
+        _confirmError = l10n.backup_passwordsMismatch;
+      });
+      return;
+    }
+    Navigator.pop(context, pwd);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context)!;
+    return FintechDialog(
+      title: widget.title ?? l10n.backup_createEncTitle,
+      body: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            widget.message ?? l10n.backup_createEncDesc,
+            style: const TextStyle(fontSize: 13),
+          ),
+          const SizedBox(height: 16),
+          TextField(
+            controller: _passCtrl,
+            obscureText: _obscurePass,
+            autofocus: true,
+            textInputAction: TextInputAction.next,
+            decoration: InputDecoration(
+              labelText: l10n.backup_password,
+              errorText: _passError,
+              suffixIcon: IconButton(
+                icon: Icon(
+                  _obscurePass
+                      ? Icons.visibility_outlined
+                      : Icons.visibility_off_outlined,
+                ),
+                onPressed: () =>
+                    setState(() => _obscurePass = !_obscurePass),
+              ),
+            ),
+            onChanged: (_) {
+              if (_passError != null || _confirmError != null) {
+                setState(() {
+                  _passError = null;
+                  _confirmError = null;
+                });
+              }
+            },
+          ),
+          const SizedBox(height: 12),
+          TextField(
+            controller: _confirmCtrl,
+            obscureText: _obscureConfirm,
+            textInputAction: TextInputAction.done,
+            decoration: InputDecoration(
+              labelText: l10n.backup_confirmPassword,
+              errorText: _confirmError,
+              suffixIcon: IconButton(
+                icon: Icon(
+                  _obscureConfirm
+                      ? Icons.visibility_outlined
+                      : Icons.visibility_off_outlined,
+                ),
+                onPressed: () =>
+                    setState(() => _obscureConfirm = !_obscureConfirm),
+              ),
+            ),
+            onChanged: (_) {
+              if (_confirmError != null) {
+                setState(() => _confirmError = null);
+              }
+            },
+            onSubmitted: (_) => _submit(l10n),
+          ),
+        ],
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(context, null),
+          child: Text(l10n.backup_cancel),
+        ),
+        FilledButton(
+          style: FilledButton.styleFrom(minimumSize: const Size(0, 48)),
+          onPressed: () => _submit(l10n),
+          child: Text(widget.actionLabel ?? l10n.backup_createEncAction),
+        ),
+      ],
+    );
+  }
+}
+
+// ── Reusable PIN Verification & Balance Reveal Auth Helpers ──────────────────
+
+/// Prompts the user to verify their app-lock PIN with persisted lockout
+/// cooldown enforcement. Reusable by Factory Reset and Balance Reveal.
+Future<bool> showVerifyPinDialog(
+  BuildContext context, {
+  String? title,
+  String? subtitle,
+}) async {
+  final cs = Theme.of(context).colorScheme;
+  final l10n = AppLocalizations.of(context)!;
+  final lockService = AppLockService();
+  final ctrl = TextEditingController();
+  String? error;
+  bool checking = false;
+
+  try {
+    final result = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setState) => FintechDialog(
+          icon: Icon(Icons.lock_outline_rounded, color: cs.primary, size: 28),
+          title: title ?? l10n.settings_enterPinToConfirm,
+          body: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              if (subtitle != null && subtitle.isNotEmpty) ...[
+                Text(
+                  subtitle,
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                    fontSize: 13,
+                    color: cs.onSurface.withValues(alpha: 0.72),
+                  ),
+                ),
+                const SizedBox(height: 12),
+              ],
+              TextField(
+                controller: ctrl,
+                autofocus: true,
+                obscureText: true,
+                maxLength: 6,
+                keyboardType: TextInputType.number,
+                decoration: InputDecoration(
+                  labelText: l10n.settings_enterPinHint,
+                  errorText: error,
+                ),
+                onChanged: (_) {
+                  if (error != null) setState(() => error = null);
+                },
+              ),
+            ],
+          ),
+          actions: [
+            TextButton(
+              onPressed: checking ? null : () => Navigator.pop(ctx, false),
+              child: Text(l10n.settings_cancel),
+            ),
+            FilledButton(
+              onPressed: checking
+                  ? null
+                  : () async {
+                      final cooldown =
+                          await lockService.getLockoutRemainingSeconds();
+                      if (cooldown > 0) {
+                        if (ctx.mounted) {
+                          setState(() =>
+                              error = l10n.settings_pinCooldown(cooldown));
+                        }
+                        return;
+                      }
+                      if (ctx.mounted) setState(() => checking = true);
+                      final ok =
+                          await lockService.verifyPin(ctrl.text.trim());
+                      if (ok) {
+                        await lockService.resetFailedAttempts();
+                        if (ctx.mounted) Navigator.pop(ctx, true);
+                      } else {
+                        await lockService.recordFailedAttempt();
+                        if (ctx.mounted) {
+                          setState(() {
+                            checking = false;
+                            error = l10n.settings_incorrectPin;
+                          });
+                        }
+                      }
+                    },
+              child: Text(l10n.settings_verify),
+            ),
+          ],
+        ),
+      ),
+    );
+    return result == true;
+  } finally {
+    ctrl.dispose();
+  }
+}
+
+/// Requires biometric (or PIN fallback) authentication before revealing hidden
+/// balances. Fails open only when neither biometrics nor a PIN is configured
+/// on the device so the user is never permanently locked out.
+Future<bool> confirmRevealBalances(
+  BuildContext context,
+  AppProvider app,
+) async {
+  final l10n = AppLocalizations.of(context) ?? ServiceLocalizations.current;
+  final lockService = AppLockService();
+
+  final title = l10n.auth_revealBalancesTitle;
+  final subtitle = l10n.auth_revealBalancesSub;
+
+  final canBio = await lockService.canUseBiometrics();
+  final hasPin = await lockService.hasPin();
+
+  if (canBio) {
+    final authed = await lockService.authenticateBiometric(
+      title: title,
+      subtitle: subtitle,
+      cancelLabel: hasPin ? l10n.appLock_usePin : l10n.settings_cancel,
+    );
+    if (authed) return true;
+    if (hasPin && context.mounted) {
+      return showVerifyPinDialog(context, title: title, subtitle: subtitle);
+    }
+    return false;
+  }
+
+  if (hasPin && context.mounted) {
+    return showVerifyPinDialog(context, title: title, subtitle: subtitle);
+  }
+
+  // Neither biometrics nor PIN exists on this device — fail open.
+  return true;
+}
+
+// ── Unified Currency Field ────────────────────────────────────────────────────
+/// Standardized currency picker field matching `app_theme.dart`'s `r=16`
+/// filled inputs and [AppDropdownFormField]. Opens [showCurrencyPicker].
+class FintechCurrencyField extends StatelessWidget {
+  final String currencyCode;
+  final ValueChanged<String> onChanged;
+  final String? labelText;
+  final bool enabled;
+  final bool showName;
+  final bool showSymbol;
+  final bool compact;
+  final double minHeight;
+  final EdgeInsetsGeometry? contentPadding;
+
+  const FintechCurrencyField({
+    super.key,
+    required this.currencyCode,
+    required this.onChanged,
+    this.labelText,
+    this.enabled = true,
+    this.showName = false,
+    this.showSymbol = true,
+    this.compact = false,
+    this.minHeight = 56,
+    this.contentPadding,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final info = currencyInfo(currencyCode);
+    final l10n = AppLocalizations.of(context);
+    final borderColor = cs.outlineVariant.withValues(alpha: isDark ? 0.35 : 0.45);
+    final fillColor = enabled
+        ? cs.surfaceContainerHighest.withValues(alpha: isDark ? 0.35 : 0.45)
+        : cs.surfaceContainerHighest.withValues(alpha: isDark ? 0.18 : 0.25);
+    final fgColor = enabled ? cs.onSurface : cs.onSurface.withValues(alpha: 0.38);
+    final showDistinctSymbol =
+        showSymbol && info.symbol.isNotEmpty && info.symbol != info.code;
+
+    return InkWell(
+      borderRadius: BorderRadius.circular(16),
+      onTap: !enabled
+          ? null
+          : () async {
+              AppHaptics.tap(context, HapticStrength.light);
+              final picked = await showCurrencyPicker(
+                context,
+                current: currencyCode,
+              );
+              if (picked != null && picked != currencyCode) {
+                onChanged(picked);
+              }
+            },
+      child: InputDecorator(
+        decoration: InputDecoration(
+          labelText: labelText,
+          enabled: enabled,
+          filled: true,
+          fillColor: fillColor,
+          constraints: BoxConstraints(minHeight: minHeight),
+          contentPadding: contentPadding ??
+              (compact
+                  ? const EdgeInsets.symmetric(horizontal: 10, vertical: 8)
+                  : const EdgeInsets.symmetric(horizontal: 14, vertical: 12)),
+          border: OutlineInputBorder(
+            borderRadius: BorderRadius.circular(16),
+            borderSide: BorderSide(color: borderColor, width: 1),
+          ),
+          enabledBorder: OutlineInputBorder(
+            borderRadius: BorderRadius.circular(16),
+            borderSide: BorderSide(color: borderColor, width: 1),
+          ),
+          disabledBorder: OutlineInputBorder(
+            borderRadius: BorderRadius.circular(16),
+            borderSide: BorderSide(
+              color: cs.outlineVariant.withValues(alpha: isDark ? 0.2 : 0.25),
+              width: 1,
+            ),
+          ),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.max,
+          children: [
+            if (showDistinctSymbol) ...[
+              Text(
+                info.symbol,
+                style: TextStyle(
+                  fontSize: compact ? 13 : 14,
+                  fontWeight: FontWeight.w800,
+                  color: enabled
+                      ? cs.primary
+                      : cs.onSurface.withValues(alpha: 0.38),
+                ),
+              ),
+              SizedBox(width: compact ? 4 : 6),
+            ],
+            Text(
+              info.code,
+              style: TextStyle(
+                fontSize: compact ? 13 : 14,
+                fontWeight: FontWeight.w700,
+                color: fgColor,
+              ),
+            ),
+            if (showName) ...[
+              const SizedBox(width: 6),
+              Expanded(
+                child: Text(
+                  localizedCurrencyName(info.code, l10n),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: compact ? 12 : 13,
+                    fontWeight: FontWeight.w500,
+                    color: enabled
+                        ? cs.onSurface.withValues(alpha: 0.6)
+                        : cs.onSurface.withValues(alpha: 0.3),
+                  ),
+                ),
+              ),
+            ] else
+              const Spacer(),
+            Icon(
+              Icons.arrow_drop_down_rounded,
+              size: compact ? 18 : 22,
+              color: enabled
+                  ? cs.onSurfaceVariant
+                  : cs.onSurface.withValues(alpha: 0.3),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+// ── Reusable Amount Input Field + Docked Numeric Keypad ───────────────────────
+/// Self-contained amount input field that uses [TextInputType.none] to suppress
+/// the system soft keyboard, toggles a docked [AppNumericKeypad], and guards
+/// against overlapping with the system keyboard via `viewInsets.bottom < 100`.
+class AmountInputField extends StatefulWidget {
+  final TextEditingController controller;
+  final String? labelText;
+  final String? hintText;
+  final String? prefixText;
+  final Widget? prefixIcon;
+  final Widget? suffixIcon;
+  final String? helperText;
+  final String? errorText;
+  final ValueChanged<String>? onChanged;
+  final VoidCallback? onSubmitted;
+  final bool compact;
+  final bool initiallyExpanded;
+  final bool showKeypadInitially;
+  final bool allowNegative;
+  final bool showToggleIcon;
+  final bool showKeypadToggleIcon;
+  final bool readOnlyDisplay;
+  final bool hideBorder;
+  final bool useFormStyle;
+  final Color? fillColor;
+  final InputBorder? focusedBorderOverride;
+  final InputDecoration? decoration;
+  final FocusNode? focusNode;
+  final TextStyle? style;
+  final TextStyle? textStyle;
+  final ValueChanged<bool>? onKeypadVisibilityChanged;
+
+  const AmountInputField({
+    super.key,
+    required this.controller,
+    this.labelText,
+    this.hintText,
+    this.prefixText,
+    this.prefixIcon,
+    this.suffixIcon,
+    this.helperText,
+    this.errorText,
+    this.onChanged,
+    this.onSubmitted,
+    this.compact = true,
+    this.initiallyExpanded = false,
+    this.showKeypadInitially = false,
+    this.allowNegative = false,
+    this.showToggleIcon = true,
+    this.showKeypadToggleIcon = true,
+    this.readOnlyDisplay = false,
+    this.hideBorder = false,
+    this.useFormStyle = true,
+    this.fillColor,
+    this.focusedBorderOverride,
+    this.decoration,
+    this.focusNode,
+    this.style,
+    this.textStyle,
+    this.onKeypadVisibilityChanged,
+  });
+
+  @override
+  State<AmountInputField> createState() => _AmountInputFieldState();
+}
+
+class _AmountInputFieldState extends State<AmountInputField> {
+  late bool _showKeypad;
+
+  @override
+  void initState() {
+    super.initState();
+    _showKeypad = widget.initiallyExpanded || widget.showKeypadInitially;
+  }
+
+  void _setVisible(bool visible) {
+    if (_showKeypad == visible) return;
+    setState(() => _showKeypad = visible);
+    widget.onKeypadVisibilityChanged?.call(visible);
+  }
+
+  void _handleChanged(String val) {
+    if (!widget.allowNegative && val.trimLeft().startsWith('-')) {
+      final cleaned = val.trimLeft().substring(1);
+      if (widget.controller.text != cleaned) {
+        widget.controller.value = TextEditingValue(
+          text: cleaned,
+          selection: TextSelection.collapsed(offset: cleaned.length),
+        );
+      }
+      widget.onChanged?.call(cleaned);
+      return;
+    }
+    widget.onChanged?.call(val);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final keyboardOpen = MediaQuery.viewInsetsOf(context).bottom >= 100;
+    final showToggle = widget.showToggleIcon && widget.showKeypadToggleIcon;
+    final suffixIcon = showToggle && _showKeypad && !widget.readOnlyDisplay
+        ? IconButton(
+            tooltip: AppLocalizations.of(context)?.keypad_hideTooltip ??
+                'Hide keypad',
+            icon: const Icon(Icons.keyboard_hide_outlined),
+            onPressed: () => _setVisible(false),
+          )
+        : (widget.suffixIcon ?? widget.decoration?.suffixIcon);
+
+    final InputDecoration effectiveDecoration;
+    if (widget.decoration != null) {
+      effectiveDecoration = widget.decoration!.copyWith(
+        helperText: widget.helperText ?? widget.decoration!.helperText,
+        errorText: widget.errorText ?? widget.decoration!.errorText,
+        suffixIcon: suffixIcon,
+        fillColor: widget.fillColor ?? widget.decoration!.fillColor,
+        focusedBorder:
+            widget.focusedBorderOverride ?? widget.decoration!.focusedBorder,
+      );
+    } else if (widget.hideBorder || !widget.useFormStyle) {
+      effectiveDecoration = InputDecoration(
+        labelText: widget.labelText,
+        hintText: widget.hintText,
+        prefixText: widget.prefixText,
+        prefixIcon: widget.prefixIcon,
+        helperText: widget.helperText,
+        errorText: widget.errorText,
+        suffixIcon: suffixIcon,
+        filled: widget.fillColor != null,
+        fillColor: widget.fillColor,
+        border: InputBorder.none,
+        enabledBorder: InputBorder.none,
+        focusedBorder: widget.focusedBorderOverride ?? InputBorder.none,
+        errorBorder: InputBorder.none,
+        focusedErrorBorder: InputBorder.none,
+      );
+    } else {
+      effectiveDecoration = InputDecoration(
+        labelText: widget.labelText,
+        hintText: widget.hintText,
+        prefixText: widget.prefixText,
+        prefixIcon: widget.prefixIcon,
+        helperText: widget.helperText,
+        errorText: widget.errorText,
+        suffixIcon: suffixIcon,
+        fillColor: widget.fillColor,
+        focusedBorder: widget.focusedBorderOverride,
+      );
+    }
+
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        TextField(
+          controller: widget.controller,
+          focusNode: widget.focusNode,
+          readOnly: widget.readOnlyDisplay,
+          keyboardType: TextInputType.none,
+          showCursor: !widget.readOnlyDisplay,
+          enableInteractiveSelection: true,
+          style: widget.textStyle ?? widget.style,
+          onTap: widget.readOnlyDisplay
+              ? null
+              : () {
+                  FocusScope.of(context).unfocus();
+                  _setVisible(true);
+                },
+          onChanged: _handleChanged,
+          onSubmitted: widget.onSubmitted == null
+              ? null
+              : (_) => widget.onSubmitted!(),
+          decoration: effectiveDecoration,
+        ),
+        if (_showKeypad && !keyboardOpen && !widget.readOnlyDisplay) ...[
+          const SizedBox(height: 8),
+          AppNumericKeypad(
+            compact: widget.compact,
+            controller: widget.controller,
+            onChanged: _handleChanged,
+          ),
+        ],
+      ],
+    );
+  }
 }

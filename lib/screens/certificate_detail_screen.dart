@@ -4,7 +4,6 @@
 // All state mutations and queries route through AppProvider to preserve UI-DB decoupling.
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
-import 'package:intl/intl.dart';
 import '../models/models.dart';
 import '../providers/app_provider.dart';
 import '../theme/app_theme.dart';
@@ -14,8 +13,6 @@ import '../utils/snackbar.dart';
 import '../widgets/certificate_sheet.dart';
 import '../widgets/fintech_components.dart';
 
-// ── class CertificateDetailScreen ──────────────────────────────────────────────────────────
-// Encapsulates UI state and rendering logic for CertificateDetailScreen.
 class CertificateDetailScreen extends StatefulWidget {
   final Certificate certificate;
   const CertificateDetailScreen({super.key, required this.certificate});
@@ -25,25 +22,23 @@ class CertificateDetailScreen extends StatefulWidget {
       _CertificateDetailScreenState();
 }
 
-// ── class _CertificateDetailScreenState ──────────────────────────────────────────────────────────
-// Encapsulates UI state and rendering logic for _CertificateDetailScreenState.
 class _CertificateDetailScreenState extends State<CertificateDetailScreen> {
   late Certificate _cert;
 
   @override
-  // Initializes controllers and local state from widget parameters.
   void initState() {
     super.initState();
     _cert = widget.certificate;
   }
 
   @override
-  // Builds the widget subtree using theme-adaptive colors and localization.
   Widget build(BuildContext context) {
     final app = context.watch<AppProvider>();
     final l10n = AppLocalizations.of(context)!;
     final cs = Theme.of(context).colorScheme;
-    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final brightness = Theme.of(context).brightness;
+    final isDark = brightness == Brightness.dark;
+    final hideBalance = app.settings.hideBalance;
 
     // Refresh live instance
     _cert = app.certificates.firstWhere(
@@ -51,20 +46,26 @@ class _CertificateDetailScreenState extends State<CertificateDetailScreen> {
       orElse: () => _cert,
     );
 
-    final bank =
-        app.accounts.where((a) => a.id == _cert.accountId).firstOrNull;
+    final bank = app.accountById(_cert.accountId);
     final cur = _cert.currency;
-    final df = DateFormat('MMM dd, yyyy');
     final progress = _cert.progress.clamp(0.0, 1.0);
     const tealAccent = kCertificateColor;
+    final warningCol = warningColor(brightness);
+    final bottomPad = 32.0 + MediaQuery.viewPaddingOf(context).bottom;
 
-    // Render Scaffold layout container.
+    final now = DateTime.now();
+    final today = DateTime(now.year, now.month, now.day);
+    final isEarlyRedeem = !_cert.isSettled &&
+        DateTime(_cert.endDate.year, _cert.endDate.month, _cert.endDate.day)
+            .isAfter(today);
+
     return Scaffold(
       appBar: AppBar(
         title: Text(_cert.name,
             style: const TextStyle(fontWeight: FontWeight.w800)),
         actions: [
           IconButton(
+            tooltip: l10n.certificates_editCertificate,
             icon: const Icon(Icons.edit_outlined),
             onPressed: () {
               showModalBottomSheet(
@@ -75,23 +76,20 @@ class _CertificateDetailScreenState extends State<CertificateDetailScreen> {
             },
           ),
           IconButton(
+            tooltip: l10n.certificates_deleteCertificate,
             icon: const Icon(Icons.delete_outline),
             onPressed: () async {
-              final ok = await FintechDialog.show(
+              final ok = await showDeleteConfirm(
                 context,
-                icon: Icon(Icons.delete_outline_rounded, color: cs.error, size: 28),
-                title: l10n.certificates_deleteCertificate,
-                content: l10n.certificates_confirmDeleteCertificate,
-                confirmText: l10n.shared_widgets_delete_,
-                cancelText: l10n.shared_widgets_cancel,
-                isDestructive: true,
+                _cert.name,
+                l10n.certificates_confirmDeleteCertificate,
               );
 
-              if (ok == true && context.mounted) {
+              if (ok && context.mounted) {
                 final msg = l10n.certificates_deleted;
                 await app.deleteCertificate(_cert.id);
                 if (context.mounted) {
-                  Navigator.pop(context); // close details screen
+                  Navigator.pop(context);
                   showAppSnackbar(context, msg);
                 }
               }
@@ -100,20 +98,17 @@ class _CertificateDetailScreenState extends State<CertificateDetailScreen> {
         ],
       ),
       body: ListView(
+        padding: EdgeInsets.only(bottom: bottomPad),
         children: [
-          // ── Header Summary Card (Matches LoanDetailScreen) ──────────
+          // ── Header Summary Card ─────────────────────────────────────
           Padding(
-            padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
+            padding: const EdgeInsetsDirectional.fromSTEB(16, 8, 16, 8),
             child: Container(
               decoration: BoxDecoration(
                 color:
                     cs.surfaceContainer.withValues(alpha: isDark ? 0.45 : 0.65),
                 borderRadius: BorderRadius.circular(20),
-                border: Border.all(
-                  color: isDark
-                      ? Colors.white.withValues(alpha: 0.08)
-                      : Colors.black.withValues(alpha: 0.05),
-                ),
+                border: Border.all(color: hairlineBorderColor(cs)),
               ),
               child: Padding(
                 padding: const EdgeInsets.all(16),
@@ -132,35 +127,20 @@ class _CertificateDetailScreenState extends State<CertificateDetailScreen> {
                             color: cs.onSurface.withValues(alpha: 0.5),
                           ),
                         ),
-                        Container(
-                          padding: const EdgeInsets.symmetric(
-                              horizontal: 8, vertical: 2.5),
-                          decoration: BoxDecoration(
-                            color: _cert.isSettled
-                                ? cs.outlineVariant.withValues(alpha: 0.25)
-                                : tealAccent.withValues(alpha: 0.15),
-                            borderRadius: BorderRadius.circular(6),
-                          ),
-                          child: Text(
-                            (_cert.isSettled
-                                    ? l10n.certificates_settledCaps
-                                    : l10n.certificates_activeCaps)
-                                .toUpperCase(),
-                            style: TextStyle(
-                              fontSize: 9,
-                              fontWeight: FontWeight.w800,
-                              letterSpacing: 0.5,
-                              color: _cert.isSettled
-                                  ? cs.onSurface.withValues(alpha: 0.6)
-                                  : tealAccent,
-                            ),
-                          ),
+                        StatusBadge(
+                          label: (_cert.isSettled
+                                  ? l10n.certificates_settledCaps
+                                  : l10n.certificates_activeCaps)
+                              .toUpperCase(),
+                          color: _cert.isSettled
+                              ? cs.onSurfaceVariant
+                              : tealAccent,
                         ),
                       ],
                     ),
                     const SizedBox(height: 4),
                     Text(
-                      formatAmount(_cert.amount, cur),
+                      formatAmountMasked(_cert.amount, cur, hideBalance),
                       style: TextStyle(
                         fontSize: 26,
                         fontWeight: FontWeight.w900,
@@ -173,7 +153,7 @@ class _CertificateDetailScreenState extends State<CertificateDetailScreen> {
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
                         Text(
-                          '${l10n.certificates_collectedSoFar}: ${formatAmount(_cert.totalCollectedAmount, cur)}',
+                          '${l10n.certificates_collectedSoFar}: ${formatAmountMasked(_cert.totalCollectedAmount, cur, hideBalance)}',
                           style: const TextStyle(
                               fontSize: 11, fontWeight: FontWeight.w600),
                         ),
@@ -187,9 +167,7 @@ class _CertificateDetailScreenState extends State<CertificateDetailScreen> {
                     const SizedBox(height: 6),
                     LinearProgressCard(
                       value: progress,
-                      color: _cert.isSettled
-                          ? cs.outlineVariant
-                          : tealAccent,
+                      color: _cert.isSettled ? cs.outlineVariant : tealAccent,
                     ),
                   ],
                 ),
@@ -197,7 +175,7 @@ class _CertificateDetailScreenState extends State<CertificateDetailScreen> {
             ),
           ),
 
-          // ── Metadata Stats Grid (Matches LoanDetailScreen) ──────────
+          // ── Metadata Stats Grid ─────────────────────────────────────
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
             child: Container(
@@ -205,11 +183,7 @@ class _CertificateDetailScreenState extends State<CertificateDetailScreen> {
                 color:
                     cs.surfaceContainer.withValues(alpha: isDark ? 0.35 : 0.55),
                 borderRadius: BorderRadius.circular(20),
-                border: Border.all(
-                  color: isDark
-                      ? Colors.white.withValues(alpha: 0.08)
-                      : Colors.black.withValues(alpha: 0.05),
-                ),
+                border: Border.all(color: hairlineBorderColor(cs)),
               ),
               child: Padding(
                 padding:
@@ -227,7 +201,8 @@ class _CertificateDetailScreenState extends State<CertificateDetailScreen> {
                         Expanded(
                           child: _CertStat(
                             l10n.certificates_periodicYieldLabel,
-                            formatAmount(_cert.periodicPayout, cur),
+                            formatAmountMasked(
+                                _cert.periodicPayout, cur, hideBalance),
                           ),
                         ),
                       ],
@@ -251,7 +226,8 @@ class _CertificateDetailScreenState extends State<CertificateDetailScreen> {
                         Expanded(
                           child: _CertStat(
                             l10n.certificates_expectedTotal,
-                            formatAmount(_cert.totalExpectedReturn, cur),
+                            formatAmountMasked(
+                                _cert.totalExpectedReturn, cur, hideBalance),
                           ),
                         ),
                       ],
@@ -262,13 +238,13 @@ class _CertificateDetailScreenState extends State<CertificateDetailScreen> {
                         Expanded(
                           child: _CertStat(
                             l10n.certificates_startDate,
-                            df.format(_cert.startDate),
+                            formatAppDate(_cert.startDate),
                           ),
                         ),
                         Expanded(
                           child: _CertStat(
                             l10n.certificates_endDate,
-                            df.format(_cert.endDate),
+                            formatAppDate(_cert.endDate),
                           ),
                         ),
                       ],
@@ -300,8 +276,7 @@ class _CertificateDetailScreenState extends State<CertificateDetailScreen> {
                                   style: TextStyle(
                                     fontSize: 10,
                                     fontWeight: FontWeight.w600,
-                                    color:
-                                        cs.onSurface.withValues(alpha: 0.5),
+                                    color: cs.onSurface.withValues(alpha: 0.5),
                                   ),
                                 ),
                                 const SizedBox(height: 2),
@@ -323,16 +298,14 @@ class _CertificateDetailScreenState extends State<CertificateDetailScreen> {
 
           // ── Actions Section ─────────────────────────────────────────
           Padding(
-            padding: const EdgeInsets.fromLTRB(16, 16, 16, 32),
+            padding: const EdgeInsetsDirectional.fromSTEB(16, 16, 16, 16),
             child: _cert.isSettled
                 ? Container(
                     padding: const EdgeInsets.all(16),
                     decoration: BoxDecoration(
                       color: cs.surfaceContainerHighest.withValues(alpha: 0.3),
                       borderRadius: BorderRadius.circular(16),
-                      border: Border.all(
-                        color: cs.outlineVariant.withValues(alpha: 0.3),
-                      ),
+                      border: Border.all(color: hairlineBorderColor(cs)),
                     ),
                     child: Row(
                       mainAxisAlignment: MainAxisAlignment.center,
@@ -351,43 +324,98 @@ class _CertificateDetailScreenState extends State<CertificateDetailScreen> {
                       ],
                     ),
                   )
-                : FilledButton.icon(
-                    style: FilledButton.styleFrom(
-                      backgroundColor: tealAccent,
-                      foregroundColor: Colors.white,
-                      minimumSize: const Size.fromHeight(50),
-                      shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(16)),
-                    ),
-                    icon: const Icon(Icons.assignment_turned_in_rounded,
-                        size: 20),
-                    label: Text(
-                      l10n.certificates_redeem,
-                      style: const TextStyle(
-                          fontSize: 15, fontWeight: FontWeight.w800),
-                    ),
-                    onPressed: () async {
-                      final confirm = await FintechDialog.show(
-                        context,
-                        icon: Icon(Icons.card_membership_rounded, color: tealAccent, size: 28),
-                        title: l10n.certificates_redeem,
-                        content: l10n.certificates_redeemConfirm(
-                          _cert.name,
-                          formatAmount(_cert.amount, cur),
+                : Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      if (isEarlyRedeem) ...[
+                        Container(
+                          margin: const EdgeInsets.only(bottom: 12),
+                          padding: const EdgeInsets.all(12),
+                          decoration: BoxDecoration(
+                            color: warningCol.withValues(alpha: 0.12),
+                            borderRadius: BorderRadius.circular(14),
+                            border: Border.all(
+                              color: warningCol.withValues(alpha: 0.35),
+                            ),
+                          ),
+                          child: Row(
+                            children: [
+                              Icon(Icons.warning_amber_rounded,
+                                  color: warningCol, size: 20),
+                              const SizedBox(width: 10),
+                              Expanded(
+                                child: Text(
+                                  l10n.certificates_earlyRedeemBanner(
+                                    formatAppDate(_cert.endDate),
+                                  ),
+                                  style: TextStyle(
+                                    fontSize: 12,
+                                    fontWeight: FontWeight.w600,
+                                    color: warningCol,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
                         ),
-                        confirmText: l10n.certificates_redeem,
-                        cancelText: l10n.shared_widgets_cancel,
-                      );
+                      ],
+                      FilledButton.icon(
+                        style: FilledButton.styleFrom(
+                          backgroundColor: tealAccent,
+                          foregroundColor: onColorFor(tealAccent),
+                          minimumSize: const Size.fromHeight(50),
+                          shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(16)),
+                        ),
+                        icon: const Icon(Icons.assignment_turned_in_rounded,
+                            size: 20),
+                        label: Text(
+                          l10n.certificates_redeem,
+                          style: const TextStyle(
+                              fontSize: 15, fontWeight: FontWeight.w800),
+                        ),
+                        onPressed: () async {
+                          final baseMsg = l10n.certificates_redeemConfirm(
+                            _cert.name,
+                            formatAmount(_cert.amount, cur),
+                          );
+                          final dialogContent = isEarlyRedeem
+                              ? '$baseMsg\n\n${l10n.certificates_earlyRedeemWarning(formatAppDate(_cert.endDate))}'
+                              : baseMsg;
+                          final confirm = await FintechDialog.show(
+                            context,
+                            icon: Icon(
+                              isEarlyRedeem
+                                  ? Icons.warning_amber_rounded
+                                  : Icons.card_membership_rounded,
+                              color: isEarlyRedeem ? warningCol : tealAccent,
+                              size: 28,
+                            ),
+                            title: l10n.certificates_redeem,
+                            content: dialogContent,
+                            confirmText: l10n.certificates_redeem,
+                            cancelText: l10n.shared_widgets_cancel,
+                          );
 
-                      if (confirm == true && context.mounted) {
-                        await app.redeemCertificate(_cert.id,
-                            returnPrincipal: true);
-                        if (context.mounted) {
-                          showAppSnackbar(
-                              context, l10n.certificates_redeemedSuccess);
-                        }
-                      }
-                    },
+                          if (confirm == true && context.mounted) {
+                            try {
+                              await app.redeemCertificate(
+                                _cert.id,
+                                returnPrincipal: true,
+                              );
+                              if (context.mounted) {
+                                showAppSnackbar(
+                                    context, l10n.certificates_redeemedSuccess);
+                              }
+                            } on RatesUnavailableException catch (e) {
+                              if (context.mounted) {
+                                showAppSnackbar(context, e.message);
+                              }
+                            }
+                          }
+                        },
+                      ),
+                    ],
                   ),
           ),
         ],
@@ -396,18 +424,14 @@ class _CertificateDetailScreenState extends State<CertificateDetailScreen> {
   }
 }
 
-// ── class _CertStat ──────────────────────────────────────────────────────────
-// Encapsulates UI state and rendering logic for _CertStat.
 class _CertStat extends StatelessWidget {
   final String label;
   final String value;
   const _CertStat(this.label, this.value);
 
   @override
-  // Builds the widget subtree using theme-adaptive colors and localization.
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
-    // Render Column layout container.
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [

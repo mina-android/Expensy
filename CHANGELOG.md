@@ -1,5 +1,140 @@
 # Changelog
 
+## [1.4.0] - 2026-12-25
+
+### Backup, Restore, Merge Restore, External Importers & SAF Hardening
+- **Native Android SAF & KeyStore (`plugins/expensy_saf`, `MainActivity.kt`)**:
+  - Fixed delete-before-rename backup loss in `ExpensySafPlugin.writeFile` (writes verified `.part` temp file using neutral `application/octet-stream` MIME and `"w"` mode to avoid `.zip.part.zip` suffixes and cloud SAF `"wt"` failures; cleans up failed `.part` files before touching existing final file).
+  - Eliminated executor thread leak (`daemon` + `executor.shutdown()` + `removeActivityResultListener` on detach), moved `checkAccess` / `pickDirectory` post-result / `releaseDirectory` / `SecretStore` off the main thread, stopped swallowing `takePersistableUriPermission` `SecurityException`, caught `ActivityNotFoundException`, and verified read+write permissions.
+  - Synchronized `SecretStore.kt` KeyStore access (`synchronized(SecretStore::class.java)`), removed key generation inside `getSecret`, and switched `.apply()` to `.commit()`. Added `isDestroyed || isFinishing` guard in `MainActivity.kt` before `pending.success(...)`.
+- **Auto-Backup & WorkManager Reliability (`auto_backup_service.dart`, `workmanager_service.dart`)**:
+  - Replaced PID-only lock with cross-isolate UUID run-token lock (`ab_lock_token`, `ab_lock_pid`, `ab_lock_ms`) with post-write verify delay and owner-checked release in `finally` to block same-PID foreground + WorkManager races.
+  - Preserved WorkManager `Result.retry()` by only calling `scheduleNext(force: true)` on success, skipped, or permanent errors; added `SqliteException(5)/(6)` retry + `AppDatabase.resetInstance()` in `WorkmanagerService`, and fixed backward/forward `wm_autopay_registered_ms` clock-jump handling.
+  - Isolated SAF retention pruning (`_pruneRetentionSafely`) with strict regex `^expensy_auto_\d{8}_\d{6}\.(zip|enc|json)$`, stale `.part` cleanup (`>1h`), `retention` clamping (`1..365`), `ab_enabled` / lock-token re-check before writing `ab_last_*`, SAF URI release in `disableAndClearConfig()`, guarded `jsonDecode(settingsRaw)`, and DST-safe `nextRunAt`.
+- **Core Backup Services (`backup_encryption_service.dart`, `invoice_storage_service.dart`, `backup_builder.dart`, `backup_validator.dart`)**:
+  - Kept `EXPENSY_ENC_V1` wire format unchanged while rejecting empty passwords on encrypt, using `Random.secure()` for 16-byte salt, raw-byte header comparison, `Uint8List.sublistView`, distinct auth vs corruption/OOM errors, and UTF-8 BOM stripping.
+  - Upgraded `InvoiceStorageService` with pre-read `f.length()` check + `ExportedInvoiceFiles` (`exportFilesWithReport`), atomic temp-dir staging & rollback swap on restore (propagating write/decode errors), segment-based `isSafeRelativePath`/`normalizeRelativePath` (`p.isWithin`, allowing `receipt..1.jpg`, blocking `..` segments/Windows drive letters/NUL), and magic-byte `.png`/`.webp`/`.jpg` fallback detection.
+  - Upgraded `BackupBuilder` with `BackupArtifact.skippedInvoiceFiles`, compact `jsonEncode`, `.pdf` `noCompress`, single-wrapper-folder ZIP support, ignoring `.json` under `invoices/`, UTF-8 BOM stripping, 64 MB/512 MB decompressed size caps, and direct `decodeInvoiceFilePaths`.
+  - Hardened `BackupValidator` to reject invalid/float/`<=0`/future versions, empty/metadata-only non-selective payloads, and non-`List` tables; warn instead of mass-orphaning on missing parent tables in selective backups; and validate all FKs (`loans`, `savings`, `lended_money`, `categories`, `to_account_id`, `budgets`, `recurring`, `certificates`, `recurring_history.transaction_id`, category `parent_id` depth/cycles, missing invoice files).
+- **Database Schema v34 Migrations, Merge Restore & Models (`app_database.dart`, `db_helper.dart`, `models.dart`)**:
+  - Fixed **critical `< v28` upgrade crash (`no such column: parent_id`)** by guarding `_repairOrphanSubcategories()` behind `_hasColumn('categories', 'parent_id')`, passing `fromVersion: from` in `if (from < 28)`, and adding idempotent column guards (`parent_id`, `is_paused`, `transaction_id`, `exclude_from_totals`).
+  - Added idempotent `onUpgrade` index creation (deduplicating `net_worth_snapshots.date` before `UNIQUE INDEX idx_nws_date`).
+  - Hardened `importSelective` so missing `categories` never resurrects defaults and D2 orphan `recurring_history` cleanup requires both `recurring_history` and `recurring_payments` present.
+  - Hardened `runDataMigrationDataFixes` and backup version parsing (missing/null `version` defaults to `currentSchemaVersion` rather than `1`), tightened D1 transfer pairing with collision-free IDs, verified D5 parent existence & `type != 'gold'`, coerced JSON booleans/lists in `_normaliseBackup`/`insertMap`/`updateMap` (with `validCols` filtering on `updateMap`), delegated `deleteAccount` to `deleteAccountCascade`, and switched all 20 models in `lib/models/models.dart` to safe `DateTime.tryParse`/bool/int readers.
+  - Added **`AppDatabase.mergeBackup` / `MergeRestoreResult`** (skip-by-ID conflict policy, parent-before-child `dependencyOrderTables`, preserves existing account balances, applies atomic deltas only for truly new transactions on pre-existing non-gold accounts, returns `insertedInvoiceIds`), **`batchImportSavingsGoalsAndContributions`**, and restored `counterpartTransferGroupIds` / `paidViaParentAccountIds` in `restoreAccountSnapshot`.
+- **Provider Restore, Persistent Undo, CSV & External Importers (`app_provider.dart`)**:
+  - Added `load({bool skipSideEffects = false})` so restore/undo/merge/import/factory-reset reload DB state cleanly without triggering auto-pay, certificate payouts, reminders, or unawaited auto-backup catch-up.
+  - Persisted `lastPreRestoreSnapshotPath` in `SharedPreferences` (`last_prerestore_snapshot_path`) with fallback newest-file scan and `canUndoRestore`; kept pre-reset snapshot on disk during `factoryResetAllData` while cancelling budget/lended notifications and clearing `pending_installment_celebrations`.
+  - Added `mergeBackupData`, `pickBackupFileBytes`, `parseBackupBytesWithPassword`, `decodeTextBytes` (UTF-8 → Latin-1), full RFC-4180 multi-line `parseCsvRows`, `countFilteredExportTransactions`, `ImportResult`, async isolate ZIP packing/unpacking, magic-byte sniffing, `_mergeRestoredSettings` (`onboarded` / `lastManualBackupMs` preservation), selective `invoices` wipe guard, `_retryOnDbLock` for `SqliteException(5)/(6)` (snapshot created outside retry), and `runAutoBackupNow` re-entrancy guard.
+  - Upgraded **Generic CSV**, **TrackWallet CSV**, and **GreenStash JSON** importers with pre-validation/atomic commits, strict calendar date validation (`auto`/`dmy`/`mdy`/`ymd`), `currencyDecimals` (incl. 3-decimal comma decimals), transfer/subcategory handling, `balanceAccountIdFor` debit redirect, `gold` guards, and best-effort duplicate skipping. Upgraded Expensy CSV export (`currencyDecimals`, transfer semantics, BOM + `Subcategory` template).
+  - Fixed `deleteAccountWithUndo` to restore counterpart transfer group IDs, `paid_via_account_id`, pinned widget membership, and credit reminders.
+- **Dialogs, UI Flows, 12-Locale Parity (`1,740` Keys) & Tests**:
+  - Converted `showBackupPasswordDialog` to a `StatefulWidget` (visibility toggle, inline empty/wrong-password retry, proper controller disposal) and added `showCreateBackupPasswordDialog` (`lib/widgets/shared_widgets.dart`).
+  - Added **`+35` new ARB keys** across all 12 locales (**`1,740` keys each**), updated `backup_replaceDataWarning`, regenerated `app_localizations*.dart`, and updated `test/v140_audit_and_features_test.dart`.
+  - Added committed 20-table Schema v34 golden fixture `test/fixtures/expensy_v34_full_golden.json`, replaced hardcoded brain-path tests in `subcategories_and_migrations_test.dart` and `database_lock_restore_test.dart`, added `AppDatabase.setInstanceForTesting(null)` in `test/v126_audit_fixes_test.dart`, and added `test/backup_restore_comprehensive_test.dart`.
+- **Offline Bundled App Fonts Fix (`assets/fonts/`, `pubspec.yaml`, `app_theme.dart`, `settings_screen.dart`)**:
+  - Fixed font switching silently failing on device since v1.2.3 (when `GoogleFonts.config.allowRuntimeFetching = false` was enabled for F-Droid compliance without bundling font assets).
+  - Bundled all 9 selectable font families (`Plus Jakarta Sans`, `DM Sans`, `Inter`, `Nunito Sans`, `Space Grotesk`, `Outfit`, `Sora`, `Poppins`, `Nunito` — weights `400`–`800`, `400`–`700` for Space Grotesk; 44 static TTF files, `4.63 MB` raw) under `assets/fonts/` and registered them under `flutter: fonts:` in `pubspec.yaml`.
+  - Added `resolveFontFamily()` in `lib/theme/app_theme.dart`, applied the selected font synchronously via `ThemeData(fontFamily: ..., textTheme: baseTextTheme.apply(fontFamily: ...))` (removing the runtime `google_fonts` import from `app_theme.dart` while keeping `GoogleFonts.config.allowRuntimeFetching = false` in `lib/main.dart`), and rendered each font chip in `SettingsScreen` using its own font family.
+
+### Database Concurrency & Backup Restore Lock Fix
+- **Fixed `SqliteException(5): database is locked` during first-launch creation & Backup Restore**:
+  - Added top-level `_configureSqlite` `setup:` callback on `NativeDatabase.createInBackground` (`lib/database/app_database.dart`) setting `PRAGMA busy_timeout = 10000;`, `PRAGMA journal_mode = WAL;`, `PRAGMA synchronous = NORMAL;`, and `PRAGMA foreign_keys = ON;` **before** `onCreate`/`onUpgrade` run, and wrapped `onCreate` DDL in an atomic `transaction(...)`.
+  - Added `initialDelay: const Duration(minutes: 30)` to `expensy_autopay_periodic` in `WorkmanagerService.initialize()` so a fresh-install WorkManager background engine never races `AppProvider.load()` opening `expensy.db` simultaneously.
+  - Added `AppDatabase.resetInstance()` / `DBHelper.resetInstance()` and `AppProvider._retryOnDbLock` across `load()`, `restoreBackupData()`, and `restoreSelective()` to recover cleanly from Drift's permanently cached `_migrationError` if a transient lock occurs.
+  - Added `test/database_lock_restore_test.dart` verifying concurrent dual-`AppDatabase` startup on the same SQLite file and full restore validation of the reported backup archive (`50` valid `recurring_history` rows; `2` orphaned rows pruned).
+
+### Export Button Unification, Spending Forecast Exclusion & Form Field Standardization
+- **Export Screen Button & Card Polish (`lib/screens/export_screen.dart`)**:
+  - Unified primary `FilledButton.icon` and PDF Print/Share `OutlinedButton.icon` actions onto `minimumSize: const Size.fromHeight(48)` inheriting the theme `r=14` radius (removed pill `r=28`/`r=24` overrides).
+  - Upgraded `_DateCard` from raw `GestureDetector` to `Material` + `InkWell(borderRadius: BorderRadius.circular(16))` with hairline border and ripple feedback.
+- **Spending Forecast & Budget Pacing Exclusion (`excludeFromTotals`)**:
+  - Updated `InsightsScreen` (`_computeInsights` / `_InsightsData`) with separate `forecastExp`, `forecastDailyAverage`, and `forecastCatMap` excluding whole transactions and split legs belonging to `AppProvider.excludedCategoryIds` (driving `projectedTotal`, `forecastColor`, and top-3 category projections; hidden when a category's forecast value is `0`). Full monthly totals (`thisExp`, `lastExp`, `thisInc`, `pctChange`, `expSpots`, `incSpots`, `biggestTx`, `thisCatMap`, `lastCatMap`, `thisSubcatMap`, `topCats`), Wrapped, Statistics, Yearly Analysis, PDF reports, `accountStats`, and account balances remain 100% unfiltered.
+  - Fixed `AppProvider.overallMonthlyBudgetPacing` to skip budgets whose `categoryId` is in `excludedCategoryIds` so an ignored category's budget allowance never inflates overall Safe-to-Spend `totalAllowance`.
+- **Shared Form Primitives & App-Wide Unification (`r=16` Fields, `r=14` / `h=48` Buttons)**:
+  - Upgraded **`FintechDateField`** (`lib/widgets/fintech_components.dart`) to `r=16`, filled `surfaceContainerHighest`, `contentPadding: (16, 12)`, widened nullable `value`, and added optional `onClear`, `placeholder`, and `enabled`.
+  - Added **`FintechTimeField`** (`lib/widgets/fintech_components.dart`) matching `FintechDateField` & `AppDropdownFormField` (`r=16`, filled, `showTimePicker`, optional `onClear`, `placeholder`, `formatOverride`, `enabled`).
+  - Added **`FintechCurrencyField`** (`lib/widgets/shared_widgets.dart`) with `InputDecorator` + `InkWell(r=16)`, `minHeight: 56`, trailing dropdown chevron, symbol deduplication, and `showCurrencyPicker`.
+  - Upgraded **`AmountInputField`** (`lib/widgets/shared_widgets.dart`) to inherit theme `r=16` with optional `textStyle`, `helperText`, `suffixIcon`, `prefixIcon`, `showKeypadInitially`, `allowNegative`, `errorText`, `onSubmitted`, `focusNode`, `focusedBorderOverride`, `readOnlyDisplay`, `hideBorder`, `showKeypadToggleIcon`, `fillColor`, and `useFormStyle`.
+  - Standardized **`AppDropdown`** (`lib/widgets/shared_widgets.dart`) to `r=16` and default `padding: EdgeInsets.symmetric(horizontal: 14, vertical: 8)` (removed all 7 redundant overrides in `SettingsScreen`).
+  - Unified all 6 form sheets (`certificate_sheet`, `credit_card_settlement_sheet`, `invoice_sheet`, `preset_sheet`, `savings_goal_sheet`, `split_transaction_sheet`) and 18 screens (`add_transaction_screen`, `accounts_screen`, `budget_screen`, `categories_screen`, `recurring_screen`, `recurring_detail_screen`, `loans_screen`, `loan_detail_screen`, `lended_screen`, `lended_person_screen`, `assets_screen`, `wishlist_screen`, `savings_goal_detail_screen`, `settings_screen`, `backup_screen`, `onboarding_screen`, `wrapped_screen`, `currency_converter_screen`) onto the shared primitives and theme button geometry.
+  - Replaced custom `_FintechPrimaryButton` / `_FintechSecondaryButton` in `OnboardingScreen` with standard theme-styled `FilledButton` / `OutlinedButton` (`Size.fromHeight(48)`, `r=14`).
+  - Appended regression tests in `test/v140_fixes_17_test.dart` covering `overallMonthlyBudgetPacing` exclusion, `InsightsScreen` Spending Forecast exclusion, `FintechCurrencyField` / `FintechTimeField` / clearable `FintechDateField`, and `ExportScreen` button theme inheritance.
+  - Wrapped the `InsightsScreen` Daily Average card `Column` in `Expanded` to prevent horizontal `RenderFlex` overflow (discovered by widget test at `0.25px`). Stayed on **`1.4.0+25`**.
+
+### Database Schema v34 & 17-Item Quality, OCR & Localization Fixes
+- **Schema v34 (`AppDatabase.currentSchemaVersion = 34`)**:
+  - Added nullable `transaction_id` column to `recurring_history` (`RecurringHistoryEntry.transactionId`) and `exclude_from_totals` integer column (default `0`) to `categories` (`AppCategory.excludeFromTotals`), with idempotent `onUpgrade` guards and `_normaliseBackup` defaults (20 active Drift tables).
+- **Recurring Payments, Undo Paid & UI Polish**:
+  - Added `MarkPaidResult` (with `undo` closure) and `AppProvider.undoPaidRecurring(r, entry)` supporting regular transactions, paired transfer legs, and final-installment recovery; `RecurringPaymentProcessor` records `transactionId` for auto-paid entries.
+  - Enabled Undo on the latest `'paid'` (with `FintechDialog` confirmation) and `'skipped'` history rows in `RecurringDetailScreen`.
+  - Fixed `RecurringScreen` action-row trailing alignment in LTR & RTL, added `AppHaptics.tap` on custom-amount Pay, and wired `app.settings.compactLists` across `RecurringScreen` and `TransactionsScreen` (`_ContributionTile`).
+- **Offline Arabic OCR & Receipt Parsing Pipeline**:
+  - Added `cz.adaptech.tesseract4android:tesseract4android:4.9.0` (via JitPack), `androidx.exifinterface:exifinterface:1.3.7`, ProGuard keep rules, and bundled `tessdata_fast` Arabic model (`android/app/src/main/assets/tessdata/ara.traineddata`, ~1.43 MB).
+  - Rebuilt `MainActivity.kt` invoice channel pipeline on a single background `ExecutorService` with 24h cache cleanup, all-8 EXIF orientation normalization, two-pass OOM-safe bitmap decoding, thermal-receipt scaling (`1200/2400`, `q=82`, skipping re-compression on upright `<= 650 KB` files), spatial Y-bucket ML Kit row formatting, multi-page OCR (`runOcrMulti`, up to 5 pages prioritizing page 1 + last), and offline Tesseract `ara` fallback/merge.
+  - Hardened `InvoiceOcrParser`: eliminated `PEN` false positives on `S/N:`/`S/A`/`S/O`, added full 152-currency ISO3 & symbol precedence (`R$`, `C$`, `A$`, `E£`, `£E`, Arabic/regional symbols), Tier-1/2/3 total scoring skipping `Subtotal`/`Tax`/`Cash`/`Change`, Arabic-Indic/Persian digit normalization, EU/US/space/3-decimal amounts, vendor boilerplate filtering, 2-digit/named EN+AR/CJK dates, and `preferMonthFirst`.
+  - Updated `InvoiceStorageService` & `InvoiceSheet` to pass `langHint`, run multi-page gallery OCR up to 5 pages, auto-fill empty titles from vendor + date, and format amounts with `currencyDecimals`.
+- **152 Currencies, FX Fallback & 87 Category Icons**:
+  - Expanded `kCurrencies` from 67 to **152 sovereign currencies** (+85 unique codes), added ISO 4217 minor-unit `currencyDecimals()` (`0`/`2`/`3` digits, wired into `CurrencyConverterScreen` and `InvoiceSheet`), added Fawaz `currency-api` fallback when `open.er-api.com` fails, and skipped redundant gold retries after failed refreshes.
+  - Appended **30 new icons** to `kCategoryIconOptions` (`57 -> 87`, strictly append-only to preserve 1-based `iconCodePoint` indices).
+- **Security, Smart Suggestions, Cycle Days & Excluded Categories**:
+  - Fixed `AppLockScreen._recordFailure()` to read `getFailedAttempts()` (`1..4`, locking at `5`) instead of lockout seconds.
+  - Removed `autoMaskOnLaunch` setting & ARB keys; added shared `showVerifyPinDialog` and `confirmRevealBalances` (biometric-first with PIN fallback) gating balance reveals in `HomeScreen`, `SettingsScreen`, and `WrappedScreen`.
+  - Reorganized **Budget Alerts**, **Budget Alert Threshold**, **Daily Reminder**, and **Daily Reminder Time** under **Reminder Controls** in `SettingsScreen`.
+  - Extended `monthStartDay` cycle support from `1–28` to **`1–30`** with `_cycleDate()` clamping across `billingMonthRange` and `getPreviousPeriodStart` (contiguous across Feb 28/29 with zero March drift).
+  - Added `AppCategory.excludeFromTotals` (with subcategory inheritance) filtered strictly in **Budgets** (`budgetSpentInPeriod`, `_checkBudgetAlert`) and **Daily Spendings** (`calendarMonthData.dayExpenses`, `zeroSpendDays`, `HomeScreen._dailyExpense`, `TransactionsScreen.dayTotals`), while retained in full monthly totals, Wrapped, Statistics, Insights, Yearly Analysis, PDF reports, `accountStats`, and account balances.
+  - Upgraded `suggestCategoryForDescription` with Unicode-aware tokenization (`[^\p{L}\p{N}]+`), category-name fallback (raw + localized), strict type matching, and prefilled/type-switch re-suggestion in `AddTransactionScreen`.
+- **UI Unification & 12-Locale ARB Parity (`1,705` Keys)**:
+  - Added `FintechSearchBar` & `CollapsibleFintechSearchBar` (`TextAlignVertical.center`, focus highlight, 150ms clear button) across `TransactionsScreen`, `InvoicesScreen`, and `showCurrencyPicker`.
+  - Enhanced `FintechDialog` (`body`, `actions`, `contentPadding`), migrated raw `AlertDialog`s across screens/widgets to `FintechDialog`, unified theme `InputDecoration`/`Button`/`Chip` radii (`r=16`/`r=14`/`r=12`), reused `SectionHeader`/`StatusBadge`/`FintechCard`, converted switches to `SwitchListTile.adaptive`, and RTL-flipped trailing chevrons.
+  - Wired all 85 `currency_*`, 30 `catIcon_*`, and 8 UI keys (removing 2 `autoMaskOnLaunch` keys) across all 12 ARB locales for **`1,705` exact non-`@` keys per locale** (0 `TODO(l10n)` markers remain).
+  - Updated `test/v130_polish_and_settings_test.dart` & `test/v140_audit_and_features_test.dart` and added `test/v140_fixes_17_test.dart`. Stayed on version **`1.4.0+25`**.
+
+### Database Schema v33 & New Features
+- **Schema v33 (`AppDatabase.currentSchemaVersion = 33`)**:
+  - Added `is_paused` column to `recurring_payments` (`RecurringPayment.isPaused`, round-tripped via `toMap`/`fromMap`/`copyWith`, with backup normalization).
+  - Formally registered `LendedPayments` and `Invoices` in `@DriftDatabase(tables: [...])` and removed the legacy inert `AssetItems` table definition (20 active Drift tables).
+- **Recurring Payments Pause & Variable-Amount Pay**:
+  - Added `AppProvider.toggleRecurringPaused(id)` (cancels pending alarms while paused, reschedules on resume, skips auto-pay while paused) and `markRecurringPaid(overrideAmount:)` for variable bills.
+  - Added plural/singular-safe `RecurringPayment.monthlyEquivalent()` (guards `freqVal <= 0`).
+- **Financial Calendar & Yearly Analysis Upgrades**:
+  - Surfaced active **Certificates** (`certificatesDueOnDay`) and **Credit Cards** (`creditCardsDueOnDay`) due dates across Calendar and Yearly forecast views.
+- **Encrypted Manual Backups & Smart Backup Nudge**:
+  - Added password-protected manual backup support and `AppProvider.shouldShowBackupNudge` (triggers when `>= 20` transactions, auto-backup disabled, no backup in 30 days, and not snoozed).
+- **Expensy Wrapped Month Browser & PNG Export**:
+  - Added month-by-month browsing in `WrappedScreen` and shareable PNG image export.
+- **Invoices Search/Sort, Transactions Date/Sort & Export Filters**:
+  - Added search and sort controls to `InvoicesScreen`, date/sort filters to `TransactionsScreen`, and expanded filter options in `ExportScreen`.
+
+### Security, Notifications & Core Audit Fixes
+- **`AppLockGate` & `AppLockService` Hardening**:
+  - Mounted `AppLockGate` globally at `MaterialApp.builder` so cold-start routes, shortcuts, and deep-links cannot bypass the lock screen.
+  - Enforced strict digit-only PIN validation (`^\d{4,6}$`, rejecting `'-123'`, `'+123'`, `'0x12'`), persisted failed-attempt counter (`maxFailedAttempts = 5`), and clock-skew-safe 30s lockout cooldown.
+- **`NotificationCore` Single-Init Consolidation**:
+  - Introduced `lib/services/notification_core.dart` as the single shared `FlutterLocalNotificationsPlugin` initializer, timezone guard, deterministic 28-bit `stableHash`, DST-safe `subtractDaysCalendar` / `toUtcTZDate`, `scheduleWithFallback`, and `purgeRange`/`cancelByPayloads` helper.
+  - Preserves warm `onNotificationTap` callbacks across repeated `ensureInitialized()` calls.
+- **Financial, DST & Backup/Restore Bugfixes**:
+  - Fixed `Certificate.nextUncollectedPeriodDate` DST fall-back handling using pure calendar dates (eliminates 23:00 loops).
+  - Hardened `AppProvider.updateTransfer` to reject same effective balance-holding accounts (`effFromId == effToId`) and missing exchange rates before deleting existing legs.
+  - Fixed `AppProvider.purchaseWishlistItem(useLinkedGoal: true)` to avoid double-charging the linked bank account and refund excess goal funds when `goal.currentAmount > txAmount`.
+  - Updated `AppProvider.budgetPacing` / `_computeBudgetPacing` to respect custom `AppSettings.monthStartDay` (`1–28`).
+  - Verified `AppDatabase.importSelective` from `< v28` backups never corrupts untouched live `accounts`, while `importAll` unconditionally clears tables missing from legacy backups (including `invoices`).
+
+### UI/UX, AMOLED, RTL, Global Masking & Performance
+- **Shared Fintech Design Primitives & Brightness-Aware Palette**:
+  - Added `FintechCard`, `PeriodNavigatorBar`, `FilterPill`, and `ActionPill` in `lib/widgets/fintech_components.dart`, and `AmountInputField` in `lib/widgets/shared_widgets.dart`.
+  - Added brightness-aware semantic color helpers (`successColor`, `dangerColor`, `warningColor`, `assetsColor`, `lendedAccentColor`, `wishlistAccentColor`, `wrappedAccentColor`, `tabAccentColor`, `loanAccentColor`, `skipWarningColor`, `invoiceAccentColor`) and contrast helper `onColorFor(Color bg)` in `lib/theme/app_theme.dart`.
+- **Global Balance Masking & Safe Dropdowns**:
+  - Standardized privacy masking through `formatAmountMasked(..., overrideMask:)` and `kMaskedBalance` (`'• • • • • •'`).
+  - Hardened `AppDropdownFormField` with `effectiveValue` guard and `ValueKey` so switching items/values never triggers an `AssertionError`.
+- **AMOLED, RTL & Power Optimizations**:
+  - Completed AMOLED surface/border alignment, RTL layout polish, and caching/perf refinements across list views and providers.
+
+### 100% 12-Locale ARB Overhaul & Regression Tests
+- Completed full 12-locale localization overhaul (`ar, bn, de, en, es, fr, hi, it, ja, pt, ru, zh`) at **`1,584` keys per locale** with exact key parity, zero empty values, and zero dropped `{placeholders}`.
+- Added `test/v140_audit_and_features_test.dart` covering Schema v33, recurring pause/override pay, DST safety, `AppLockService`, `NotificationCore`, transfer/wishlist/budget-pacing/backup regressions, balance masking, `AppDropdownFormField`, and 12-locale ARB parity.
+- Bumped `pubspec.yaml` version to **`1.4.0+25`**.
+
 ## [1.3.0] - 2026-12-20
 
 ### ZIP Backup Archives, Auto Backup Reliability & Clock-Skew Hardening
@@ -122,7 +257,7 @@
   - Added `transaction_splits` and `net_worth_snapshots` counts to `BackupScreen` and `settings` count + orphan `transaction_splits` check to `BackupValidator`.
   - Tracked `_restoredFromBackup` in `OnboardingScreen` to skip duplicate `'Main Bank'` / `'Debit Card'` creation after restoring during onboarding.
 - **Dead Code Removal & Sheet Unification**:
-  - Removed dead `onDone` / `showDoneButton` parameters and unreachable `'✓'` branches from `AppNumericKeypad` and all 15 call sites.
+  - Removed dead `onDone` / `showDoneButton` parameters and unreachable `''` branches from `AppNumericKeypad` and all 15 call sites.
   - Pruned ~430 lines of dead card/credit/debit branches in `_AccountSheet` and dead gold branches in `_CardSheet` (`AccountsScreen`), unified `_EditPersonInlineSheet` into `LendedPersonSheet` (`LendedScreen`), replaced `_DetailStat` with `DetailStatCell` (`LoanDetailScreen`), and removed unused `dayTotals` (`aggregations.dart`), `rebuildSplitsCache`? (retained test-covered helpers while removing dead `deleteLoanPaymentsFor`, `deleteSplitsForTransaction`, `applyUpdateTransactionWithBalance`, `RecurringPayment.frequencyLabel`, `Certificate.isMatured`, and unused `BuildContext` on `savePdfReport`).
 - **UI/UX Consistency & Localization**:
   - Standardized custom modal bottom sheets onto `SheetShell` (`BackupScreen`, `SplitTransactionSheet`, `CertificateSheet`, `TransactionsScreen`, `AccountsScreen`, `BudgetScreen`, `SavingsGoalDetailScreen`, `WishlistScreen`, `RecurringScreen`, `LoansScreen`, `LoanDetailScreen`, `LendedScreen`, `AssetsScreen`, `CategoriesScreen`), fixing keyboard overlap on `SavingsGoalDetailScreen._ContributionSheet`.
@@ -626,7 +761,7 @@
     - **More (Tab 5):** Teal/Cyan (`#00897B` in light mode, `#4DB6AC` in dark mode).
   - **Dynamic Tab Highlight & Soft Unselected State:** Unselected icons render with a soft 60% opacity tint of their respective tab color for immediate distinction without visual clutter, while the selected icon renders with 100% opacity inside a matching softly tinted rounded-corner square indicator (`indicatorColor` adapts dynamically to `tabColor.withValues(alpha: 0.16–0.22)`).
 - **Modern Premium Fintech Home Screen Redesign (`HomeScreen`)**:
-  - **Dynamic Time-of-Day Greeting & Native Localized Date:** Replaced the static header with a contextual time-of-day greeting ("Good morning / afternoon / evening, [Name]") accompanied by dynamic time emojis (☀️, 🌤️, 🌆, 🌙) and locale-native formatted dates (`DateFormat.MMMMEEEEd`).
+  - **Dynamic Time-of-Day Greeting & Native Localized Date:** Replaced the static header with a contextual time-of-day greeting ("Good morning / afternoon / evening, [Name]") accompanied by dynamic time emojis (, , , ) and locale-native formatted dates (`DateFormat.MMMMEEEEd`).
   - **Elevated Hero Balance Card:** Transformed the top section into an elevated fintech hero card with dark/light adaptive gradients, subtle glassmorphic borders, currency pill badge, and high-impact balance typography (`hideBalance` masking supported).
   - **Accessible Labeled Quick Actions Row:** Replaced the overcrowded top-right icon cluster with a clean 4-button quick action row featuring circular tactile buttons with text labels for Transfer, Insights, Calendar, and Forecast (Yearly Analysis).
   - **Unified Monthly Cash Flow Card:** Replaced the 3 squished chips with a modern overview card featuring distinct Inflow and Outflow columns, real-time Net indicator badges, and a dynamic savings rate progress bar.

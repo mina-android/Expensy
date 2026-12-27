@@ -6,6 +6,7 @@ import '../providers/app_provider.dart';
 import '../theme/app_theme.dart';
 import '../widgets/shared_widgets.dart';
 import '../widgets/app_numeric_keypad.dart';
+import 'add_transaction_screen.dart';
 
 class CurrencyConverterScreen extends StatefulWidget {
   const CurrencyConverterScreen({super.key});
@@ -65,6 +66,11 @@ class _CurrencyConverterScreenState extends State<CurrencyConverterScreen> {
 
     // 1 FROM → X TO
     final unitRate = rateAvail ? app.convertBetween(1.0, _from, _to) : null;
+    final parsedInput = ExpressionEvaluator.evaluate(_ctrl.text);
+    final liveResult = (rateAvail && parsedInput != null)
+        ? app.convertBetween(parsedInput, _from, _to)
+        : _result;
+    final displayResult = rateAvail ? liveResult : null;
 
     final isDark = Theme.of(context).brightness == Brightness.dark;
 
@@ -77,9 +83,9 @@ class _CurrencyConverterScreenState extends State<CurrencyConverterScreen> {
         children: [
           Expanded(
             child: SingleChildScrollView(
-              padding: const EdgeInsets.only(
-                left: 20,
-                right: 20,
+              padding: const EdgeInsetsDirectional.only(
+                start: 20,
+                end: 20,
                 top: 20,
                 bottom: 24,
               ),
@@ -144,18 +150,17 @@ class _CurrencyConverterScreenState extends State<CurrencyConverterScreen> {
                       ),
                     ),
               const SizedBox(width: 10),
-              // FROM currency pill
-              GestureDetector(
-                onTap: () async {
-                  final picked =
-                      await showCurrencyPicker(context, current: _from);
-                  if (picked != null) {
+              // FROM currency picker
+              SizedBox(
+                width: 112,
+                child: FintechCurrencyField(
+                  currencyCode: _from,
+                  compact: true,
+                  onChanged: (picked) {
                     setState(() => _from = picked);
-                    if (!context.mounted) return;
-                    _convert(context.read<AppProvider>());
-                  }
-                },
-                child: _CurrencyPill(code: _from, cs: cs),
+                    _convert(this.context.read<AppProvider>());
+                  },
+                ),
               ),
             ]),
             const SizedBox(height: 20),
@@ -200,13 +205,13 @@ class _CurrencyConverterScreenState extends State<CurrencyConverterScreen> {
                         Border.all(color: hairlineBorderColor(cs)),
                   ),
                   child: Text(
-                    _result != null
-                        ? '${toInfo.symbol} ${_result!.toStringAsFixed(2).replaceAllMapped(RegExp(r'(\d)(?=(\d{3})+\.)'), (m) => '${m[1]},')}'
+                    displayResult != null
+                        ? '${toInfo.symbol} ${_formatConverted(displayResult, _to)}'
                         : '—',
                     style: TextStyle(
                       fontSize: 22,
                       fontWeight: FontWeight.w700,
-                      color: _result != null
+                      color: displayResult != null
                           ? cs.primary
                           : cs.onSurface.withValues(alpha: 0.3),
                     ),
@@ -214,20 +219,41 @@ class _CurrencyConverterScreenState extends State<CurrencyConverterScreen> {
                 ),
               ),
               const SizedBox(width: 10),
-              // TO currency pill
-              GestureDetector(
-                onTap: () async {
-                  final picked =
-                      await showCurrencyPicker(context, current: _to);
-                  if (picked != null) {
+              // TO currency picker
+              SizedBox(
+                width: 112,
+                child: FintechCurrencyField(
+                  currencyCode: _to,
+                  compact: true,
+                  onChanged: (picked) {
                     setState(() => _to = picked);
-                    if (!context.mounted) return;
-                    _convert(context.read<AppProvider>());
-                  }
-                },
-                child: _CurrencyPill(code: _to, cs: cs),
+                    _convert(this.context.read<AppProvider>());
+                  },
+                ),
               ),
             ]),
+            if (displayResult != null && displayResult > 0) ...[
+              const SizedBox(height: 12),
+              SizedBox(
+                width: double.infinity,
+                child: FilledButton.tonalIcon(
+                  onPressed: () {
+                    Navigator.push(
+                      context,
+                      ExpensySlideUpRoute(
+                        builder: (_) => AddTransactionScreen(
+                          initialType: 'expense',
+                          initialAmount: displayResult,
+                          initialCurrency: _to,
+                        ),
+                      ),
+                    );
+                  },
+                  icon: const Icon(Icons.add_circle_outline_rounded, size: 18),
+                  label: Text(l10n.currency_converter_logExpense),
+                ),
+              ),
+            ],
             const SizedBox(height: 20),
 
             // ── Rate info ────────────────────────────────────────────
@@ -296,6 +322,17 @@ class _CurrencyConverterScreenState extends State<CurrencyConverterScreen> {
   );
 }
 
+  String _formatConverted(double value, String code) {
+    final decimals = currencyDecimals(code);
+    final raw = value.toStringAsFixed(decimals);
+    final parts = raw.split('.');
+    final intPart = parts[0].replaceAllMapped(
+      RegExp(r'(\d)(?=(\d{3})+(?!\d))'),
+      (m) => '${m[1]},',
+    );
+    return parts.length > 1 ? '$intPart.${parts[1]}' : intPart;
+  }
+
   String _rateAge(DateTime fetched, AppLocalizations l10n) {
     final diff = DateTime.now().difference(fetched);
     if (diff.inMinutes < 2) return l10n.currency_converter_rateAgeJustNow;
@@ -306,36 +343,6 @@ class _CurrencyConverterScreenState extends State<CurrencyConverterScreen> {
       return l10n.currency_converter_rateAgeHours(diff.inHours);
     }
     return l10n.currency_converter_rateAgeDays(diff.inDays);
-  }
-}
-
-// ── Currency pill ─────────────────────────────────────────────────────────────
-class _CurrencyPill extends StatelessWidget {
-  final String code;
-  final ColorScheme cs;
-  const _CurrencyPill({required this.code, required this.cs});
-  @override
-  Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
-      decoration: BoxDecoration(
-        color: cs.surfaceContainer.withValues(alpha: isDark ? 0.45 : 0.65),
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(
-          color: hairlineBorderColor(cs),
-        ),
-      ),
-      child: Row(mainAxisSize: MainAxisSize.min, children: [
-        Text(code,
-            style: TextStyle(
-                fontSize: 15,
-                fontWeight: FontWeight.w800,
-                color: cs.primary)),
-        const SizedBox(width: 4),
-        Icon(Icons.arrow_drop_down_rounded, size: 20, color: cs.primary),
-      ]),
-    );
   }
 }
 
@@ -383,7 +390,7 @@ class _QuickConversions extends StatelessWidget {
                     color: cs.onSurface.withValues(alpha: 0.5))),
             Text(
               converted != null
-                  ? '${info.symbol} ${converted.toStringAsFixed(2)}'
+                  ? '${info.symbol} ${converted.toStringAsFixed(currencyDecimals(code))}'
                   : '—',
               style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700),
             ),

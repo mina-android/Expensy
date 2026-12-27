@@ -1,15 +1,46 @@
 // lib/screens/app_lock_screen.dart
-// note: Biometric + 4-6 digit PIN lock gate with auto-lock timeout and PIN setup flow.
+// note: Biometric + 4-6 digit PIN lock gate with auto-lock timeout, persisted cooldown, and PIN setup flow.
+import 'dart:async';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 import '../providers/app_provider.dart';
 import '../services/app_lock_service.dart';
+import '../l10n/app_localizations.dart';
+import '../utils/service_localizations.dart';
 import '../theme/app_theme.dart';
 import '../utils/haptics.dart';
+import '../widgets/fintech_components.dart';
 
 class AppLockGate extends StatefulWidget {
   final Widget child;
   const AppLockGate({super.key, required this.child});
+
+  /// Tracks whether the app lock overlay is currently blocking the UI.
+  static final ValueNotifier<bool> lockNotifier = ValueNotifier<bool>(false);
+  static bool get isLocked => lockNotifier.value;
+
+  static final List<VoidCallback> _pendingUnlockActions = [];
+
+  /// Executes [action] immediately if unlocked, otherwise queues it to run
+  /// immediately after the user unlocks the app.
+  static void runWhenUnlocked(VoidCallback action) {
+    if (!isLocked) {
+      action();
+      return;
+    }
+    _pendingUnlockActions.add(action);
+  }
+
+  static void _flushPendingUnlockActions() {
+    if (_pendingUnlockActions.isEmpty) return;
+    final actions = List<VoidCallback>.from(_pendingUnlockActions);
+    _pendingUnlockActions.clear();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      for (final action in actions) {
+        action();
+      }
+    });
+  }
 
   @override
   State<AppLockGate> createState() => _AppLockGateState();
@@ -28,6 +59,7 @@ class _AppLockGateState extends State<AppLockGate> with WidgetsBindingObserver {
     if (app.settings.appLockEnabled) {
       _locked = true;
     }
+    AppLockGate.lockNotifier.value = _locked;
     AppLockService().setSecureFlag(
       app.settings.appLockEnabled && app.settings.privacyScreenEnabled,
     );
@@ -39,6 +71,15 @@ class _AppLockGateState extends State<AppLockGate> with WidgetsBindingObserver {
     super.dispose();
   }
 
+  void _setLocked(bool value) {
+    if (_locked == value && AppLockGate.lockNotifier.value == value) return;
+    setState(() => _locked = value);
+    AppLockGate.lockNotifier.value = value;
+    if (!value) {
+      AppLockGate._flushPendingUnlockActions();
+    }
+  }
+
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     final app = context.read<AppProvider>();
@@ -46,6 +87,7 @@ class _AppLockGateState extends State<AppLockGate> with WidgetsBindingObserver {
       if (_showPrivacyCurtain) {
         setState(() => _showPrivacyCurtain = false);
       }
+      if (_locked) _setLocked(false);
       return;
     }
 
@@ -64,7 +106,7 @@ class _AppLockGateState extends State<AppLockGate> with WidgetsBindingObserver {
       if (paused != null && !_locked) {
         final elapsed = DateTime.now().difference(paused).inSeconds;
         if (elapsed < 0 || elapsed >= app.settings.appLockTimeoutSeconds) {
-          setState(() => _locked = true);
+          _setLocked(true);
         }
       }
     }
@@ -78,33 +120,52 @@ class _AppLockGateState extends State<AppLockGate> with WidgetsBindingObserver {
     final privacy = context.select<AppProvider, bool>(
       (a) => a.settings.privacyScreenEnabled,
     );
-    if (enabled && _locked) {
-      return _AppLockOverlay(
-        onUnlocked: () {
-          if (mounted) setState(() => _locked = false);
-        },
-      );
+    final effectivelyLocked = enabled && _locked;
+    if (AppLockGate.lockNotifier.value != effectivelyLocked) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+        AppLockGate.lockNotifier.value = effectivelyLocked;
+        if (!effectivelyLocked) {
+          AppLockGate._flushPendingUnlockActions();
+        }
+      });
     }
     final showCurtain = enabled && privacy && _showPrivacyCurtain;
-    if (!showCurtain) return widget.child;
+    final obscured = effectivelyLocked || showCurtain;
 
     final cs = Theme.of(context).colorScheme;
     final amoled = isAmoledSurface(cs);
+
     return Stack(
       children: [
-        widget.child,
-        Positioned.fill(
-          child: ColoredBox(
-            color: amoled ? Colors.black : cs.surface,
-            child: Center(
-              child: Icon(
-                Icons.lock_rounded,
-                size: 48,
-                color: cs.primary.withValues(alpha: 0.7),
+        ExcludeFocus(
+          excluding: obscured,
+          child: ExcludeSemantics(
+            excluding: obscured,
+            child: widget.child,
+          ),
+        ),
+        if (effectivelyLocked)
+          Positioned.fill(
+            child: _AppLockOverlay(
+              onUnlocked: () {
+                if (mounted) _setLocked(false);
+              },
+            ),
+          ),
+        if (showCurtain)
+          Positioned.fill(
+            child: ColoredBox(
+              color: amoled ? Colors.black : cs.surface,
+              child: Center(
+                child: Icon(
+                  Icons.lock_rounded,
+                  size: 48,
+                  color: cs.primary.withValues(alpha: 0.7),
+                ),
               ),
             ),
           ),
-        ),
       ],
     );
   }
@@ -123,12 +184,61 @@ class _AppLockOverlayState extends State<_AppLockOverlay> {
   String _pin = '';
   bool _canBio = false;
   bool _error = false;
+  bool _verifying = false;
   int _failedAttempts = 0;
+  int _lockoutSeconds = 0;
+  Timer? _cooldownTimer;
+
+  /// Localizations for this overlay; falls back to the service-level
+  /// localizations if the overlay is ever mounted above `Localizations`.
+  AppLocalizations get _l10n =>
+      AppLocalizations.of(context) ?? ServiceLocalizations.current;
 
   @override
   void initState() {
     super.initState();
-    _initBio();
+    _initStateAsync();
+  }
+
+  @override
+  void dispose() {
+    _cooldownTimer?.cancel();
+    super.dispose();
+  }
+
+  Future<void> _initStateAsync() async {
+    final attempts = await _lockService.getFailedAttempts();
+    final remaining = await _lockService.getLockoutRemainingSeconds();
+    if (!mounted) return;
+    setState(() {
+      _failedAttempts = attempts;
+      _lockoutSeconds = remaining;
+      _error = attempts > 0 && remaining > 0;
+    });
+    if (remaining > 0) {
+      _startCooldownTimer();
+    }
+    await _initBio();
+  }
+
+  void _startCooldownTimer() {
+    _cooldownTimer?.cancel();
+    _cooldownTimer = Timer.periodic(const Duration(seconds: 1), (timer) async {
+      final rem = await _lockService.getLockoutRemainingSeconds();
+      if (!mounted) {
+        timer.cancel();
+        return;
+      }
+      if (rem <= 0) {
+        timer.cancel();
+        setState(() {
+          _lockoutSeconds = 0;
+          _error = false;
+        });
+      } else {
+        setState(() => _lockoutSeconds = rem);
+      }
+    });
   }
 
   Future<void> _initBio() async {
@@ -137,25 +247,29 @@ class _AppLockOverlayState extends State<_AppLockOverlay> {
     final can = await _lockService.canUseBiometrics();
     if (!mounted) return;
     setState(() => _canBio = can);
-    if (can) {
+    if (can && _lockoutSeconds <= 0) {
       _tryBiometric();
     }
   }
 
   Future<void> _tryBiometric() async {
+    if (_verifying || _lockoutSeconds > 0) return;
+    final l10n = _l10n;
     final ok = await _lockService.authenticateBiometric(
-      title: 'Unlock Expensy',
-      subtitle: 'Use biometrics to access your finances',
-      cancelLabel: 'Use PIN',
+      title: l10n.appLock_unlockTitle,
+      subtitle: l10n.appLock_biometricSubtitle,
+      cancelLabel: l10n.appLock_usePin,
     );
     if (ok && mounted) {
+      await _lockService.resetFailedAttempts();
+      if (!mounted) return;
       AppHaptics.tap(context, HapticStrength.medium);
       widget.onUnlocked();
     }
   }
 
   void _onDigit(String d) {
-    if (_pin.length >= 6) return;
+    if (_verifying || _lockoutSeconds > 0 || _pin.length >= 6) return;
     AppHaptics.tap(context, HapticStrength.light);
     setState(() {
       _error = false;
@@ -167,40 +281,69 @@ class _AppLockOverlayState extends State<_AppLockOverlay> {
   }
 
   Future<void> _autoCheckPin() async {
+    if (_verifying || _lockoutSeconds > 0) return;
     final candidate = _pin;
-    final ok = await _lockService.verifyPin(candidate);
+    setState(() => _verifying = true);
+    bool ok = false;
+    try {
+      ok = await _lockService.verifyPin(candidate);
+    } finally {
+      if (mounted) {
+        setState(() => _verifying = false);
+      }
+    }
     if (!mounted || _pin != candidate) return;
     if (ok) {
+      await _lockService.resetFailedAttempts();
+      if (!mounted) return;
       AppHaptics.tap(context, HapticStrength.medium);
       widget.onUnlocked();
     } else if (candidate.length == 6) {
-      _markError();
+      await _recordFailure();
     }
   }
 
   Future<void> _submitPin() async {
-    if (_pin.length < 4) return;
-    final ok = await _lockService.verifyPin(_pin);
+    if (_verifying || _lockoutSeconds > 0 || _pin.length < 4) return;
+    final candidate = _pin;
+    setState(() => _verifying = true);
+    bool ok = false;
+    try {
+      ok = await _lockService.verifyPin(candidate);
+    } finally {
+      if (mounted) {
+        setState(() => _verifying = false);
+      }
+    }
     if (!mounted) return;
     if (ok) {
+      await _lockService.resetFailedAttempts();
+      if (!mounted) return;
       AppHaptics.tap(context, HapticStrength.medium);
       widget.onUnlocked();
     } else {
-      _markError();
+      await _recordFailure();
     }
   }
 
-  void _markError() {
+  Future<void> _recordFailure() async {
+    final remaining = await _lockService.recordFailedAttempt();
+    final attempts = await _lockService.getFailedAttempts();
+    if (!mounted) return;
     AppHaptics.tap(context, HapticStrength.heavy);
     setState(() {
       _error = true;
-      _failedAttempts++;
+      _failedAttempts = attempts;
+      _lockoutSeconds = remaining;
       _pin = '';
     });
+    if (remaining > 0) {
+      _startCooldownTimer();
+    }
   }
 
   void _onBackspace() {
-    if (_pin.isEmpty) return;
+    if (_verifying || _lockoutSeconds > 0 || _pin.isEmpty) return;
     AppHaptics.tap(context, HapticStrength.light);
     setState(() {
       _error = false;
@@ -212,128 +355,167 @@ class _AppLockOverlayState extends State<_AppLockOverlay> {
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
     final amoled = isAmoledSurface(cs);
+    final danger = dangerColor(cs.brightness);
+    final lockedOut = _lockoutSeconds > 0;
+    final canSubmit = _pin.length >= 4 && !lockedOut && !_verifying;
 
-    return Scaffold(
-      backgroundColor: amoled ? Colors.black : cs.surface,
-      body: SafeArea(
-        child: Column(
-          children: [
-            const Spacer(flex: 2),
-            Container(
-              width: 72,
-              height: 72,
-              decoration: BoxDecoration(
-                color: cs.primary.withValues(alpha: 0.14),
-                shape: BoxShape.circle,
+    return PopScope(
+      canPop: false,
+      child: Scaffold(
+        backgroundColor: amoled ? Colors.black : cs.surface,
+        body: SafeArea(
+          child: Column(
+            children: [
+              const Spacer(flex: 2),
+              Container(
+                width: 72,
+                height: 72,
+                decoration: BoxDecoration(
+                  color: cs.primary.withValues(alpha: 0.14),
+                  shape: BoxShape.circle,
+                ),
+                child: Icon(Icons.lock_rounded, size: 34, color: cs.primary),
               ),
-              child: Icon(Icons.lock_rounded, size: 34, color: cs.primary),
-            ),
-            const SizedBox(height: 18),
-            Text(
-              'Expensy is Locked',
-              style: Theme.of(context).textTheme.headlineSmall?.copyWith(
-                    fontWeight: FontWeight.w800,
-                  ),
-            ),
-            const SizedBox(height: 6),
-            Text(
-              _error
-                  ? 'Incorrect PIN ($_failedAttempts failed attempt${_failedAttempts == 1 ? '' : 's'})'
-                  : 'Enter your PIN to continue',
-              style: TextStyle(
-                color: _error
-                    ? kDangerColor
-                    : cs.onSurface.withValues(alpha: 0.6),
-                fontWeight: _error ? FontWeight.w600 : FontWeight.w400,
-              ),
-            ),
-            const SizedBox(height: 28),
-            Row(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: List.generate(6, (i) {
-                final filled = i < _pin.length;
-                return AnimatedContainer(
-                  duration: const Duration(milliseconds: 120),
-                  margin: const EdgeInsets.symmetric(horizontal: 8),
-                  width: filled ? 15 : 13,
-                  height: filled ? 15 : 13,
-                  decoration: BoxDecoration(
-                    shape: BoxShape.circle,
-                    color: filled
-                        ? (_error ? kDangerColor : cs.primary)
-                        : Colors.transparent,
-                    border: Border.all(
-                      color: _error
-                          ? kDangerColor
-                          : (filled
-                              ? cs.primary
-                              : cs.onSurface.withValues(alpha: 0.3)),
-                      width: 2,
+              const SizedBox(height: 18),
+              Text(
+                _l10n.appLock_lockedTitle,
+                style: Theme.of(context).textTheme.headlineSmall?.copyWith(
+                      fontWeight: FontWeight.w800,
                     ),
-                  ),
-                );
-              }),
-            ),
-            const Spacer(flex: 2),
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 36),
-              child: Column(
-                children: [
-                  _pinRow(['1', '2', '3']),
-                  const SizedBox(height: 14),
-                  _pinRow(['4', '5', '6']),
-                  const SizedBox(height: 14),
-                  _pinRow(['7', '8', '9']),
-                  const SizedBox(height: 14),
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-                    children: [
-                      _actionKey(
-                        icon: _canBio
-                            ? Icons.fingerprint_rounded
-                            : Icons.check_rounded,
-                        onTap: _canBio ? _tryBiometric : _submitPin,
-                        color: cs.primary,
-                      ),
-                      _digitKey('0'),
-                      _actionKey(
-                        icon: Icons.backspace_outlined,
-                        onTap: _onBackspace,
-                      ),
-                    ],
-                  ),
-                ],
               ),
-            ),
-            const SizedBox(height: 36),
-          ],
+              const SizedBox(height: 6),
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 24),
+                child: Text(
+                  lockedOut
+                      ? _l10n.appLock_tooManyAttempts(_lockoutSeconds)
+                      : (_error
+                          ? _l10n.appLock_incorrectPinAttempts(_failedAttempts)
+                          : _l10n.appLock_enterPinToContinue),
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                    color: (lockedOut || _error)
+                        ? danger
+                        : cs.onSurface.withValues(alpha: 0.6),
+                    fontWeight:
+                        (lockedOut || _error) ? FontWeight.w600 : FontWeight.w400,
+                  ),
+                ),
+              ),
+              const SizedBox(height: 28),
+              Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: List.generate(6, (i) {
+                  final filled = i < _pin.length;
+                  return AnimatedContainer(
+                    duration: const Duration(milliseconds: 120),
+                    margin: const EdgeInsets.symmetric(horizontal: 8),
+                    width: filled ? 15 : 13,
+                    height: filled ? 15 : 13,
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      color: filled
+                          ? (_error ? danger : cs.primary)
+                          : Colors.transparent,
+                      border: Border.all(
+                        color: (lockedOut || _error)
+                            ? danger
+                            : (filled
+                                ? cs.primary
+                                : cs.onSurface.withValues(alpha: 0.3)),
+                        width: 2,
+                      ),
+                    ),
+                  );
+                }),
+              ),
+              if (_canBio) ...[
+                const SizedBox(height: 20),
+                TextButton.icon(
+                  onPressed: (lockedOut || _verifying) ? null : _tryBiometric,
+                  icon: const Icon(Icons.fingerprint_rounded, size: 20),
+                  label: Text(_l10n.appLock_useBiometrics),
+                ),
+              ],
+              const Spacer(flex: 2),
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 36),
+                child: Column(
+                  children: [
+                    _pinRow(['1', '2', '3'], disabled: lockedOut || _verifying),
+                    const SizedBox(height: 14),
+                    _pinRow(['4', '5', '6'], disabled: lockedOut || _verifying),
+                    const SizedBox(height: 14),
+                    _pinRow(['7', '8', '9'], disabled: lockedOut || _verifying),
+                    const SizedBox(height: 14),
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+                      children: [
+                        _actionKey(
+                          icon: Icons.check_rounded,
+                          semanticLabel: _l10n.appLock_submitPin,
+                          onTap: canSubmit ? _submitPin : null,
+                          color: canSubmit
+                              ? cs.primary
+                              : cs.onSurface.withValues(alpha: 0.25),
+                        ),
+                        _digitKey('0', disabled: lockedOut || _verifying),
+                        _actionKey(
+                          icon: Icons.backspace_outlined,
+                          semanticLabel: _l10n.appLock_deleteLastDigit,
+                          onTap: (lockedOut || _verifying || _pin.isEmpty)
+                              ? null
+                              : _onBackspace,
+                          color: (lockedOut || _verifying || _pin.isEmpty)
+                              ? cs.onSurface.withValues(alpha: 0.25)
+                              : cs.onSurface,
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 36),
+            ],
+          ),
         ),
       ),
     );
   }
 
-  Widget _pinRow(List<String> digits) => Row(
+  Widget _pinRow(List<String> digits, {required bool disabled}) => Row(
         mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-        children: digits.map(_digitKey).toList(),
+        children: digits.map((d) => _digitKey(d, disabled: disabled)).toList(),
       );
 
-  Widget _digitKey(String d) {
+  Widget _digitKey(String d, {required bool disabled}) {
     final cs = Theme.of(context).colorScheme;
-    return Material(
-      color: cs.surfaceContainerHigh.withValues(
-        alpha: isAmoledSurface(cs) ? 0.55 : 0.75,
-      ),
-      shape: const CircleBorder(),
-      child: InkWell(
-        customBorder: const CircleBorder(),
-        onTap: () => _onDigit(d),
-        child: SizedBox(
-          width: 72,
-          height: 72,
-          child: Center(
-            child: Text(
-              d,
-              style: const TextStyle(fontSize: 24, fontWeight: FontWeight.w700),
+    return Semantics(
+      button: true,
+      enabled: !disabled,
+      label: d,
+      child: Material(
+        color: cs.surfaceContainerHigh.withValues(
+          alpha: isAmoledSurface(cs) ? 0.55 : 0.75,
+        ),
+        shape: const CircleBorder(),
+        child: InkWell(
+          customBorder: const CircleBorder(),
+          onTap: disabled ? null : () => _onDigit(d),
+          child: SizedBox(
+            width: 72,
+            height: 72,
+            child: Center(
+              child: Text(
+                d,
+                style: TextStyle(
+                  fontSize: 24,
+                  fontWeight: FontWeight.w700,
+                  color: disabled
+                      ? cs.onSurface.withValues(alpha: 0.35)
+                      : cs.onSurface,
+                ),
+              ),
             ),
           ),
         ),
@@ -343,21 +525,27 @@ class _AppLockOverlayState extends State<_AppLockOverlay> {
 
   Widget _actionKey({
     required IconData icon,
-    required VoidCallback onTap,
+    required String semanticLabel,
+    required VoidCallback? onTap,
     Color? color,
   }) {
     final cs = Theme.of(context).colorScheme;
-    return Material(
-      color: Colors.transparent,
-      shape: const CircleBorder(),
-      child: InkWell(
-        customBorder: const CircleBorder(),
-        onTap: onTap,
-        child: SizedBox(
-          width: 72,
-          height: 72,
-          child: Center(
-            child: Icon(icon, size: 28, color: color ?? cs.onSurface),
+    return Semantics(
+      button: true,
+      enabled: onTap != null,
+      label: semanticLabel,
+      child: Material(
+        color: Colors.transparent,
+        shape: const CircleBorder(),
+        child: InkWell(
+          customBorder: const CircleBorder(),
+          onTap: onTap,
+          child: SizedBox(
+            width: 72,
+            height: 72,
+            child: Center(
+              child: Icon(icon, size: 28, color: color ?? cs.onSurface),
+            ),
           ),
         ),
       ),
@@ -367,6 +555,7 @@ class _AppLockOverlayState extends State<_AppLockOverlay> {
 
 /// Prompts user to create & confirm a 4–6 digit PIN.
 Future<String?> showSetupPinDialog(BuildContext context) async {
+  final l10n = AppLocalizations.of(context) ?? ServiceLocalizations.current;
   final ctrl1 = TextEditingController();
   final ctrl2 = TextEditingController();
   String? error;
@@ -374,16 +563,9 @@ Future<String?> showSetupPinDialog(BuildContext context) async {
     context: context,
     builder: (ctx) => StatefulBuilder(
       builder: (ctx, setState) {
-        final cs = Theme.of(ctx).colorScheme;
-        return AlertDialog(
-          backgroundColor: popupSurfaceColor(cs),
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(24),
-            side: popupBorderSide(cs),
-          ),
-          title: const Text('Set App Lock PIN',
-              style: TextStyle(fontWeight: FontWeight.w800)),
-          content: Column(
+        return FintechDialog(
+          title: l10n.appLock_setPinTitle,
+          body: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
               TextField(
@@ -391,8 +573,8 @@ Future<String?> showSetupPinDialog(BuildContext context) async {
                 keyboardType: TextInputType.number,
                 obscureText: true,
                 maxLength: 6,
-                decoration: const InputDecoration(
-                  labelText: 'New PIN (4–6 digits)',
+                decoration: InputDecoration(
+                  labelText: l10n.appLock_newPinLabel,
                   counterText: '',
                 ),
               ),
@@ -403,7 +585,7 @@ Future<String?> showSetupPinDialog(BuildContext context) async {
                 obscureText: true,
                 maxLength: 6,
                 decoration: InputDecoration(
-                  labelText: 'Confirm PIN',
+                  labelText: l10n.appLock_confirmPinLabel,
                   counterText: '',
                   errorText: error,
                 ),
@@ -413,23 +595,23 @@ Future<String?> showSetupPinDialog(BuildContext context) async {
           actions: [
             TextButton(
               onPressed: () => Navigator.pop(ctx),
-              child: const Text('Cancel'),
+              child: Text(l10n.settings_cancel),
             ),
             FilledButton(
               onPressed: () {
                 final p1 = ctrl1.text.trim();
                 final p2 = ctrl2.text.trim();
-                if (p1.length < 4 || p1.length > 6 || int.tryParse(p1) == null) {
-                  setState(() => error = 'PIN must be 4–6 digits');
+                if (!RegExp(r'^\d{4,6}$').hasMatch(p1)) {
+                  setState(() => error = l10n.appLock_pinLengthError);
                   return;
                 }
                 if (p1 != p2) {
-                  setState(() => error = 'PINs do not match');
+                  setState(() => error = l10n.appLock_pinMismatchError);
                   return;
                 }
                 Navigator.pop(ctx, p1);
               },
-              child: const Text('Save PIN'),
+              child: Text(l10n.appLock_savePin),
             ),
           ],
         );

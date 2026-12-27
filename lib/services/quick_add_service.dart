@@ -29,11 +29,13 @@ class QuickAddService {
   Stream<String?>? _routeStream;
 
   /// Reads the route extra (if any) the app was cold-started with.
-  /// Returns null if the app wasn't launched from the widget.
+  /// Returns null if the app wasn't launched from the widget or in headless tests.
   Future<String?> getInitialRoute() async {
     try {
       return await _methodChannel.invokeMethod<String>('getInitialRoute');
     } on PlatformException {
+      return null;
+    } on MissingPluginException {
       return null;
     }
   }

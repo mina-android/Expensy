@@ -28,30 +28,43 @@ class _ExportScreenState extends State<ExportScreen> {
   DateTime _from = DateTime.now().subtract(const Duration(days: 30));
   DateTime _to = DateTime.now();
   ExportFormat _selectedFormat = ExportFormat.excel;
+  String? _filterAccountId;
+  String? _filterCategoryId;
+  String? _filterType; // null = all, 'income', 'expense'
   bool _busy = false;
   String? _ok;
   String? _err;
 
   // Helper method `_pickFrom`: handles user action or computes derived UI state.
   Future<void> _pickFrom() async {
+    final first = DateTime(2000);
+    final last = _to;
+    final initial = _from.isBefore(first)
+        ? first
+        : (_from.isAfter(last) ? last : _from);
     final p = await showDatePicker(
       context: context,
-      initialDate: _from,
-      firstDate: DateTime(2000),
-      lastDate: _to,
+      initialDate: initial,
+      firstDate: first,
+      lastDate: last,
     );
-    if (p != null) setState(() => _from = p);
+    if (p != null && mounted) setState(() => _from = p);
   }
 
   // Helper method `_pickTo`: handles user action or computes derived UI state.
   Future<void> _pickTo() async {
+    final first = _from;
+    final last = DateTime.now().add(const Duration(days: 3650));
+    final initial = _to.isBefore(first)
+        ? first
+        : (_to.isAfter(last) ? last : _to);
     final p = await showDatePicker(
       context: context,
-      initialDate: _to,
-      firstDate: _from,
-      lastDate: DateTime.now(),
+      initialDate: initial,
+      firstDate: first,
+      lastDate: last,
     );
-    if (p != null) setState(() => _to = p);
+    if (p != null && mounted) setState(() => _to = p);
   }
 
   // Helper method `_exportExcel`: handles user action or computes derived UI state.
@@ -68,6 +81,9 @@ class _ExportScreenState extends State<ExportScreen> {
             from: _from,
             to: _to,
             dialogTitle: l10n.export_exportAsExcel,
+            accountId: _filterAccountId,
+            categoryId: _filterCategoryId,
+            type: _filterType,
           );
       if (!mounted) return;
       if (path != null) {
@@ -92,7 +108,10 @@ class _ExportScreenState extends State<ExportScreen> {
       final path = await context.read<AppProvider>().exportTransactionsCsv(
             from: _from,
             to: _to,
-            dialogTitle: 'Export as CSV',
+            dialogTitle: l10n.export_asCsv,
+            accountId: _filterAccountId,
+            categoryId: _filterCategoryId,
+            type: _filterType,
           );
       if (!mounted) return;
       if (path != null) {
@@ -121,6 +140,9 @@ class _ExportScreenState extends State<ExportScreen> {
         from: _from,
         to: _to,
         l10n: l10n,
+        accountId: _filterAccountId,
+        categoryId: _filterCategoryId,
+        type: _filterType,
       );
       if (!mounted) return;
       if (path != null) {
@@ -137,6 +159,11 @@ class _ExportScreenState extends State<ExportScreen> {
 
   // Helper method `_printPdf`: handles user action or computes derived UI state.
   Future<void> _printPdf(AppLocalizations l10n) async {
+    if (_busy) return;
+    setState(() {
+      _busy = true;
+      _err = null;
+    });
     try {
       AppHaptics.tap(context, HapticStrength.light);
       final app = context.read<AppProvider>();
@@ -145,15 +172,25 @@ class _ExportScreenState extends State<ExportScreen> {
         from: _from,
         to: _to,
         l10n: l10n,
+        accountId: _filterAccountId,
+        categoryId: _filterCategoryId,
+        type: _filterType,
       );
     } catch (e) {
       if (!mounted) return;
       setState(() => _err = e.toString());
+    } finally {
+      if (mounted) setState(() => _busy = false);
     }
   }
 
   // Helper method `_sharePdf`: handles user action or computes derived UI state.
   Future<void> _sharePdf(AppLocalizations l10n) async {
+    if (_busy) return;
+    setState(() {
+      _busy = true;
+      _err = null;
+    });
     try {
       AppHaptics.tap(context, HapticStrength.light);
       final app = context.read<AppProvider>();
@@ -162,10 +199,15 @@ class _ExportScreenState extends State<ExportScreen> {
         from: _from,
         to: _to,
         l10n: l10n,
+        accountId: _filterAccountId,
+        categoryId: _filterCategoryId,
+        type: _filterType,
       );
     } catch (e) {
       if (!mounted) return;
       setState(() => _err = e.toString());
+    } finally {
+      if (mounted) setState(() => _busy = false);
     }
   }
 
@@ -175,14 +217,20 @@ class _ExportScreenState extends State<ExportScreen> {
     final l10n = AppLocalizations.of(context)!;
     final app = context.watch<AppProvider>();
     final cs = Theme.of(context).colorScheme;
-    final start = DateTime(_from.year, _from.month, _from.day);
-    final end = DateTime(_to.year, _to.month, _to.day, 23, 59, 59);
-    final count = app.transactions
-        .where((t) => !t.date.isBefore(start) && !t.date.isAfter(end))
-        .length;
+    final count = app.countFilteredExportTransactions(
+      from: _from,
+      to: _to,
+      accountId: _filterAccountId,
+      categoryId: _filterCategoryId,
+      type: _filterType,
+    );
 
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final isPdf = _selectedFormat == ExportFormat.pdf;
+    final isCsv = _selectedFormat == ExportFormat.csv;
+    final userCats = app.userCategories
+        .where((c) => !c.isSubcategory && (_filterType == null || c.type == _filterType))
+        .toList();
 
     // Render Scaffold layout container.
     return Scaffold(
@@ -222,10 +270,10 @@ class _ExportScreenState extends State<ExportScreen> {
                   icon: Icons.picture_as_pdf_outlined,
                   label: l10n.export_formatPdfOption,
                 ),
-                const FintechSegmentItem<ExportFormat>(
+                FintechSegmentItem<ExportFormat>(
                   value: ExportFormat.csv,
                   icon: Icons.description_outlined,
-                  label: 'CSV',
+                  label: l10n.export_formatCsvOption,
                 ),
               ],
             ),
@@ -267,6 +315,122 @@ class _ExportScreenState extends State<ExportScreen> {
             ),
             const SizedBox(height: 18),
 
+            // ── Optional Scope Filters ──────────────────────────────────────
+            Text(
+              l10n.export_typeHeader,
+              style: Theme.of(context)
+                  .textTheme
+                  .labelMedium
+                  ?.copyWith(letterSpacing: 1),
+            ),
+            const SizedBox(height: 8),
+            SizedBox(
+              height: 34,
+              child: ListView(
+                scrollDirection: Axis.horizontal,
+                children: [
+                  FilterPill(
+                    label: l10n.transactions_all,
+                    selected: _filterType == null,
+                    color: cs.primary,
+                    onTap: () => setState(() {
+                      _filterType = null;
+                      _filterCategoryId = null;
+                    }),
+                  ),
+                  const SizedBox(width: 8),
+                  FilterPill(
+                    label: l10n.add_transaction_expense,
+                    selected: _filterType == 'expense',
+                    color: dangerColor(Theme.of(context).brightness),
+                    onTap: () => setState(() {
+                      _filterType = 'expense';
+                      _filterCategoryId = null;
+                    }),
+                  ),
+                  const SizedBox(width: 8),
+                  FilterPill(
+                    label: l10n.add_transaction_income,
+                    selected: _filterType == 'income',
+                    color: successColor(Theme.of(context).brightness),
+                    onTap: () => setState(() {
+                      _filterType = 'income';
+                      _filterCategoryId = null;
+                    }),
+                  ),
+                ],
+              ),
+            ),
+            if (app.accounts.isNotEmpty) ...[
+              const SizedBox(height: 14),
+              Text(
+                l10n.add_transaction_account.toUpperCase(),
+                style: Theme.of(context)
+                    .textTheme
+                    .labelMedium
+                    ?.copyWith(letterSpacing: 1),
+              ),
+              const SizedBox(height: 8),
+              SizedBox(
+                height: 34,
+                child: ListView(
+                  scrollDirection: Axis.horizontal,
+                  children: [
+                    FilterPill(
+                      label: l10n.statistics_allAccounts,
+                      selected: _filterAccountId == null,
+                      color: cs.primary,
+                      onTap: () => setState(() => _filterAccountId = null),
+                    ),
+                    ...app.accounts.map((a) => Padding(
+                          padding: const EdgeInsetsDirectional.only(start: 8),
+                          child: FilterPill(
+                            label: a.name,
+                            selected: _filterAccountId == a.id,
+                            color: Color(a.colorValue),
+                            onTap: () => setState(() => _filterAccountId = a.id),
+                          ),
+                        )),
+                  ],
+                ),
+              ),
+            ],
+            if (userCats.isNotEmpty) ...[
+              const SizedBox(height: 14),
+              Text(
+                l10n.add_transaction_category.toUpperCase(),
+                style: Theme.of(context)
+                    .textTheme
+                    .labelMedium
+                    ?.copyWith(letterSpacing: 1),
+              ),
+              const SizedBox(height: 8),
+              SizedBox(
+                height: 34,
+                child: ListView(
+                  scrollDirection: Axis.horizontal,
+                  children: [
+                    FilterPill(
+                      label: l10n.transactions_all,
+                      selected: _filterCategoryId == null,
+                      color: cs.primary,
+                      onTap: () => setState(() => _filterCategoryId = null),
+                    ),
+                    ...userCats.map((c) => Padding(
+                          padding: const EdgeInsetsDirectional.only(start: 8),
+                          child: FilterPill(
+                            label: app.localizedCategoryName(c, l10n),
+                            selected: _filterCategoryId == c.id,
+                            color: Color(c.colorValue),
+                            onTap: () => setState(() => _filterCategoryId = c.id),
+                          ),
+                        )),
+                  ],
+                ),
+              ),
+            ],
+            const SizedBox(height: 18),
+
             // ── Summary Box ─────────────────────────────────────────────────
             Container(
               padding: const EdgeInsets.all(16),
@@ -274,7 +438,7 @@ class _ExportScreenState extends State<ExportScreen> {
                 color: cs.surfaceContainer.withValues(alpha: isDark ? 0.45 : 0.65),
                 borderRadius: BorderRadius.circular(20),
                 border: Border.all(
-                  color: isDark ? Colors.white.withValues(alpha: 0.08) : Colors.black.withValues(alpha: 0.05),
+                  color: hairlineBorderColor(cs),
                 ),
               ),
               child: Row(
@@ -282,7 +446,7 @@ class _ExportScreenState extends State<ExportScreen> {
                   Icon(
                     isPdf
                         ? Icons.picture_as_pdf_rounded
-                        : (_selectedFormat == ExportFormat.csv
+                        : (isCsv
                             ? Icons.description_outlined
                             : Icons.table_chart_outlined),
                     color: cs.primary,
@@ -303,7 +467,9 @@ class _ExportScreenState extends State<ExportScreen> {
                         Text(
                           isPdf
                               ? l10n.export_formatPdf
-                              : l10n.export_formatExcelXlsx,
+                              : (isCsv
+                                  ? l10n.export_formatCsv
+                                  : l10n.export_formatExcelXlsx),
                           style: TextStyle(
                             fontSize: 12,
                             color: cs.onSurface.withValues(alpha: 0.6),
@@ -315,6 +481,19 @@ class _ExportScreenState extends State<ExportScreen> {
                 ],
               ),
             ),
+            if (isCsv) ...[
+              const SizedBox(height: 10),
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 4),
+                child: Text(
+                  l10n.export_csvRoundTripNote,
+                  style: TextStyle(
+                    fontSize: 12,
+                    color: cs.onSurface.withValues(alpha: 0.65),
+                  ),
+                ),
+              ),
+            ],
             const SizedBox(height: 16),
 
             if (_ok != null) _Banner(ok: true, msg: l10n.export_saved(_ok!)),
@@ -336,12 +515,12 @@ class _ExportScreenState extends State<ExportScreen> {
                       }
                     },
               icon: _busy
-                  ? const SizedBox(
+                  ? SizedBox(
                       width: 18,
                       height: 18,
                       child: CircularProgressIndicator(
                         strokeWidth: 2,
-                        color: Colors.white,
+                        color: cs.onPrimary,
                       ),
                     )
                   : Icon(
@@ -359,14 +538,11 @@ class _ExportScreenState extends State<ExportScreen> {
                     : (_selectedFormat == ExportFormat.pdf
                         ? l10n.export_exportAsPdf
                         : (_selectedFormat == ExportFormat.csv
-                            ? 'Export as CSV (.csv)'
+                            ? l10n.export_asCsvLabel
                             : l10n.export_exportAsExcel)),
               ),
               style: FilledButton.styleFrom(
-                minimumSize: const Size.fromHeight(52),
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(28),
-                ),
+                minimumSize: const Size.fromHeight(48),
               ),
             ),
 
@@ -381,9 +557,6 @@ class _ExportScreenState extends State<ExportScreen> {
                       label: Text(l10n.export_pdfPrint),
                       style: OutlinedButton.styleFrom(
                         minimumSize: const Size.fromHeight(48),
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(24),
-                        ),
                       ),
                     ),
                   ),
@@ -395,9 +568,6 @@ class _ExportScreenState extends State<ExportScreen> {
                       label: Text(l10n.export_pdfShare),
                       style: OutlinedButton.styleFrom(
                         minimumSize: const Size.fromHeight(48),
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(24),
-                        ),
                       ),
                     ),
                   ),
@@ -429,34 +599,36 @@ class _DateCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    return GestureDetector(
-      onTap: onTap,
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-        decoration: BoxDecoration(
-          color: cs.surfaceContainer.withValues(alpha: isDark ? 0.35 : 0.55),
-          borderRadius: BorderRadius.circular(16),
-          border: Border.all(
-            color: isDark ? Colors.white.withValues(alpha: 0.08) : Colors.black.withValues(alpha: 0.05),
-          ),
-        ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              label,
-              style: TextStyle(
-                fontSize: 11,
-                fontWeight: FontWeight.w600,
-                color: cs.onSurface.withValues(alpha: 0.55),
+    return Material(
+      color: cs.surfaceContainer.withValues(alpha: isDark ? 0.35 : 0.55),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(16),
+        side: BorderSide(color: hairlineBorderColor(cs)),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        borderRadius: BorderRadius.circular(16),
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                label,
+                style: TextStyle(
+                  fontSize: 11,
+                  fontWeight: FontWeight.w600,
+                  color: cs.onSurface.withValues(alpha: 0.55),
+                ),
               ),
-            ),
-            const SizedBox(height: 4),
-            Text(
-              '${date.day}/${date.month}/${date.year}',
-              style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 14),
-            ),
-          ],
+              const SizedBox(height: 4),
+              Text(
+                formatAppDate(date),
+                style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 14),
+              ),
+            ],
+          ),
         ),
       ),
     );
@@ -473,8 +645,9 @@ class _Banner extends StatelessWidget {
   @override
   // Builds the widget subtree using theme-adaptive colors and localization.
   Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    final color = ok ? kSuccessColor : kDangerColor;
+    final brightness = Theme.of(context).brightness;
+    final isDark = brightness == Brightness.dark;
+    final color = ok ? successColor(brightness) : dangerColor(brightness);
     // Render Container layout container.
     return Container(
       margin: const EdgeInsets.only(bottom: 12),

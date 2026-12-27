@@ -3,7 +3,6 @@
 // Follows Material 3 and AMOLED surface conventions via popupSurfaceColor(cs) and semantic constants.
 // lib/screens/budget_screen.dart
 import 'package:material_ui/material_ui.dart';
-import 'package:intl/intl.dart';
 import '../l10n/app_localizations.dart';
 import 'package:provider/provider.dart';
 import '../providers/app_provider.dart';
@@ -47,51 +46,40 @@ class _BudgetScreenState extends State<BudgetScreen> {
     final l10n = AppLocalizations.of(context)!;
     final app = context.watch<AppProvider>();
     final cs  = Theme.of(context).colorScheme;
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    final tabRose = isDark ? const Color(0xFFF06292) : const Color(0xFFD81B60);
+    final brightness = Theme.of(context).brightness;
+    final hide = app.settings.hideBalance;
+    final tabRose = tabAccentColor(4, brightness);
+    final success = successColor(brightness);
+    final danger = dangerColor(brightness);
+    final warning = warningColor(brightness);
     final cur = app.settings.currency;
 
-    final overCount = app.budgets.where(app.budgetExceeded).length;
     final nonOverlap = app.nonOverlappingBudgets;
-    final totalBudgeted = nonOverlap.fold(0.0, (s, b) => s + app.budgetEffectiveAllowance(b));
-    final totalSpent    = nonOverlap.fold(0.0, (s, b) => s + app.budgetSpent(b));
+    final overCount = app.budgets.where((b) => app.budgetStats(b).exceeded).length;
+    double totalBudgeted = 0.0;
+    double totalSpent = 0.0;
+    double totalMonthlyBudgets = 0.0;
+    for (final b in nonOverlap) {
+      final st = app.budgetStats(b);
+      totalBudgeted += st.effectiveAllowance;
+      totalSpent += st.spent;
+      totalMonthlyBudgets += b.period == 'weekly'
+          ? st.effectiveAllowance * 52.0 / 12.0
+          : st.effectiveAllowance;
+    }
     final overallPacing = app.overallMonthlyBudgetPacing();
 
-    // Calculate total monthly recurring income in main currency
+    // Calculate total monthly recurring income in main currency (excluding ended & paused)
     final recurringIncomes = app.recurring.where((r) =>
         !r.isTransfer &&
         r.paymentType == 'income' &&
-        !(r.isInstallment && r.isInstallmentEnded));
+        !r.isEnded &&
+        !r.isPaused &&
+        !r.isInstallmentEnded);
     double totalMonthlyIncome = 0.0;
     for (final r in recurringIncomes) {
-      final amountInMain = app.convertToMain(r.amount, app.accountById(r.accountId)?.currency ?? cur);
-      double multiplier = 1.0;
-      switch (r.freqUnit) {
-        case 'days':
-          multiplier = 30.0 / r.freqVal;
-          break;
-        case 'weeks':
-          multiplier = 52.0 / 12.0 / r.freqVal;
-          break;
-        case 'months':
-          multiplier = 1.0 / r.freqVal;
-          break;
-        case 'years':
-          multiplier = 1.0 / (12.0 * r.freqVal);
-          break;
-      }
-      totalMonthlyIncome += amountInMain * multiplier;
-    }
-
-    // Calculate total monthly budgets in main currency
-    double totalMonthlyBudgets = 0.0;
-    for (final b in nonOverlap) {
-      final eff = app.budgetEffectiveAllowance(b);
-      if (b.period == 'weekly') {
-        totalMonthlyBudgets += eff * 52.0 / 12.0;
-      } else {
-        totalMonthlyBudgets += eff;
-      }
+      final accCur = app.accountById(r.accountId)?.currency ?? cur;
+      totalMonthlyIncome += app.convertToMain(r.monthlyEquivalent(), accCur);
     }
 
     final leftToSpend = totalMonthlyIncome - totalMonthlyBudgets;
@@ -127,73 +115,28 @@ class _BudgetScreenState extends State<BudgetScreen> {
                       Row(
                         mainAxisAlignment: MainAxisAlignment.spaceBetween,
                         children: [
-                          Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                            decoration: BoxDecoration(
-                              color: tabRose.withValues(alpha: isDark ? 0.25 : 0.12),
-                              borderRadius: BorderRadius.circular(20),
-                              border: Border.all(
-                                color: tabRose.withValues(alpha: isDark ? 0.4 : 0.25),
-                              ),
-                            ),
-                            child: Row(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                Icon(Icons.speed_rounded, size: 12, color: tabRose),
-                                const SizedBox(width: 5),
-                                Text(
-                                  l10n.budget_budgets.toUpperCase(),
-                                  style: TextStyle(
-                                    fontSize: 10,
-                                    fontWeight: FontWeight.w800,
-                                    letterSpacing: 0.5,
-                                    color: tabRose,
-                                  ),
-                                ),
-                              ],
-                            ),
+                          StatusBadge(
+                            label: l10n.budget_budgets.toUpperCase(),
+                            color: tabRose,
+                            icon: Icons.speed_rounded,
                           ),
                           if (overallPacing != null)
-                            Container(
-                              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                              decoration: BoxDecoration(
-                                color: overallPacing.isOnTrack
-                                    ? kSuccessColor.withValues(alpha: isDark ? 0.25 : 0.12)
-                                    : (overallPacing.isCaution
-                                        ? Colors.orange.withValues(alpha: isDark ? 0.25 : 0.12)
-                                        : kDangerColor.withValues(alpha: isDark ? 0.25 : 0.12)),
-                                borderRadius: BorderRadius.circular(10),
-                              ),
-                              child: Text(
-                                overallPacing.isOnTrack
-                                    ? l10n.pacing_onTrack
-                                    : (overallPacing.isCaution ? l10n.pacing_fast : l10n.pacing_alert),
-                                style: TextStyle(
-                                  fontSize: 10,
-                                  fontWeight: FontWeight.w700,
-                                  color: overallPacing.isOnTrack
-                                      ? kSuccessColor
-                                      : (overallPacing.isCaution
-                                          ? kWarningColor
-                                          : kDangerColor),
-                                ),
-                              ),
+                            StatusBadge(
+                              label: overallPacing.isOnTrack
+                                  ? l10n.pacing_onTrack
+                                  : (overallPacing.isCaution
+                                      ? l10n.pacing_fast
+                                      : l10n.pacing_alert),
+                              color: overallPacing.isOnTrack
+                                  ? success
+                                  : (overallPacing.isCaution
+                                      ? warning
+                                      : danger),
                             )
                           else if (overCount > 0)
-                            Container(
-                              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                              decoration: BoxDecoration(
-                                color: cs.errorContainer.withValues(alpha: 0.5),
-                                borderRadius: BorderRadius.circular(10),
-                              ),
-                              child: Text(
-                                l10n.budget_overLimit,
-                                style: TextStyle(
-                                  fontSize: 10,
-                                  fontWeight: FontWeight.w700,
-                                  color: cs.error,
-                                ),
-                              ),
+                            StatusBadge(
+                              label: l10n.budget_overLimit,
+                              color: danger,
                             ),
                         ],
                       ),
@@ -202,14 +145,22 @@ class _BudgetScreenState extends State<BudgetScreen> {
                         crossAxisAlignment: CrossAxisAlignment.baseline,
                         textBaseline: TextBaseline.alphabetic,
                         children: [
-                          Text(
-                            overallPacing != null
-                                ? formatAmount(overallPacing.safeDailyAllowance, cur)
-                                : formatAmount(leftToSpend, cur),
-                            style: Theme.of(context).textTheme.headlineMedium?.copyWith(
-                                  fontWeight: FontWeight.w800,
-                                  letterSpacing: -0.5,
-                                ),
+                          Flexible(
+                            child: Text(
+                              formatAmountMasked(
+                                overallPacing != null
+                                    ? overallPacing.safeDailyAllowance
+                                    : leftToSpend,
+                                cur,
+                                hide,
+                              ),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: Theme.of(context).textTheme.headlineMedium?.copyWith(
+                                    fontWeight: FontWeight.w800,
+                                    letterSpacing: -0.5,
+                                  ),
+                            ),
                           ),
                           const SizedBox(width: 6),
                           Text(
@@ -232,7 +183,7 @@ class _BudgetScreenState extends State<BudgetScreen> {
                           minHeight: 6,
                           backgroundColor: cs.surfaceContainerHighest,
                           valueColor: AlwaysStoppedAnimation<Color>(
-                            budgetProgress >= 1.0 ? cs.error : tabRose,
+                            budgetProgress >= 1.0 ? danger : tabRose,
                           ),
                         ),
                       ),
@@ -240,13 +191,22 @@ class _BudgetScreenState extends State<BudgetScreen> {
                       Row(
                         mainAxisAlignment: MainAxisAlignment.spaceBetween,
                         children: [
-                          Text(
-                            '${l10n.budget_spent}: ${formatAmount(totalSpent, cur)}',
-                            style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: cs.onSurface.withValues(alpha: 0.6)),
+                          Flexible(
+                            child: Text(
+                              '${l10n.budget_spent}: ${formatAmountMasked(totalSpent, cur, hide)}',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: cs.onSurface.withValues(alpha: 0.6)),
+                            ),
                           ),
-                          Text(
-                            '${l10n.budget_budgeted}: ${formatAmount(totalBudgeted, cur)}',
-                            style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: cs.onSurface.withValues(alpha: 0.6)),
+                          const SizedBox(width: 8),
+                          Flexible(
+                            child: Text(
+                              '${l10n.budget_budgeted}: ${formatAmountMasked(totalBudgeted, cur, hide)}',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: cs.onSurface.withValues(alpha: 0.6)),
+                            ),
                           ),
                         ],
                       ),
@@ -258,31 +218,10 @@ class _BudgetScreenState extends State<BudgetScreen> {
                       Row(
                         mainAxisAlignment: MainAxisAlignment.spaceBetween,
                         children: [
-                          Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                            decoration: BoxDecoration(
-                              color: tabRose.withValues(alpha: isDark ? 0.25 : 0.12),
-                              borderRadius: BorderRadius.circular(20),
-                              border: Border.all(
-                                color: tabRose.withValues(alpha: isDark ? 0.4 : 0.25),
-                              ),
-                            ),
-                            child: Row(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                Icon(Icons.savings_outlined, size: 12, color: tabRose),
-                                const SizedBox(width: 5),
-                                Text(
-                                  l10n.budget_savingsGoalsCaps,
-                                  style: TextStyle(
-                                    fontSize: 10,
-                                    fontWeight: FontWeight.w800,
-                                    letterSpacing: 0.5,
-                                    color: tabRose,
-                                  ),
-                                ),
-                              ],
-                            ),
+                          StatusBadge(
+                            label: l10n.budget_savingsGoalsCaps,
+                            color: tabRose,
+                            icon: Icons.savings_outlined,
                           ),
                           Text(
                             l10n.budget_percentSaved(
@@ -298,7 +237,7 @@ class _BudgetScreenState extends State<BudgetScreen> {
                       ),
                       const SizedBox(height: 10),
                       Text(
-                        formatAmount(totalSaved, cur),
+                        formatAmountMasked(totalSaved, cur, hide),
                         style: Theme.of(context).textTheme.headlineMedium?.copyWith(
                               fontWeight: FontWeight.w800,
                               letterSpacing: -0.5,
@@ -306,7 +245,7 @@ class _BudgetScreenState extends State<BudgetScreen> {
                       ),
                       const SizedBox(height: 2),
                       Text(
-                        l10n.budget_ofTarget(formatAmount(totalTarget, cur)),
+                        l10n.budget_ofTarget(formatAmountMasked(totalTarget, cur, hide)),
                         style: TextStyle(fontSize: 12, color: cs.onSurface.withValues(alpha: 0.55)),
                       ),
                       const SizedBox(height: 10),
@@ -316,7 +255,7 @@ class _BudgetScreenState extends State<BudgetScreen> {
                           value: goalsProgress,
                           minHeight: 6,
                           backgroundColor: cs.surfaceContainerHighest,
-                          valueColor: const AlwaysStoppedAnimation<Color>(kSuccessColor),
+                          valueColor: AlwaysStoppedAnimation<Color>(success),
                         ),
                       ),
                     ],
@@ -422,9 +361,9 @@ class _BudgetCard extends StatelessWidget {
   const _BudgetCard({required this.budget, required this.app});
 
   // Helper method `_barColor`: handles user action or computes derived UI state.
-  Color _barColor(double progress, ColorScheme cs) {
-    if (progress >= 1.0) return cs.error;
-    if (progress >= 0.75) return Colors.orange;
+  Color _barColor(double progress, ColorScheme cs, Brightness brightness) {
+    if (progress >= 1.0) return dangerColor(brightness);
+    if (progress >= 0.75) return warningColor(brightness);
     return cs.primary;
   }
 
@@ -433,25 +372,28 @@ class _BudgetCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
     final cs        = Theme.of(context).colorScheme;
-    final isDark    = Theme.of(context).brightness == Brightness.dark;
+    final brightness = Theme.of(context).brightness;
+    final hide      = app.settings.hideBalance;
     final cat       = app.categoryById(budget.categoryId);
-    final spent     = app.budgetSpent(budget);
-    final allowance = app.budgetEffectiveAllowance(budget);
-    final rollover  = app.budgetRollover(budget);
-    final progress  = app.budgetProgress(budget);
-    final exceeded  = app.budgetExceeded(budget);
-    final barColor  = _barColor(progress, cs);
+    final st        = app.budgetStats(budget);
+    final spent     = st.spent;
+    final allowance = st.effectiveAllowance;
+    final rollover  = st.rollover;
+    final progress  = st.progress;
+    final exceeded  = st.exceeded;
+    final barColor  = _barColor(progress, cs, brightness);
     final cur       = app.settings.currency;
-    final pacing    = app.budgetPacing(budget);
+    final pacing    = st.pacing;
 
     // Render Container layout container.
     return Container(
       margin: const EdgeInsets.only(bottom: 12),
       decoration: BoxDecoration(
-        color: cs.surfaceContainer.withValues(alpha: isDark ? 0.45 : 0.65),
+        color: cs.surfaceContainer.withValues(
+            alpha: brightness == Brightness.dark ? 0.45 : 0.65),
         borderRadius: BorderRadius.circular(20),
         border: Border.all(
-          color: isDark ? Colors.white.withValues(alpha: 0.08) : Colors.black.withValues(alpha: 0.05),
+          color: hairlineBorderColor(cs),
         ),
       ),
       clipBehavior: Clip.antiAlias,
@@ -488,58 +430,37 @@ class _BudgetCard extends StatelessWidget {
                     Text(
                         app.categoryDisplayName(budget.categoryId,
                             fallback: l10n.budget_unknown),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
                         style: const TextStyle(
                             fontWeight: FontWeight.w700, fontSize: 15)),
                     Row(children: [
-                      Text(
-                        budget.period == 'weekly' ? l10n.budget_weeklyLabel : l10n.budget_monthlyLabel,
-                        style: TextStyle(
-                            fontSize: 11,
-                            color: cs.onSurface.withValues(alpha: 0.5)),
-                      ),
-                      Text(l10n.budget_empty,
+                      Flexible(
+                        child: Text(
+                          '${budget.period == 'weekly' ? l10n.budget_weeklyLabel : l10n.budget_monthlyLabel}${l10n.budget_empty}${formatAmountMasked(budget.amount, cur, hide)}',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
                           style: TextStyle(
-                              color: cs.onSurface.withValues(alpha: 0.3))),
-                      Text(
-                        formatAmount(budget.amount, cur),
-                        style: TextStyle(
-                            fontSize: 11,
-                            color: cs.onSurface.withValues(alpha: 0.5)),
+                              fontSize: 11,
+                              color: cs.onSurface.withValues(alpha: 0.5)),
+                        ),
                       ),
                       if (budget.allowRollover) ...[
                         const SizedBox(width: 6),
-                        Container(
-                          padding: const EdgeInsets.symmetric(
-                              horizontal: 5, vertical: 1.5),
-                          decoration: BoxDecoration(
-                            color: cs.primaryContainer,
-                            borderRadius: BorderRadius.circular(5),
-                          ),
-                          child: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Icon(Icons.autorenew_rounded,
-                                  size: 10, color: cs.onPrimaryContainer),
-                              const SizedBox(width: 2),
-                              Text(
-                                l10n.budget_rolloverBadge,
-                                style: TextStyle(
-                                  fontSize: 9,
-                                  fontWeight: FontWeight.w700,
-                                  color: cs.onPrimaryContainer,
-                                ),
-                              ),
-                            ],
-                          ),
+                        StatusBadge(
+                          label: l10n.budget_rolloverBadge,
+                          color: cs.primary,
+                          icon: Icons.autorenew_rounded,
                         ),
                       ],
                     ]),
                   ]),
                 ),
+                const SizedBox(width: 8),
                 // Spent / remaining pill
                 Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
                   Text(
-                    formatAmount(spent, cur),
+                    formatAmountMasked(spent, cur, hide),
                     style: TextStyle(
                         fontSize: 14,
                         fontWeight: FontWeight.w800,
@@ -547,12 +468,12 @@ class _BudgetCard extends StatelessWidget {
                   ),
                   Text(
                     exceeded
-                        ? l10n.budget_overAmount(formatAmount(spent - allowance, cur))
-                        : l10n.budget_leftAmount(formatAmount(allowance - spent, cur)),
+                        ? l10n.budget_overAmount(formatAmountMasked(spent - allowance, cur, hide))
+                        : l10n.budget_leftAmount(formatAmountMasked(allowance - spent, cur, hide)),
                     style: TextStyle(
                         fontSize: 10,
                         color: exceeded
-                            ? cs.error
+                            ? dangerColor(brightness)
                             : cs.onSurface.withValues(alpha: 0.5)),
                   ),
                 ]),
@@ -578,18 +499,9 @@ class _BudgetCard extends StatelessWidget {
                       color: barColor),
                 ),
                 if (exceeded)
-                  Container(
-                    padding:
-                        const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                    decoration: BoxDecoration(
-                      color: cs.errorContainer,
-                      borderRadius: BorderRadius.circular(6),
-                    ),
-                    child: Text(l10n.budget_overBudget,
-                        style: TextStyle(
-                            fontSize: 9,
-                            fontWeight: FontWeight.w800,
-                            color: cs.onErrorContainer)),
+                  StatusBadge(
+                    label: l10n.budget_overBudget,
+                    color: dangerColor(brightness),
                   ),
               ]),
               if (budget.allowRollover) ...[
@@ -602,7 +514,7 @@ class _BudgetCard extends StatelessWidget {
                     borderRadius: BorderRadius.circular(8),
                   ),
                   child: Text(
-                    '${l10n.budget_base(formatAmount(budget.amount, cur))}  •  ${l10n.budget_rolloverFrom(app.previousPeriodName(budget, l10n.budget_lastWeek), (rollover > 0 ? '+' : '') + formatAmount(rollover, cur))}  •  ${l10n.budget_totalAvailable(formatAmount(allowance, cur))}',
+                    '${l10n.budget_base(formatAmountMasked(budget.amount, cur, hide))}  •  ${l10n.budget_rolloverFrom(app.previousPeriodName(budget, l10n.budget_lastWeek), formatAmountMasked(rollover, cur, hide, showSign: true))}  •  ${l10n.budget_totalAvailable(formatAmountMasked(allowance, cur, hide))}',
                     style: TextStyle(
                       fontSize: 10.5,
                       fontWeight: FontWeight.w600,
@@ -614,7 +526,7 @@ class _BudgetCard extends StatelessWidget {
                 ),
               ],
               const SizedBox(height: 8),
-              _BudgetPacingRow(pacing: pacing, cur: cur, l10n: l10n),
+              _BudgetPacingRow(pacing: pacing, cur: cur, hide: hide, l10n: l10n),
             ]),
           ),
         ),
@@ -627,11 +539,13 @@ class _BudgetCard extends StatelessWidget {
 class _BudgetPacingRow extends StatelessWidget {
   final BudgetPacingInfo pacing;
   final String cur;
+  final bool hide;
   final AppLocalizations l10n;
 
   const _BudgetPacingRow({
     required this.pacing,
     required this.cur,
+    required this.hide,
     required this.l10n,
   });
 
@@ -640,7 +554,11 @@ class _BudgetPacingRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
     final cs = Theme.of(context).colorScheme;
-    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final brightness = Theme.of(context).brightness;
+    final isDark = brightness == Brightness.dark;
+    final success = successColor(brightness);
+    final warning = warningColor(brightness);
+    final danger = dangerColor(brightness);
 
     final Color bgTint;
     final Color fgColor;
@@ -650,35 +568,35 @@ class _BudgetPacingRow extends StatelessWidget {
 
     switch (pacing.status) {
       case BudgetPacingStatus.onTrack:
-        bgTint = kSuccessColor.withValues(alpha: isDark ? 0.16 : 0.08);
-        fgColor = isDark ? const Color(0xFF81C784) : kSuccessColor;
-        borderTint = kSuccessColor.withValues(alpha: isDark ? 0.35 : 0.22);
+        bgTint = success.withValues(alpha: isDark ? 0.16 : 0.08);
+        fgColor = success;
+        borderTint = success.withValues(alpha: isDark ? 0.35 : 0.22);
         statusIcon = Icons.check_circle_outline_rounded;
         statusMessage = l10n.pacing_safeToSpend(
-          formatAmount(pacing.safeDailyAllowance, cur),
+          formatAmountMasked(pacing.safeDailyAllowance, cur, hide),
           pacing.daysRemaining.toString(),
         );
         break;
       case BudgetPacingStatus.caution:
-        bgTint = Colors.orange.withValues(alpha: isDark ? 0.16 : 0.08);
-        fgColor = isDark ? const Color(0xFFFFB74D) : kWarningColor;
-        borderTint = Colors.orange.withValues(alpha: isDark ? 0.35 : 0.22);
+        bgTint = warning.withValues(alpha: isDark ? 0.16 : 0.08);
+        fgColor = warning;
+        borderTint = warning.withValues(alpha: isDark ? 0.35 : 0.22);
         statusIcon = Icons.speed_rounded;
         statusMessage = l10n.pacing_caution(
-          formatAmount(pacing.safeDailyAllowance, cur),
+          formatAmountMasked(pacing.safeDailyAllowance, cur, hide),
         );
         break;
       case BudgetPacingStatus.overPaced:
-        bgTint = const Color(0xFFD32F2F).withValues(alpha: isDark ? 0.16 : 0.08);
-        fgColor = isDark ? const Color(0xFFE57373) : kDangerColor;
-        borderTint = const Color(0xFFD32F2F).withValues(alpha: isDark ? 0.35 : 0.22);
+        bgTint = danger.withValues(alpha: isDark ? 0.16 : 0.08);
+        fgColor = danger;
+        borderTint = danger.withValues(alpha: isDark ? 0.35 : 0.22);
         statusIcon = Icons.warning_amber_rounded;
         statusMessage = l10n.pacing_overPaced;
         break;
       case BudgetPacingStatus.exceeded:
         bgTint = cs.errorContainer.withValues(alpha: isDark ? 0.25 : 0.4);
-        fgColor = cs.error;
-        borderTint = cs.error.withValues(alpha: isDark ? 0.35 : 0.25);
+        fgColor = danger;
+        borderTint = danger.withValues(alpha: isDark ? 0.35 : 0.25);
         statusIcon = Icons.error_outline_rounded;
         statusMessage = l10n.pacing_budgetExhausted;
         break;
@@ -726,20 +644,22 @@ class _GoalCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
     final cs = Theme.of(context).colorScheme;
-    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final brightness = Theme.of(context).brightness;
+    final hide = app.settings.hideBalance;
     final progress = app.goalProgress(goal);
     final isCompleted = goal.isCompleted;
-    final barColor = isCompleted ? kSuccessColor : cs.primary;
+    final barColor = isCompleted ? successColor(brightness) : cs.primary;
     final color = Color(goal.colorValue);
 
     // Render Container layout container.
     return Container(
       margin: const EdgeInsets.only(bottom: 12),
       decoration: BoxDecoration(
-        color: cs.surfaceContainer.withValues(alpha: isDark ? 0.45 : 0.65),
+        color: cs.surfaceContainer.withValues(
+            alpha: brightness == Brightness.dark ? 0.45 : 0.65),
         borderRadius: BorderRadius.circular(20),
         border: Border.all(
-          color: isDark ? Colors.white.withValues(alpha: 0.08) : Colors.black.withValues(alpha: 0.05),
+          color: hairlineBorderColor(cs),
         ),
       ),
       clipBehavior: Clip.antiAlias,
@@ -753,15 +673,36 @@ class _GoalCard extends StatelessWidget {
             );
           },
           onLongPress: () async {
-            if (await showDeleteConfirm(context, goal.name) && context.mounted) {
-              final undo = await context.read<AppProvider>().deleteSavingsGoalWithUndo(goal.id);
-              if (context.mounted) {
-                showAppSnackbar(
+            final confirmed = await showDeleteConfirm(context, goal.name);
+            if (!confirmed || !context.mounted) return;
+            String? refundToAccountId;
+            if (goal.currentAmount > 0) {
+              final refundAccounts =
+                  app.nonBankAccounts.where((a) => !a.isGold).toList();
+              if (refundAccounts.isNotEmpty) {
+                refundToAccountId = await _showRefundAccountDialog(
                   context,
-                  l10n.common_itemDeleted(goal.name),
-                  onUndo: undo,
+                  goal,
+                  refundAccounts,
+                  hide,
                 );
+                if (refundToAccountId == null && !context.mounted) return;
+                // Sentinel '__cancel__' means user aborted dialog
+                if (refundToAccountId == '__cancel__') return;
+                if (refundToAccountId == '__none__') refundToAccountId = null;
               }
+            }
+            if (!context.mounted) return;
+            final undo = await context.read<AppProvider>().deleteSavingsGoalWithUndo(
+                  goal.id,
+                  refundToAccountId: refundToAccountId,
+                );
+            if (context.mounted) {
+              showAppSnackbar(
+                context,
+                l10n.common_itemDeleted(goal.name),
+                onUndo: undo,
+              );
             }
           },
           child: Padding(
@@ -782,12 +723,14 @@ class _GoalCard extends StatelessWidget {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                     Text(goal.name,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
                         style: const TextStyle(
                             fontWeight: FontWeight.w700, fontSize: 15)),
                     if (goal.targetDate != null)
                       Text(
                         l10n.savings_targetDate(
-                          DateFormat('d MMM yyyy').format(goal.targetDate!),
+                          formatAppDate(goal.targetDate!),
                         ),
                         style: TextStyle(
                             fontSize: 11,
@@ -797,7 +740,7 @@ class _GoalCard extends StatelessWidget {
                 ),
                 Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
                   Text(
-                    formatAmount(goal.currentAmount, goal.currency),
+                    formatAmountMasked(goal.currentAmount, goal.currency, hide),
                     style: TextStyle(
                         fontSize: 14,
                         fontWeight: FontWeight.w800,
@@ -807,11 +750,13 @@ class _GoalCard extends StatelessWidget {
                     isCompleted
                         ? l10n.budget_completed
                         : l10n.budget_ofTarget(
-                            formatAmount(goal.targetAmount, goal.currency),
+                            formatAmountMasked(goal.targetAmount, goal.currency, hide),
                           ),
                     style: TextStyle(
                         fontSize: 10,
-                        color: isCompleted ? kSuccessColor : cs.onSurface.withValues(alpha: 0.5)),
+                        color: isCompleted
+                            ? successColor(brightness)
+                            : cs.onSurface.withValues(alpha: 0.5)),
                   ),
                 ]),
               ]),
@@ -828,6 +773,73 @@ class _GoalCard extends StatelessWidget {
             ]),
           ),
         ),
+      ),
+    );
+  }
+
+  Future<String?> _showRefundAccountDialog(
+    BuildContext context,
+    SavingsGoal goal,
+    List<Account> refundAccounts,
+    bool hide,
+  ) async {
+    String selectedId = refundAccounts
+            .where((a) => a.currency == goal.currency)
+            .firstOrNull
+            ?.id ??
+        refundAccounts.first.id;
+    return await showDialog<String>(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setState) {
+          final l10n = AppLocalizations.of(ctx)!;
+          final cs = Theme.of(ctx).colorScheme;
+          return FintechDialog(
+            title: l10n.budget_refundGoalTitle,
+            body: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  l10n.budget_refundGoalBody(
+                    formatAmountMasked(goal.currentAmount, goal.currency, hide),
+                  ),
+                ),
+                const SizedBox(height: 14),
+                AppDropdownFormField<String>(
+                  value: selectedId,
+                  labelText: l10n.budget_refundToAccount,
+                  items: refundAccounts
+                      .map((a) => DropdownMenuItem(
+                            value: a.id,
+                            child: Text('${a.name} (${a.currency})'),
+                          ))
+                      .toList(),
+                  onChanged: (v) {
+                    if (v != null) setState(() => selectedId = v);
+                  },
+                ),
+              ],
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(ctx, '__cancel__'),
+                child: Text(l10n.shared_widgets_cancel),
+              ),
+              TextButton(
+                onPressed: () => Navigator.pop(ctx, '__none__'),
+                child: Text(
+                  l10n.budget_discardFunds,
+                  style: TextStyle(color: dangerColor(cs.brightness)),
+                ),
+              ),
+              FilledButton(
+                onPressed: () => Navigator.pop(ctx, selectedId),
+                child: Text(l10n.budget_refundAndDelete),
+              ),
+            ],
+          );
+        },
       ),
     );
   }
@@ -849,7 +861,6 @@ class _BudgetSheetState extends State<_BudgetSheet> {
   String  _period = 'monthly';
   bool _allowRollover = false;
   bool _submitted = false;
-  bool _showKeypad = true;
 
   bool get isEdit => widget.existing != null;
 
@@ -933,38 +944,18 @@ class _BudgetSheetState extends State<_BudgetSheet> {
       children: [
 
             // Amount
-            TextField(
+            AmountInputField(
               controller: _amtCtrl,
-              readOnly: true,
-              showCursor: true,
-              onTap: () {
-                FocusScope.of(context).unfocus();
-                setState(() => _showKeypad = true);
-              },
-              decoration: InputDecoration(
-                labelText: l10n.budget_budgetAmount,
-                prefixText: '$sym ',
-                suffixIcon: _showKeypad
-                    ? IconButton(
-                        icon: const Icon(Icons.keyboard_hide_outlined),
-                        onPressed: () => setState(() => _showKeypad = false),
-                      )
-                    : null,
-                errorText: _submitted &&
-                        (ExpressionEvaluator.evaluate(_amtCtrl.text) ?? 0) <= 0
-                    ? l10n.error_required
-                    : null,
-              ),
+              labelText: l10n.budget_budgetAmount,
+              prefixText: '$sym ',
+              compact: true,
+              showKeypadInitially: true,
+              errorText: _submitted &&
+                      (ExpressionEvaluator.evaluate(_amtCtrl.text) ?? 0) <= 0
+                  ? l10n.error_required
+                  : null,
               onChanged: (_) => setState(() {}),
             ),
-            if (_showKeypad && MediaQuery.of(context).viewInsets.bottom < 100) ...[
-              const SizedBox(height: 8),
-              AppNumericKeypad(
-                compact: true,
-                controller: _amtCtrl,
-                onChanged: (_) => setState(() {}),
-              ),
-            ],
             const SizedBox(height: 16),
 
             // Period selector
@@ -1016,7 +1007,7 @@ class _BudgetSheetState extends State<_BudgetSheet> {
                 ),
               ),
               clipBehavior: Clip.antiAlias,
-              child: SwitchListTile(
+              child: SwitchListTile.adaptive(
                 value: _allowRollover,
                 onChanged: (val) {
                   AppHaptics.tap(context, HapticStrength.selection);
@@ -1073,15 +1064,17 @@ class _BudgetSheetState extends State<_BudgetSheet> {
                   createdAt: isEdit ? widget.existing!.createdAt : DateTime.now(),
                   allowRollover: _allowRollover,
                 );
-                final spent = app.budgetSpent(testBudget);
-                final allowance = app.budgetEffectiveAllowance(testBudget);
-                final rollover = app.budgetRollover(testBudget);
-                final pct = allowance > 0 ? (spent / allowance).clamp(0.0, 1.0) : 1.0;
+                final st = app.budgetStats(testBudget);
+                final spent = st.spent;
+                final allowance = st.effectiveAllowance;
+                final rollover = st.rollover;
+                final pct = st.progress;
                 final catObj = app.categoryById(_categoryId!);
                 final catName = catObj != null
                     ? app.localizedCategoryName(catObj, l10n)
                     : '';
                 final cur = app.settings.currency;
+                final hide = app.settings.hideBalance;
 
                 // Render Container layout container.
                 return Container(
@@ -1096,19 +1089,25 @@ class _BudgetSheetState extends State<_BudgetSheet> {
                       Row(
                         mainAxisAlignment: MainAxisAlignment.spaceBetween,
                         children: [
-                          Text(l10n.budget_previewFor(catName),
+                          Flexible(
+                            child: Text(
+                              l10n.budget_previewFor(catName),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
                               style: TextStyle(
                                   fontSize: 11,
-                                  color: cs.onSurface.withValues(alpha: 0.6))),
+                                  color: cs.onSurface.withValues(alpha: 0.6)),
+                            ),
+                          ),
                           if (_allowRollover)
                             Text(
-                              '${l10n.budget_rolloverBadge}: ${(rollover >= 0 ? '+' : '') + formatAmount(rollover, cur)}',
+                              '${l10n.budget_rolloverBadge}: ${formatAmountMasked(rollover, cur, hide, showSign: true)}',
                               style: TextStyle(
                                 fontSize: 10,
                                 fontWeight: FontWeight.w700,
                                 color: rollover >= 0
-                                    ? kSuccessColor
-                                    : cs.error,
+                                    ? successColor(cs.brightness)
+                                    : dangerColor(cs.brightness),
                               ),
                             ),
                         ],
@@ -1118,17 +1117,21 @@ class _BudgetSheetState extends State<_BudgetSheet> {
                         mainAxisAlignment: MainAxisAlignment.spaceBetween,
                         children: [
                           Text(
-                            l10n.budget_spentAmount(formatAmount(spent, cur)),
+                            l10n.budget_spentAmount(formatAmountMasked(spent, cur, hide)),
                             style: const TextStyle(
                                 fontSize: 13, fontWeight: FontWeight.w700),
                           ),
-                          Text(
-                            _allowRollover
-                                ? '${l10n.budget_ofAmount(formatAmount(allowance, cur))} (${formatAmount(baseAmt, cur)})'
-                                : l10n.budget_ofAmount(formatAmount(baseAmt, cur)),
-                            style: TextStyle(
-                                fontSize: 12,
-                                color: cs.onSurface.withValues(alpha: 0.5)),
+                          Flexible(
+                            child: Text(
+                              _allowRollover
+                                  ? '${l10n.budget_ofAmount(formatAmountMasked(allowance, cur, hide))} (${formatAmountMasked(baseAmt, cur, hide)})'
+                                  : l10n.budget_ofAmount(formatAmountMasked(baseAmt, cur, hide)),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                  fontSize: 12,
+                                  color: cs.onSurface.withValues(alpha: 0.5)),
+                            ),
                           ),
                         ],
                       ),
@@ -1161,9 +1164,7 @@ class _BudgetSheetState extends State<_BudgetSheet> {
               icon: Icon(isEdit ? Icons.save_outlined : Icons.add),
               label: Text(isEdit ? l10n.budget_saveChanges : l10n.budget_setBudget),
               style: FilledButton.styleFrom(
-                minimumSize: const Size.fromHeight(50),
-                shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(28)),
+                minimumSize: const Size.fromHeight(48),
               ),
             ),
             const SizedBox(height: 4),

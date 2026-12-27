@@ -1,6 +1,5 @@
 {
   "@@locale": "en",
-  "appTitle": "Expensy",
   "settings_title": "Settings",
   "settings_appearance": "Appearance",
   "settings_theme": "Theme",
@@ -24,10 +23,6 @@
   "settings_accentColor": "Accent Color",
   "@settings_accentColor": {
     "description": "Accent Color title"
-  },
-  "settings_accentColorSubtitle": "Choose a seed color for the app",
-  "@settings_accentColorSubtitle": {
-    "description": "Accent Color subtitle"
   },
   "settings_appFont": "App Font",
   "settings_currency": "Currency",
@@ -72,8 +67,6 @@
   "recurring_weekly": "Weekly",
   "recurring_noRecurringExpenses": "No recurring expenses",
   "recurring_noRecurringIncome": "No recurring income",
-  "recurring_addExpense": "Add Expense",
-  "recurring_addIncome": "Add Income",
   "recurring_tapPlusToAddOne": "Tap + to add one",
   "recurring_fromOngoing": "From {date} · Ongoing",
   "@recurring_fromOngoing": {
@@ -86,12 +79,6 @@
     "placeholders": {
       "paid": {},
       "total": {}
-    }
-  },
-  "recurring_totalAmount": "Total: {amount}",
-  "@recurring_totalAmount": {
-    "placeholders": {
-      "amount": {}
     }
   },
   "recurring_overdue": "Overdue!",
@@ -111,13 +98,6 @@
     }
   },
   "recurring_pay": "Pay",
-  "recurring_del": "Del",
-  "recurring_historyCount": "History ({count})",
-  "@recurring_historyCount": {
-    "placeholders": {
-      "count": {}
-    }
-  },
   "recurring_paymentHistory": "Payment history",
   "recurring_notificationPermissionDenied": "Notification permission denied. Enable it in Settings → Apps → Expensy → Notifications.",
   "recurring_remindMeAt": "Remind me at",
@@ -178,7 +158,6 @@
   "accounts_initialBalance": "Initial Balance",
   "accounts_wontCountTowardYourHome": "Won't count toward your home screen total",
   "accounts_saveChanges": "Save Changes",
-  "accounts_addAccountBtn": "Add Account",
   "accounts_fetchingGoldPrice": "Fetching gold price…",
   "accounts_goldPriceUnavailable": "Gold price unavailable — check your connection",
   "lended_person_owesYou": "{name} owes you",
@@ -196,7 +175,6 @@
   "lended_person_allSettledUp": "All settled up",
   "lended_person_noRecordsYet": "No records yet",
   "lended_person_tapPlusToLog": "Tap + to log money lent or borrowed",
-  "lended_person_name": "Name",
   "lended_person_notesOptional": "Notes (optional)",
   "lended_person_lent": "Lent",
   "lended_person_borrowed": "Borrowed",
@@ -270,7 +248,6 @@
   "transactions_unsettled": "Unsettled",
   "onboarding_restoreFailed": "Restore failed: the file may be corrupted or not an Expensy backup.",
   "onboarding_continue": "Continue",
-  "onboarding_getStarted": "Get Started",
   "onboarding_yourPersonalTracker": "Your personal, 100% offline finance tracker.\nAlready have a backup from another device or a previous install?",
   "onboarding_restoring": "Restoring...",
   "onboarding_chooseBackupFile": "Choose Backup File",
@@ -280,10 +257,9 @@
   "onboarding_bank": "Bank",
   "onboarding_cash": "Cash",
   "onboarding_savings": "Savings",
-  "onboarding_credit": "Credit",
   "onboarding_wallet": "Wallet",
   "onboarding_startingBalance": "Starting Balance",
-  "backup_replaceDataWarning": "This will replace ALL your current data with the backup.\nThis cannot be undone.",
+  "backup_replaceDataWarning": "This will replace ALL your current data with the backup.\nA safety snapshot is saved so you can undo this restore.",
   "backup_whatsIncluded": "What's included",
   "backup_backupDescription": "Every backup includes all of your data — accounts, transactions, recurring payments and their pay/skip history, budgets, wishlist items, lent & borrowed people and records, assets, categories, and app settings.",
   "backup_saving": "Saving...",
@@ -406,12 +382,6 @@
   },
   "calendar_noActivity": "No transactions or obligations on this date",
   "calendar_today": "Today",
-  "calendar_averageDaily": "Daily avg: {amount}",
-  "@calendar_averageDaily": {
-    "placeholders": {
-      "amount": {}
-    }
-  },
   "wrapped_title": "Expensy Wrapped",
   "wrapped_bannerTitle": "Your {month} Wrapped is ready!",
   "@wrapped_bannerTitle": {
@@ -500,7 +470,6 @@
   "statistics_net": "Net",
   "statistics_6MonthOverviewAccount": "6-Month Overview · {accountName}",
   "statistics_6MonthOverview": "6-Month Overview",
-  "statistics_percentOfBudget": "{percent}% of budget",
   "add_transaction_editTransaction": "Edit Transaction",
   "add_transaction_addTransaction": "Enter Transaction",
   "add_transaction_amount": "Amount",
@@ -528,15 +497,11 @@
   "more_backupRestore": "Backup & Restore",
   "more_backupRestoreSub": "Save or load your data",
   "more_settings": "Settings",
-  "more_settingsSub": "Theme, currency & preferences",
   "more_sectionTools": "Financial Tools",
   "more_sectionAnalytics": "Analytics & Insights",
   "more_sectionPreferences": "Preferences & Data",
-  "home_greeting": "Hi, {name} 👋",
-  "home_there": "there",
   "home_income": "Income",
   "home_expenses": "Expenses",
-  "home_net": "Net",
   "wishlist_noItems": "No wishlist items",
   "wishlist_noItemsSub": "Tap + to add items you're saving for",
   "wishlist_editItem": "Edit Item",
@@ -578,7 +543,6 @@
       }
     }
   },
-  "wishlist_viewGoal": "View Savings Goal",
   "savings_linkedWishlist": "Linked to Wishlist: {item}",
   "@savings_linkedWishlist": {
     "placeholders": {
@@ -622,13 +586,11 @@
   "transfer_fromAcc": "From ({currency})",
   "transfer_toAcc": "To ({currency})",
   "transfer_exchangeRatesNotLoaded": "Exchange rates not loaded — amount will be transferred as-is",
-  "transfer_amount": "Amount",
   "transfer_noteOptional": "Note (optional)",
   "export_from": "From",
   "export_to": "To",
   "export_txCount": "{count, plural, =1{1 transaction in range} other{{count} transactions in range}}",
   "export_saved": "Saved: {path}",
-  "export_complete": "Export complete",
   "export_exporting": "Exporting...",
   "export_exportAsExcel": "Export as Excel",
   "shared_widgets_deleteConfirm": "Delete \"{name}\"? This cannot be undone.",
@@ -642,14 +604,6 @@
   "accounts_goldPurityKarat": "Gold Purity (Karat)",
   "accounts_weight": "Weight",
   "accounts_excludeFromTotalBala": "Exclude from Total Balance",
-  "accounts_dontLinkToCard": "Don't link to Card",
-  "@accounts_dontLinkToCard": {
-    "description": "Toggle to prevent bank account from linking with a card and restore manual balance and exclude toggle"
-  },
-  "accounts_dontLinkToCardDesc": "Manage this account's balance manually and prevent cards from linking to it",
-  "@accounts_dontLinkToCardDesc": {
-    "description": "Subtitle describing the Don't link to Card toggle"
-  },
   "accounts_color": "Color",
   "accounts_liveGoldValue": "Live Gold Value",
   "accounts_enterWeightAboveToSe": "Enter weight above to see value",
@@ -671,7 +625,7 @@
   "backup_picksABackupFileAndR": "Picks a backup file and restores it",
   "backup_thisOverwritesAllCur": "This overwrites ALL current data.",
   "budget_budgets": "Budgets",
-  "budget_empty": " · ",
+  "budget_empty": "·",
   "budget_overBudget": "Over budget",
   "budget_thisCategoryAlreadyH": "This category already has a budget. Tap it to edit.",
   "budget_period": "Period",
@@ -715,9 +669,7 @@
   "home_goodMorning": "Good morning",
   "home_goodAfternoon": "Good afternoon",
   "home_goodEvening": "Good evening",
-  "home_transferAction": "Transfer",
   "home_converterAction": "Converter",
-  "home_insightsAction": "Insights",
   "home_calendarAction": "Calendar",
   "home_forecastAction": "Forecast",
   "home_manage": "Manage",
@@ -729,8 +681,6 @@
   "home_savingsRate": "Savings Rate",
   "insights_insights": "Insights",
   "lended_person_deletePerson": "Delete person",
-  "lended_person_editPerson": "Edit Person",
-  "lended_person_color": "Color",
   "lended_person_saveChanges": "Save Changes",
   "lended_person_settled": "SETTLED",
   "lended_person_settle": "Settle",
@@ -817,7 +767,6 @@
       "count": {}
     }
   },
-  "recurring_recurringType": "Recurring Type",
   "recurring_subscription": "Subscription",
   "recurring_installment": "Installment",
   "recurring_installmentsRequireEndDate": "Installments must have a final payment date.",
@@ -826,31 +775,6 @@
   "backup_importFromGreenStash": "Import from GreenStash (.json)",
   "backup_automaticBackup": "Automatic Backup",
   "backup_dailyAutoBackup": "Daily Auto Backup",
-  "backup_runsDailyAt": "Runs daily at {time}",
-  "@backup_runsDailyAt": {
-    "placeholders": {
-      "time": {
-        "type": "String"
-      }
-    }
-  },
-  "backup_lastBackup": "Last backup: {time}",
-  "@backup_lastBackup": {
-    "placeholders": {
-      "time": {
-        "type": "String"
-      }
-    }
-  },
-  "backup_savingTo": "Saving to: {path}",
-  "@backup_savingTo": {
-    "placeholders": {
-      "path": {
-        "type": "String"
-      }
-    }
-  },
-  "backup_changeTime": "Change Time",
   "backup_changeFolder": "Change Folder",
   "budget_budgetsAndGoals": "Budgets & Goals",
   "onboarding_restoreGreenStash": "Restore from GreenStash (.json)",
@@ -903,7 +827,6 @@
   "loans_noPayments": "No payments logged yet",
   "loans_outstandingDebt": "Outstanding Debt",
   "loans_monthlyObligation": "Monthly Obligation",
-  "insights_loans": "Loans",
   "backup_loans": "Loans",
   "backup_loanPayments": "Loan Payments",
   "more_yearlyAnalysis": "Yearly Analysis",
@@ -928,10 +851,8 @@
   "add_transaction_goBack": "Go back",
   "add_transaction_saveAnyway": "Save anyway",
   "loans_confirmDeleteLoan": "Are you sure you want to delete this loan and all its payments?",
-  "loans_deletePayment": "Delete Payment",
   "loans_confirmDeletePayment": "Are you sure you want to delete this payment record?",
   "split_transactions_title": "Split Categories",
-  "split_transactions_badge": "Split",
   "split_transactions_addSplit": "Add Split",
   "split_transactions_removeSplit": "Remove Split",
   "split_transactions_allocated": "Allocated",
@@ -956,7 +877,6 @@
   "netWorth_liabilityBreakdown": "Liabilities Breakdown",
   "netWorth_noHistory": "Net worth history will build up automatically over time as daily snapshots are recorded.",
   "netWorth_debtRatio": "Debt Ratio",
-  "netWorth_quickActions": "Quick Actions",
   "netWorth_history": "Snapshot History",
   "creditCard_utilization": "Credit Utilization",
   "creditCard_availableCredit": "Available",
@@ -986,12 +906,6 @@
   "creditCard_insufficientFunds": "Amount exceeds available balance",
   "creditCard_invalidAmount": "Please enter a valid payment amount",
   "onboarding_skipForNow": "Skip for now",
-  "onboarding_addCard": "Add a Card",
-  "onboarding_skipCardDesc": "You can skip this if you don't want to add a card right now.",
-  "onboarding_cardNameLabel": "Card Name (e.g. Visa Platinum)",
-  "onboarding_debitCard": "Debit Card",
-  "onboarding_creditLimit": "Credit Limit",
-  "onboarding_amountUsed": "Amount Used",
   "accounts_cardHolderOptional": "Card Holder Name (Optional)",
   "accounts_last4Digits": "Last 4 Digits",
   "accounts_expiryDate": "Expiry Date (MM/YY)",
@@ -1002,14 +916,11 @@
   "accounts_dueDayOptional": "Due Day (Optional)",
   "accounts_dueDayExample": "e.g. 10",
   "accounts_linkedAccountOptional": "Linked Bank Account (Optional)",
-  "accounts_excludeCardBalance": "Exclude card balance from account balance",
-  "accounts_excludeCardBalanceDesc": "This card's balance will not be added to its linked bank account.",
   "accounts_cardHolderHeader": "CARD HOLDER",
   "accounts_expHeader": "EXP",
   "accounts_notifyOnDueDate": "You'll be notified on the due date",
   "accounts_notifyWhenDue": "Get notified when payment is due",
   "accounts_remind2DaysBeforeDesc": "Get an advance heads-up 2 days before due date",
-  "accounts_targetSaved": "Target / Saved",
   "transactions_selectedCount": "{count, plural, =1{1 selected} other{{count} selected}}",
   "transactions_changeCategory": "Change Category",
   "transactions_deleteSelected": "Delete Selected",
@@ -1019,7 +930,6 @@
   "transactions_minAmount": "Min Amount",
   "transactions_maxAmount": "Max Amount",
   "transactions_applyFilters": "Apply Filters",
-  "presets_new": "New",
   "presets_presetName": "Preset Name (e.g. Morning Coffee)",
   "presets_defaultAmount": "Default Amount",
   "savings_goalName": "Goal Name",
@@ -1060,7 +970,6 @@
   "common_cardDeleted": "Card deleted",
   "common_transactionDeleted": "Transaction deleted",
   "common_recordDeleted": "Record deleted",
-  "common_paymentDeleted": "Payment deleted",
   "loans_skippedInstallment": "Skipped loan installment",
   "loans_loggedPayment": "Logged payment of {amount}",
   "@loans_loggedPayment": {
@@ -1123,7 +1032,6 @@
   "certificates_addCertificate": "Add Certificate",
   "certificates_editCertificate": "Edit Certificate",
   "certificates_noCertificates": "No Certificates Yet",
-  "certificates_noCertificatesDesc": "Track your high-yield certificates, deposits, and auto-collected interest returns.",
   "certificates_active": "Active",
   "certificates_matured": "Matured",
   "certificates_amount": "Principal Amount",
@@ -1169,16 +1077,9 @@
   "categories_addSubcategory": "Add Subcategory",
   "categories_parentCategory": "Parent Category",
   "categories_noneRoot": "None (Top-Level Category)",
-  "categories_loadDefaults": "Load Default Subcategories",
-  "categories_defaultsLoaded": "Loaded {count} default subcategories",
-  "@categories_defaultsLoaded": {
-    "placeholders": {
-      "count": {
-        "type": "int"
-      }
-    }
-  },
-  "categories_defaultsAlreadyLoaded": "Default subcategories are already loaded",
+  "categories_ignoredBadge": "Ignored",
+  "categories_excludeFromTotals": "Exclude from totals",
+  "categories_excludeFromTotalsSub": "Hide from budgets and daily spending totals",
   "statistics_byCategory": "By Category",
   "statistics_bySubcategory": "By Subcategory",
   "backup_importFromTrackWallet": "Import from TrackWallet (.csv)",
@@ -1333,7 +1234,6 @@
   "transactions_goalContribution": "Goal Contribution",
   "transactions_goalWithdrawal": "Goal Withdrawal",
   "calendar_repayment": "Repayment",
-  "calendar_transfersDue": "Recurring Transfers Due",
   "accounts_subtitleCount": "{count, plural, =1{1 account} other{{count} accounts}}",
   "@accounts_subtitleCount": {
     "placeholders": {
@@ -2090,5 +1990,1489 @@
         "type": "String"
       }
     }
-  }
+  },
+  "@backup_backupSavedSuccessfully": {
+    "placeholders": {
+      "savedPath": {
+        "type": "String"
+      }
+    }
+  },
+  "@backup_backupFailed": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "@backup_upgradedFrom": {
+    "placeholders": {
+      "originalVersion": {
+        "type": "String"
+      },
+      "schemaVersion": {
+        "type": "String"
+      }
+    }
+  },
+  "@backup_dataRestoredSuccessfully": {
+    "placeholders": {
+      "vLabel": {
+        "type": "String"
+      }
+    }
+  },
+  "@backup_restoreFailed": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "@budget_overAmount": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "@budget_leftAmount": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "@budget_percentUsed": {
+    "placeholders": {
+      "percent": {
+        "type": "String"
+      }
+    }
+  },
+  "@budget_previewFor": {
+    "placeholders": {
+      "catName": {
+        "type": "String"
+      }
+    }
+  },
+  "@budget_spentAmount": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "@budget_ofAmount": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "@insights_perDayBasedOn": {
+    "placeholders": {
+      "days": {
+        "type": "String"
+      }
+    }
+  },
+  "@insights_incomeAmount": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "@insights_expensesAmount": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "@insights_percentSaved": {
+    "placeholders": {
+      "percent": {
+        "type": "String"
+      }
+    }
+  },
+  "@insights_percentOfTotal": {
+    "placeholders": {
+      "percent": {
+        "type": "String"
+      }
+    }
+  },
+  "@statistics_6MonthOverviewAccount": {
+    "placeholders": {
+      "accountName": {
+        "type": "String"
+      }
+    }
+  },
+  "@add_transaction_conversionPreview": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      },
+      "accountName": {
+        "type": "String"
+      }
+    }
+  },
+  "@more_wishlistSub": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "@more_lentMoneySub": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "@more_assetsSub": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "@more_categoriesSub": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "@lended_activeRecords": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "@currency_converter_rateAgeMins": {
+    "placeholders": {
+      "minutes": {
+        "type": "int"
+      }
+    }
+  },
+  "@currency_converter_rateAgeHours": {
+    "placeholders": {
+      "hours": {
+        "type": "int"
+      }
+    }
+  },
+  "@currency_converter_rateAgeDays": {
+    "placeholders": {
+      "days": {
+        "type": "int"
+      }
+    }
+  },
+  "@currency_converter_commonConversions": {
+    "placeholders": {
+      "fromCurrency": {
+        "type": "String"
+      }
+    }
+  },
+  "@transfer_fromAcc": {
+    "placeholders": {
+      "currency": {
+        "type": "String"
+      }
+    }
+  },
+  "@transfer_toAcc": {
+    "placeholders": {
+      "currency": {
+        "type": "String"
+      }
+    }
+  },
+  "@export_txCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "@export_saved": {
+    "placeholders": {
+      "path": {
+        "type": "String"
+      }
+    }
+  },
+  "@shared_widgets_deleteConfirm": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "@more_loansSub": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "@loans_durationMonths": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "@transactions_selectedCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "currency_USD": "US Dollar",
+  "currency_EUR": "Euro",
+  "currency_GBP": "British Pound",
+  "currency_BRL": "Brazilian Real",
+  "currency_PEN": "Peruvian Sol",
+  "currency_MXN": "Mexican Peso",
+  "currency_COP": "Colombian Peso",
+  "currency_CLP": "Chilean Peso",
+  "currency_ARS": "Argentine Peso",
+  "currency_CAD": "Canadian Dollar",
+  "currency_AUD": "Australian Dollar",
+  "currency_EGP": "Egyptian Pound",
+  "currency_SAR": "Saudi Riyal",
+  "currency_AED": "UAE Dirham",
+  "currency_KWD": "Kuwaiti Dinar",
+  "currency_QAR": "Qatari Riyal",
+  "currency_BHD": "Bahraini Dinar",
+  "currency_OMR": "Omani Rial",
+  "currency_JOD": "Jordanian Dinar",
+  "currency_MAD": "Moroccan Dirham",
+  "currency_TND": "Tunisian Dinar",
+  "currency_LYD": "Libyan Dinar",
+  "currency_DZD": "Algerian Dinar",
+  "currency_SDG": "Sudanese Pound",
+  "currency_NGN": "Nigerian Naira",
+  "currency_GHS": "Ghanaian Cedi",
+  "currency_KES": "Kenyan Shilling",
+  "currency_ZAR": "South African Rand",
+  "currency_ETB": "Ethiopian Birr",
+  "currency_TZS": "Tanzanian Shilling",
+  "currency_UGX": "Ugandan Shilling",
+  "currency_RWF": "Rwandan Franc",
+  "currency_XOF": "West African CFA",
+  "currency_XAF": "Central African CFA",
+  "currency_MZN": "Mozambican Metical",
+  "currency_ZMW": "Zambian Kwacha",
+  "currency_JPY": "Japanese Yen",
+  "currency_CNY": "Chinese Yuan",
+  "currency_INR": "Indian Rupee",
+  "currency_KRW": "South Korean Won",
+  "currency_IDR": "Indonesian Rupiah",
+  "currency_MYR": "Malaysian Ringgit",
+  "currency_SGD": "Singapore Dollar",
+  "currency_THB": "Thai Baht",
+  "currency_VND": "Vietnamese Dong",
+  "currency_PHP": "Philippine Peso",
+  "currency_PKR": "Pakistani Rupee",
+  "currency_BDT": "Bangladeshi Taka",
+  "currency_LKR": "Sri Lankan Rupee",
+  "currency_NPR": "Nepali Rupee",
+  "currency_MMK": "Myanmar Kyat",
+  "currency_TWD": "Taiwan Dollar",
+  "currency_HKD": "Hong Kong Dollar",
+  "currency_ILS": "Israeli Shekel",
+  "currency_TRY": "Turkish Lira",
+  "currency_CHF": "Swiss Franc",
+  "currency_SEK": "Swedish Krona",
+  "currency_NOK": "Norwegian Krone",
+  "currency_DKK": "Danish Krone",
+  "currency_PLN": "Polish Zloty",
+  "currency_CZK": "Czech Koruna",
+  "currency_HUF": "Hungarian Forint",
+  "currency_RON": "Romanian Leu",
+  "currency_BGN": "Bulgarian Lev",
+  "currency_RUB": "Russian Ruble",
+  "currency_UAH": "Ukrainian Hryvnia",
+  "currency_GEL": "Georgian Lari",
+  "currency_AFN": "Afghan Afghani",
+  "currency_ALL": "Albanian Lek",
+  "currency_AMD": "Armenian Dram",
+  "currency_AOA": "Angolan Kwanza",
+  "currency_AWG": "Aruban Florin",
+  "currency_AZN": "Azerbaijani Manat",
+  "currency_BAM": "Bosnia-Herzegovina Convertible Mark",
+  "currency_BBD": "Barbadian Dollar",
+  "currency_BIF": "Burundian Franc",
+  "currency_BMD": "Bermudian Dollar",
+  "currency_BND": "Brunei Dollar",
+  "currency_BOB": "Bolivian Boliviano",
+  "currency_BSD": "Bahamian Dollar",
+  "currency_BTN": "Bhutanese Ngultrum",
+  "currency_BWP": "Botswana Pula",
+  "currency_BYN": "Belarusian Ruble",
+  "currency_BZD": "Belize Dollar",
+  "currency_CDF": "Congolese Franc",
+  "currency_CRC": "Costa Rican Colón",
+  "currency_CUP": "Cuban Peso",
+  "currency_CVE": "Cape Verdean Escudo",
+  "currency_DJF": "Djiboutian Franc",
+  "currency_DOP": "Dominican Peso",
+  "currency_ERN": "Eritrean Nakfa",
+  "currency_FJD": "Fijian Dollar",
+  "currency_GIP": "Gibraltar Pound",
+  "currency_GMD": "Gambian Dalasi",
+  "currency_GNF": "Guinean Franc",
+  "currency_GTQ": "Guatemalan Quetzal",
+  "currency_GYD": "Guyanese Dollar",
+  "currency_HNL": "Honduran Lempira",
+  "currency_HTG": "Haitian Gourde",
+  "currency_IQD": "Iraqi Dinar",
+  "currency_IRR": "Iranian Rial",
+  "currency_ISK": "Icelandic Króna",
+  "currency_JMD": "Jamaican Dollar",
+  "currency_KGS": "Kyrgyzstani Som",
+  "currency_KHR": "Cambodian Riel",
+  "currency_KMF": "Comorian Franc",
+  "currency_KYD": "Cayman Islands Dollar",
+  "currency_KZT": "Kazakhstani Tenge",
+  "currency_LAK": "Lao Kip",
+  "currency_LBP": "Lebanese Pound",
+  "currency_LRD": "Liberian Dollar",
+  "currency_LSL": "Lesotho Loti",
+  "currency_MDL": "Moldovan Leu",
+  "currency_MGA": "Malagasy Ariary",
+  "currency_MKD": "Macedonian Denar",
+  "currency_MNT": "Mongolian Tögrög",
+  "currency_MOP": "Macanese Pataca",
+  "currency_MRU": "Mauritanian Ouguiya",
+  "currency_MUR": "Mauritian Rupee",
+  "currency_MVR": "Maldivian Rufiyaa",
+  "currency_MWK": "Malawian Kwacha",
+  "currency_NAD": "Namibian Dollar",
+  "currency_NIO": "Nicaraguan Córdoba",
+  "currency_NZD": "New Zealand Dollar",
+  "currency_PAB": "Panamanian Balboa",
+  "currency_PGK": "Papua New Guinean Kina",
+  "currency_PYG": "Paraguayan Guaraní",
+  "currency_RSD": "Serbian Dinar",
+  "currency_SBD": "Solomon Islands Dollar",
+  "currency_SCR": "Seychellois Rupee",
+  "currency_SHP": "Saint Helena Pound",
+  "currency_SLE": "Sierra Leonean Leone",
+  "currency_SOS": "Somali Shilling",
+  "currency_SRD": "Surinamese Dollar",
+  "currency_SSP": "South Sudanese Pound",
+  "currency_STN": "São Tomé & Príncipe Dobra",
+  "currency_SYP": "Syrian Pound",
+  "currency_SZL": "Swazi Lilangeni",
+  "currency_TJS": "Tajikistani Somoni",
+  "currency_TMT": "Turkmenistani Manat",
+  "currency_TOP": "Tongan Paʻanga",
+  "currency_TTD": "Trinidad & Tobago Dollar",
+  "currency_UYU": "Uruguayan Peso",
+  "currency_UZS": "Uzbekistani Som",
+  "currency_VES": "Venezuelan Bolívar",
+  "currency_VUV": "Vanuatu Vatu",
+  "currency_WST": "Samoan Tālā",
+  "currency_XCD": "East Caribbean Dollar",
+  "currency_XCG": "Caribbean Guilder",
+  "currency_XPF": "CFP Franc",
+  "currency_YER": "Yemeni Rial",
+  "currency_ZWG": "Zimbabwe Gold",
+  "seed_violet": "Violet",
+  "seed_blue": "Blue",
+  "seed_green": "Green",
+  "seed_rose": "Rose",
+  "seed_amber": "Amber",
+  "seed_teal": "Teal",
+  "seed_orange": "Orange",
+  "seed_indigo": "Indigo",
+  "seed_cyan": "Cyan",
+  "seed_pink": "Pink",
+  "seed_lime": "Lime",
+  "seed_deep_purple": "Deep Purple",
+  "seed_crimson": "Crimson",
+  "seed_midnight": "Midnight",
+  "seed_forest": "Forest",
+  "seed_mint": "Mint",
+  "seed_olive": "Olive",
+  "seed_sage": "Sage",
+  "seed_sky": "Sky Blue",
+  "seed_navy": "Navy",
+  "seed_cobalt": "Cobalt",
+  "seed_ocean": "Ocean",
+  "seed_coral": "Coral",
+  "seed_gold": "Gold",
+  "seed_slate": "Slate",
+  "seed_magenta": "Magenta",
+  "seed_turquoise": "Turquoise",
+  "seed_brown": "Brown",
+  "seed_lavender": "Lavender",
+  "catIcon_bank": "Bank",
+  "catIcon_cash": "Cash",
+  "catIcon_card": "Card",
+  "catIcon_savings": "Savings",
+  "catIcon_investment": "Investment",
+  "catIcon_exchange": "Exchange",
+  "catIcon_wallet": "Wallet",
+  "catIcon_money": "Money",
+  "catIcon_receipt": "Receipt",
+  "catIcon_bill": "Bill",
+  "catIcon_dollar": "Dollar",
+  "catIcon_gift": "Gift",
+  "catIcon_food": "Food",
+  "catIcon_coffee": "Coffee",
+  "catIcon_fastFood": "Fast Food",
+  "catIcon_grocery": "Grocery",
+  "catIcon_home": "Home",
+  "catIcon_house": "House",
+  "catIcon_electricity": "Electricity",
+  "catIcon_water": "Water",
+  "catIcon_internet": "Internet",
+  "catIcon_gas": "Gas",
+  "catIcon_car": "Car",
+  "catIcon_bus": "Bus",
+  "catIcon_flight": "Flight",
+  "catIcon_taxi": "Taxi",
+  "catIcon_bike": "Bike",
+  "catIcon_train": "Train",
+  "catIcon_shopping": "Shopping",
+  "catIcon_cart": "Cart",
+  "catIcon_clothes": "Clothes",
+  "catIcon_electronics": "Electronics",
+  "catIcon_health": "Health",
+  "catIcon_medical": "Medical",
+  "catIcon_hospital": "Hospital",
+  "catIcon_gym": "Gym",
+  "catIcon_spa": "Spa",
+  "catIcon_movie": "Movie",
+  "catIcon_gaming": "Gaming",
+  "catIcon_music": "Music",
+  "catIcon_book": "Book",
+  "catIcon_school": "School",
+  "catIcon_sports": "Sports",
+  "catIcon_travel": "Travel",
+  "catIcon_work": "Work",
+  "catIcon_business": "Business",
+  "catIcon_laptop": "Laptop",
+  "catIcon_people": "People",
+  "catIcon_handshake": "Handshake",
+  "catIcon_label": "Label",
+  "catIcon_star": "Star",
+  "catIcon_trophy": "Trophy",
+  "catIcon_category": "Category",
+  "catIcon_pets": "Pets",
+  "catIcon_child": "Child",
+  "catIcon_phone": "Phone",
+  "catIcon_subscription": "Subscription",
+  "catIcon_insurance": "Insurance",
+  "catIcon_tax": "Tax",
+  "catIcon_rent": "Rent",
+  "catIcon_salary": "Salary",
+  "catIcon_charity": "Charity",
+  "catIcon_laundry": "Laundry",
+  "catIcon_parking": "Parking",
+  "catIcon_ev": "EV",
+  "catIcon_repairs": "Repairs",
+  "catIcon_salon": "Salon",
+  "catIcon_bakery": "Bakery",
+  "catIcon_drinks": "Drinks",
+  "catIcon_pharmacy": "Pharmacy",
+  "catIcon_dentist": "Dentist",
+  "catIcon_streaming": "Streaming",
+  "catIcon_camera": "Camera",
+  "catIcon_cloud": "Cloud",
+  "catIcon_shipping": "Shipping",
+  "catIcon_cleaning": "Cleaning",
+  "catIcon_garden": "Garden",
+  "catIcon_furniture": "Furniture",
+  "catIcon_hotel": "Hotel",
+  "catIcon_beach": "Beach",
+  "catIcon_security": "Security",
+  "catIcon_certificate": "Certificate",
+  "catIcon_hobby": "Hobby",
+  "catIcon_news": "News",
+  "catIcon_family": "Family",
+  "catIcon_emergency": "Emergency",
+  "catIcon_refund": "Refund",
+  "notifChannel_recurring_name": "Recurring Payment Reminders",
+  "notifChannel_recurring_desc": "Reminders for bills and recurring expenses",
+  "notifChannel_lended_name": "Lent & Borrowed Reminders",
+  "notifChannel_lended_desc": "Reminders for lent and borrowed money due dates",
+  "notifChannel_budget_name": "Budget & Goal Alerts",
+  "notifChannel_budget_desc": "Immediate alerts for exceeded budgets and completed goals.",
+  "notifChannel_daily_name": "Daily Transaction Reminder",
+  "notifChannel_daily_desc": "Nightly nudge to log your daily spending.",
+  "notifChannel_loans_name": "Loan Payment Reminders",
+  "notifChannel_loans_desc": "Reminders when a loan installment is due",
+  "notifChannel_credit_name": "Credit Card Reminders",
+  "notifChannel_credit_desc": "Reminders to pay credit card bills",
+  "notifChannel_certificates_name": "Time Deposit Reminders",
+  "notifChannel_certificates_desc": "Reminders when a certificate or deposit payout is due",
+  "notifChannel_invoices_name": "Warranty Reminders",
+  "notifChannel_invoices_desc": "Reminders before purchased item warranties expire",
+  "notifChannel_backup_name": "Automatic Backup Alerts",
+  "notifChannel_backup_desc": "Notifications for automated backup status and error alerts",
+  "notif_budgetWarningTitle": "Budget Warning: {percent}% Used",
+  "@notif_budgetWarningTitle": {
+    "placeholders": {
+      "percent": {
+        "type": "int"
+      }
+    }
+  },
+  "notif_budgetWarningBody": "You've used {percent}% of your {period} {category} budget ({remaining} remaining).",
+  "@notif_budgetWarningBody": {
+    "placeholders": {
+      "percent": {
+        "type": "int"
+      },
+      "period": {
+        "type": "String"
+      },
+      "category": {
+        "type": "String"
+      },
+      "remaining": {
+        "type": "String"
+      }
+    }
+  },
+  "notif_warrantyExpiresTodayTitle": "Warranty expires today: {title}",
+  "@notif_warrantyExpiresTodayTitle": {
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
+  "notif_warrantyExpiresTodayVendorBody": "Your warranty from {vendor} ends today.",
+  "@notif_warrantyExpiresTodayVendorBody": {
+    "placeholders": {
+      "vendor": {
+        "type": "String"
+      }
+    }
+  },
+  "notif_warrantyExpiresTodayBody": "Your warranty period ends today.",
+  "notif_warrantyExpiringSoonTitle": "Warranty expiring soon: {title}",
+  "@notif_warrantyExpiringSoonTitle": {
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
+  "notif_warrantyExpiringSoonBody": "{count, plural, =1{1 day remaining on your warranty.} other{{count} days remaining on your warranty.}}",
+  "@notif_warrantyExpiringSoonBody": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "common_clear": "Clear",
+  "common_delete": "Delete",
+  "common_share": "Share",
+  "common_karatUnit": "{karat}k",
+  "@common_karatUnit": {
+    "placeholders": {
+      "karat": {
+        "type": "int"
+      }
+    }
+  },
+  "common_gramUnit": "{grams} g",
+  "@common_gramUnit": {
+    "placeholders": {
+      "grams": {
+        "type": "String"
+      }
+    }
+  },
+  "common_goldSpec": "{karat}k · {grams} g",
+  "@common_goldSpec": {
+    "placeholders": {
+      "karat": {
+        "type": "int"
+      },
+      "grams": {
+        "type": "String"
+      }
+    }
+  },
+  "common_paused": "Paused",
+  "common_pausedCaps": "PAUSED",
+  "common_completedCaps": "COMPLETED",
+  "common_pause": "Pause",
+  "common_resume": "Resume",
+  "common_sort": "Sort",
+  "keypad_showTooltip": "Show keypad",
+  "keypad_hideTooltip": "Hide keypad",
+  "settings_securityAppLock": "Security & App Lock",
+  "settings_appLockTitle": "App Lock (PIN / Biometrics)",
+  "settings_appLockProtectedSub": "Protected with PIN",
+  "settings_appLockProtectedBiometricSub": "Protected with PIN & biometrics",
+  "settings_appLockDisabledSub": "Require authentication when opening Expensy",
+  "settings_pinSaveFailed": "Could not save PIN. Use 4–6 digits.",
+  "settings_changePin": "Change PIN",
+  "settings_pinUpdated": "PIN updated.",
+  "settings_biometricUnlock": "Biometric Unlock",
+  "settings_hideInRecentApps": "Hide in Recent Apps",
+  "settings_hideInRecentAppsSub": "Blanks screen preview in app switcher",
+  "settings_autoLockTimeout": "Auto-Lock Timeout",
+  "settings_timeoutImmediately": "Immediately",
+  "settings_timeout1Min": "1 min",
+  "settings_timeout5Min": "5 min",
+  "settings_timeout15Min": "15 min",
+  "settings_compactLists": "Compact List Density",
+  "settings_compactListsSub": "Tighter rows in Transactions & Recurring",
+  "settings_smartCategorySuggestions": "Smart Category Suggestions",
+  "settings_smartCategorySuggestionsSub": "Suggest past category when typing description",
+  "settings_displayFinancialCycle": "Display & Financial Cycle",
+  "settings_monthlyCycleStartDay": "Monthly Cycle Start Day",
+  "settings_monthlyCycleStartDaySub": "Align budgets to payday (day {day})",
+  "@settings_monthlyCycleStartDaySub": {
+    "placeholders": {
+      "day": {
+        "type": "int"
+      }
+    }
+  },
+  "settings_dayNumber": "Day {day}",
+  "@settings_dayNumber": {
+    "placeholders": {
+      "day": {
+        "type": "int"
+      }
+    }
+  },
+  "settings_numberFormatting": "Number Formatting",
+  "settings_compactFormatExample": "1.3K",
+  "settings_defaultStartTab": "Default Start Tab",
+  "settings_budgetAlertThreshold": "Budget Alert Threshold",
+  "settings_rateSyncPolicy": "Rate Sync Policy",
+  "settings_rateSyncAppOpen": "App Open",
+  "settings_rateSyncWifiOnly": "Wi-Fi Only",
+  "settings_rateSyncManual": "Manual",
+  "settings_reminderControls": "Reminder Controls",
+  "settings_recurringBills": "Recurring Bills",
+  "settings_creditCardDueDates": "Credit Card Due Dates",
+  "settings_loanInstallments": "Loan Installments",
+  "settings_certificatePayouts": "Certificate Payouts",
+  "settings_lentBorrowedDues": "Lent / Borrowed Dues",
+  "settings_invoiceWarranties": "Invoice Warranties",
+  "settings_dangerZone": "Danger Zone",
+  "settings_resetAllData": "Reset All Data",
+  "settings_resetAllDataSub": "Wipes all records & invoice scans (saves a local safety snapshot first)",
+  "settings_resetAllDataConfirmTitle": "Reset All Data?",
+  "settings_resetAllDataConfirmBody": "This will permanently clear all accounts, transactions, budgets, loans, certificates, lent records, invoices, and settings. A local pre-reset safety snapshot will be created first.",
+  "settings_resetEverything": "Reset Everything",
+  "settings_confirmFactoryReset": "Confirm Factory Reset",
+  "settings_confirmFactoryResetSub": "Authenticate to erase all Expensy data",
+  "settings_allDataReset": "All data has been reset.",
+  "settings_enterPinToConfirm": "Enter PIN",
+  "settings_enterPinHint": "Confirm with your PIN",
+  "settings_pinCooldown": "Too many attempts. Wait {seconds}s.",
+  "@settings_pinCooldown": {
+    "placeholders": {
+      "seconds": {
+        "type": "int"
+      }
+    }
+  },
+  "settings_incorrectPin": "Incorrect PIN",
+  "settings_verify": "Verify",
+  "appLock_unlockTitle": "Unlock Expensy",
+  "appLock_biometricSubtitle": "Use biometrics to access your finances",
+  "appLock_authContinue": "Authenticate to continue",
+  "appLock_usePin": "Use PIN",
+  "auth_revealBalancesTitle": "Reveal Balances",
+  "auth_revealBalancesSub": "Authenticate to show hidden monetary amounts",
+  "appLock_useBiometrics": "Use Biometrics",
+  "appLock_lockedTitle": "Expensy is Locked",
+  "appLock_tooManyAttempts": "Too many attempts. Try again in {seconds}s",
+  "@appLock_tooManyAttempts": {
+    "placeholders": {
+      "seconds": {
+        "type": "int"
+      }
+    }
+  },
+  "appLock_incorrectPinAttempts": "{count, plural, =1{Incorrect PIN (1 failed attempt)} other{Incorrect PIN ({count} failed attempts)}}",
+  "@appLock_incorrectPinAttempts": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "appLock_enterPinToContinue": "Enter your PIN to continue",
+  "appLock_submitPin": "Submit PIN",
+  "appLock_deleteLastDigit": "Delete last digit",
+  "appLock_setPinTitle": "Set App Lock PIN",
+  "appLock_newPinLabel": "New PIN (4–6 digits)",
+  "appLock_confirmPinLabel": "Confirm PIN",
+  "appLock_pinLengthError": "PIN must be 4–6 digits",
+  "appLock_pinMismatchError": "PINs do not match",
+  "appLock_savePin": "Save PIN",
+  "invoices_title": "Invoices Vault",
+  "invoices_navLabel": "Invoices",
+  "invoices_navSub": "{count} saved",
+  "@invoices_navSub": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "invoices_scanError": "Could not scan invoice: {error}",
+  "@invoices_scanError": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "invoices_scannerUnavailable": "Camera scanner unavailable. You can import from Gallery or PDF instead.",
+  "invoices_sortNewest": "Newest First",
+  "invoices_sortWarrantyAsc": "Warranty Expiring Soonest",
+  "invoices_sortAmountDesc": "Highest Amount",
+  "invoices_sortBy": "Sort Invoices",
+  "invoices_searchTooltip": "Search invoices",
+  "invoices_closeSearchTooltip": "Close search",
+  "invoices_sortTooltip": "Sort invoices",
+  "invoices_searchHint": "Search title, store, tag, or notes…",
+  "invoices_clearSearchTooltip": "Clear search",
+  "invoices_warranties": "Warranties",
+  "invoices_expiringSoon": "Expiring ≤30d",
+  "invoices_filterExpired": "Expired",
+  "invoices_emptyTitle": "No invoices saved yet",
+  "invoices_noMatches": "No matching invoices",
+  "invoices_emptySub": "Tap + to scan a receipt with your camera or import a photo / PDF.",
+  "invoices_noMatchesSub": "Try a different title, store, or tag.",
+  "invoices_scanInvoice": "Scan Invoice",
+  "invoices_fromGallery": "From Gallery",
+  "invoices_importPdf": "Import PDF",
+  "invoices_warrantyDaysLeft": "Warranty: {days}d left",
+  "@invoices_warrantyDaysLeft": {
+    "placeholders": {
+      "days": {
+        "type": "int"
+      }
+    }
+  },
+  "invoices_warrantyExpired": "Warranty expired",
+  "invoices_editInvoice": "Edit Invoice",
+  "invoices_deleteInvoice": "Delete invoice",
+  "invoices_deleteConfirm": "Delete this invoice and its saved scan?",
+  "invoices_pdfDocument": "PDF Invoice Document",
+  "invoices_pdfDocumentAttached": "PDF Document Attached",
+  "invoices_pdfMissing": "PDF file not found on device",
+  "invoices_pdfOpenFailed": "Could not open PDF invoice.",
+  "invoices_openPrint": "Open / Print",
+  "invoices_pdfShareFailed": "Could not share PDF invoice.",
+  "invoices_vendor": "Store / Vendor",
+  "invoices_purchaseDate": "Purchase Date",
+  "invoices_purchaseDateValue": "Purchase Date: {date}",
+  "@invoices_purchaseDateValue": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "invoices_tag": "Tag",
+  "invoices_warrantyStatus": "Warranty Status",
+  "invoices_daysRemaining": "{days}d remaining",
+  "@invoices_daysRemaining": {
+    "placeholders": {
+      "days": {
+        "type": "int"
+      }
+    }
+  },
+  "invoices_validUntil": "Valid until {date}",
+  "@invoices_validUntil": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "invoices_titleRequiredError": "Please enter a title for this invoice.",
+  "invoices_priceInvalidError": "Please enter a valid non-negative price.",
+  "invoices_saveFailed": "Failed to save invoice: {error}",
+  "@invoices_saveFailed": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "invoices_saveInvoice": "Save Invoice",
+  "invoices_ocrAutoFilled": "Auto-filled from offline OCR — please review before saving.",
+  "invoices_itemTitleLabel": "Item / Invoice Title *",
+  "invoices_totalPriceLabel": "Total Price",
+  "invoices_warrantyHeader": "WARRANTY",
+  "invoices_warranty6Months": "6 Months",
+  "invoices_warranty1Year": "1 Year",
+  "invoices_warranty2Years": "2 Years",
+  "invoices_warranty3Years": "3 Years",
+  "invoices_warrantyReminderTitle": "Warranty expiry reminder",
+  "invoices_warrantyReminderSub": "Ends {date} (alerts 7d before & on day)",
+  "@invoices_warrantyReminderSub": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "invoices_categoryTagLabel": "Category Tag (optional)",
+  "invoices_categoryTagHint": "Electronics, Appliance, Car...",
+  "invoices_notesSerialLabel": "Notes / Serial Number",
+  "invoices_removePage": "Remove page",
+  "backup_csvNeedsRows": "CSV file needs a header row and data rows.",
+  "backup_csvImported": "{count, plural, =1{Imported 1 transaction from CSV.} other{Imported {count} transactions from CSV.}}",
+  "@backup_csvImported": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "backup_csvReadFailed": "Failed to read CSV: {error}",
+  "@backup_csvReadFailed": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "backup_csvTemplateSaved": "CSV template saved.",
+  "backup_csvTemplateFailed": "Failed to save template: {error}",
+  "@backup_csvTemplateFailed": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "backup_lentRepayments": "Lent Repayments",
+  "backup_invoicesVault": "Invoices Vault",
+  "backup_encryptEnc": "Encrypt backup (.enc)",
+  "backup_importGenericCsv": "Import Generic CSV",
+  "backup_csvTemplateHeader": "CSV Template",
+  "backup_csvTemplateDesc": "Save a ready-to-fill CSV with sample rows for easy importing.",
+  "backup_downloadCsvTemplate": "Download CSV Template",
+  "backup_saveCsvTemplateTitle": "Save CSV Template",
+  "backup_mapperSkip": "— Skip —",
+  "backup_mapperColumn": "Column {index}",
+  "@backup_mapperColumn": {
+    "placeholders": {
+      "index": {
+        "type": "int"
+      }
+    }
+  },
+  "backup_mapperTab": "TAB",
+  "backup_mapperTitle": "Map CSV Columns",
+  "backup_mapperSubtitle": "{fileName} · {count} rows (delimiter: \"{delimiter}\")",
+  "@backup_mapperSubtitle": {
+    "placeholders": {
+      "fileName": {
+        "type": "String"
+      },
+      "count": {
+        "type": "int"
+      },
+      "delimiter": {
+        "type": "String"
+      }
+    }
+  },
+  "backup_mapperTypeLabel": "Type (Income/Expense)",
+  "backup_mapperRequiredError": "Please map both Date and Amount columns.",
+  "backup_mapperImportFailed": "Import failed: {error}",
+  "@backup_mapperImportFailed": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "backup_mapperImportRows": "{count, plural, =1{Import 1 Row} other{Import {count} Rows}}",
+  "@backup_mapperImportRows": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "backup_zipEncodeFailed": "Failed to encode backup ZIP archive.",
+  "backup_zipMissingJson": "Invalid backup archive: backup.json not found inside ZIP.",
+  "backup_zipReadJsonFailed": "Invalid backup archive: could not read backup.json.",
+  "backup_encFileTooShort": "File is corrupted or too short.",
+  "backup_encInvalidFormat": "Invalid or unrecognized backup format.",
+  "backup_encCorrupted": "Corrupted encrypted backup.",
+  "backup_encWrongPassword": "Incorrect password or corrupted backup file.",
+  "backup_valNewerVersion": "Backup version {version} is newer than current app version ({currentVersion}).",
+  "@backup_valNewerVersion": {
+    "placeholders": {
+      "version": {
+        "type": "int"
+      },
+      "currentVersion": {
+        "type": "int"
+      }
+    }
+  },
+  "backup_valOrphanPayments": "Found {count} partial repayment records without a parent lent/borrowed entry.",
+  "@backup_valOrphanPayments": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "backup_valOrphanSplits": "Found {count} transaction splits without a parent transaction.",
+  "@backup_valOrphanSplits": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "backup_valOrphanHistory": "Found {count} recurring history records without a parent recurring payment.",
+  "@backup_valOrphanHistory": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "backup_valMissingTxAccounts": "{count} transactions reference accounts not in this backup.",
+  "@backup_valMissingTxAccounts": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "backup_valMissingRecAccounts": "{count} recurring rules reference accounts not in this backup.",
+  "@backup_valMissingRecAccounts": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "backup_valMissingPresetAccounts": "{count} presets reference accounts not in this backup.",
+  "@backup_valMissingPresetAccounts": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "backup_valOrphanSubcategories": "{count} subcategories reference a missing parent category and will be promoted on restore.",
+  "@backup_valOrphanSubcategories": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "export_asCsv": "Export as CSV",
+  "export_formatCsv": "Comma-Separated Values (.csv)",
+  "export_formatCsvOption": "CSV",
+  "export_typeHeader": "TYPE",
+  "export_noTransactionsInRange": "No transactions in this date range",
+  "export_excelEncodeFailed": "Excel encoding failed",
+  "recurring_sortDueAsc": "Next Due (Soonest first)",
+  "recurring_sortDueDesc": "Next Due (Latest first)",
+  "recurring_sortAmountDesc": "Amount (High → Low)",
+  "recurring_sortAmountAsc": "Amount (Low → High)",
+  "recurring_sortFrequency": "Frequency (Daily → Yearly)",
+  "recurring_sortNameAsc": "Name (A → Z)",
+  "recurring_sortTitle": "Sort Recurring Payments",
+  "recurring_payCustomAmount": "Pay Custom Amount",
+  "recurring_amountWithCurrency": "Amount ({currency})",
+  "@recurring_amountWithCurrency": {
+    "placeholders": {
+      "currency": {
+        "type": "String"
+      }
+    }
+  },
+  "recurring_invalidPositiveAmount": "Enter a valid positive amount",
+  "recurring_payNow": "Pay Now",
+  "recurring_paidAmount": "Paid {amount}",
+  "@recurring_paidAmount": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "recurring_accountRequired": "Please select an account.",
+  "recurring_frequencyMinError": "Frequency must be at least 1.",
+  "recurring_categoryRequired": "Please select a category.",
+  "recurring_skippedRestored": "Skipped payment restored.",
+  "recurring_undoPaidTitle": "Undo paid payment?",
+  "recurring_undoPaidConfirm": "This removes the linked transaction (if any), restores the account balance, and moves the next due date back.",
+  "recurring_paidRestored": "Paid payment restored.",
+  "installment_congratulations": "Congratulations! 🎉",
+  "installment_completedMessage": "You have completed all installments for \"{name}\".",
+  "@installment_completedMessage": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "installment_totalPaidCaps": "TOTAL PAID",
+  "installment_paymentsCaps": "PAYMENTS",
+  "installment_completedFooter": "This installment has been removed from your active recurring list. All past transactions remain safely in your history.",
+  "installment_awesome": "Awesome!",
+  "transactions_sortTooltip": "Sort transactions",
+  "transactions_sortTitle": "Sort Transactions",
+  "transactions_sortNewest": "Newest First",
+  "transactions_sortOldest": "Oldest First",
+  "transactions_sortHighest": "Highest Amount",
+  "transactions_sortLowest": "Lowest Amount",
+  "transactions_presetAllTime": "All Time",
+  "transactions_presetThisMonth": "This Month",
+  "transactions_presetLastMonth": "Last Month",
+  "transactions_presetLast30": "Last 30 Days",
+  "transactions_presetCustomRange": "Custom Range",
+  "transactions_certificateProtected": "Certificate transactions are protected and cannot be deleted here.",
+  "transactions_deletedSkippedCerts": "{count, plural, =1{1 certificate transaction skipped} other{{count} certificate transactions skipped}}",
+  "@transactions_deletedSkippedCerts": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "add_transaction_duplicateAction": "Duplicate (Log Again)",
+  "add_transaction_saveAsPreset": "Save as Preset",
+  "add_transaction_makeRecurring": "Make Recurring",
+  "add_transaction_useSuggestedCategory": "Use {category}",
+  "@add_transaction_useSuggestedCategory": {
+    "placeholders": {
+      "category": {
+        "type": "String"
+      }
+    }
+  },
+  "home_showBalancesTooltip": "Show balances",
+  "home_hideBalancesTooltip": "Hide balances",
+  "more_backupNudgeNeverTitle": "Back up your data",
+  "more_backupNudgeOldTitle": "Backup is over 30 days old",
+  "more_backupNudgeBody": "Your finances live only on this device. Save a local backup to keep them safe.",
+  "more_dismiss": "Dismiss",
+  "accounts_amountOwedToggle": "Amount Owed",
+  "accounts_overpaidToggle": "Overpaid (+)",
+  "accounts_creditOverpaymentBalance": "Credit / Overpayment Balance",
+  "accounts_creditOverpaymentHelper": "Stored as a positive credit balance on this card.",
+  "budget_refundGoalTitle": "Refund Saved Balance?",
+  "budget_refundGoalBody": "This goal still holds {amount}. Choose an account to refund the funds to:",
+  "@budget_refundGoalBody": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "budget_refundToAccount": "Refund to account",
+  "budget_discardFunds": "Discard Funds",
+  "budget_refundAndDelete": "Refund & Delete",
+  "savings_exceedsBalance": "Exceeds saved balance ({amount})",
+  "@savings_exceedsBalance": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "lended_paidAmountLabel": "Paid {amount}",
+  "@lended_paidAmountLabel": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "lended_leftAmountLabel": "Left {amount}",
+  "@lended_leftAmountLabel": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "lended_repaymentsHeader": "Repayments ({count})",
+  "@lended_repaymentsHeader": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "lended_deleteRepaymentTooltip": "Delete repayment",
+  "lended_deleteRepaymentConfirm": "Delete this partial repayment?",
+  "lended_repaymentDeleted": "Repayment deleted",
+  "lended_payPart": "Pay Part",
+  "lended_settleConfirm": "Mark this record as fully settled?",
+  "lended_deleteRecordConfirm": "Delete this record?",
+  "lended_amountBelowPaid": "Cannot be less than paid ({amount})",
+  "@lended_amountBelowPaid": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "lended_clearDueDateTooltip": "Clear due date",
+  "lended_recordPartialPayment": "Record Partial Payment",
+  "lended_remainingAmountLabel": "Remaining: {amount}",
+  "@lended_remainingAmountLabel": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "lended_paymentAmountLabel": "Payment Amount ({currency})",
+  "@lended_paymentAmountLabel": {
+    "placeholders": {
+      "currency": {
+        "type": "String"
+      }
+    }
+  },
+  "lended_accountOptional": "Account (optional)",
+  "lended_noAccountLinked": "No account linked",
+  "lended_positiveAmountError": "Enter a positive amount",
+  "lended_exceedsRemainingError": "Cannot exceed remaining {amount}",
+  "@lended_exceedsRemainingError": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "lended_paymentRecorded": "Recorded {amount} payment",
+  "@lended_paymentRecorded": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "lended_savePayment": "Save Payment",
+  "loans_skippedEntry": "Skipped",
+  "loans_overpaymentWarning": "Amount exceeds remaining balance ({amount}).",
+  "@loans_overpaymentWarning": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "certificates_percentPerAnnum": "{rate}% p.a.",
+  "@certificates_percentPerAnnum": {
+    "placeholders": {
+      "rate": {
+        "type": "String"
+      }
+    }
+  },
+  "certificates_earlyRedeemBanner": "This certificate matures on {date}. Redeeming early may incur bank penalties or forfeit remaining interest.",
+  "@certificates_earlyRedeemBanner": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "certificates_earlyRedeemWarning": "Warning: Redeeming before maturity ({date}) may incur early-break penalties.",
+  "@certificates_earlyRedeemWarning": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "wishlist_useLinkedGoalFunds": "Use Linked Goal Funds",
+  "wishlist_useLinkedGoalFundsSub": "Avoid double-charging ({amount} saved in {goalName})",
+  "@wishlist_useLinkedGoalFundsSub": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      },
+      "goalName": {
+        "type": "String"
+      }
+    }
+  },
+  "wishlist_convertedPreview": "≈ {amount} from {accountName}",
+  "@wishlist_convertedPreview": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      },
+      "accountName": {
+        "type": "String"
+      }
+    }
+  },
+  "wishlist_rateUnavailable": "Exchange rate unavailable for {fromCurrency} → {toCurrency}",
+  "@wishlist_rateUnavailable": {
+    "placeholders": {
+      "fromCurrency": {
+        "type": "String"
+      },
+      "toCurrency": {
+        "type": "String"
+      }
+    }
+  },
+  "assets_deleteConfirm": "Delete this asset?",
+  "categories_usageSubcategories": "{count, plural, =1{1 subcategory} other{{count} subcategories}}",
+  "@categories_usageSubcategories": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "categories_usageBudgets": "{count, plural, =1{1 budget} other{{count} budgets}}",
+  "@categories_usageBudgets": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "categories_usageRecurring": "{count} recurring",
+  "@categories_usageRecurring": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "categories_usagePresets": "{count, plural, =1{1 preset} other{{count} presets}}",
+  "@categories_usagePresets": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "categories_usageTransactions": "{count, plural, =1{1 transaction} other{{count} transactions}}",
+  "@categories_usageTransactions": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "categories_usageSplits": "{count, plural, =1{1 split} other{{count} splits}}",
+  "@categories_usageSplits": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "categories_deleteConfirm": "Delete this category?",
+  "categories_deleteUsedConfirm": "Used by: {details}. Budgets for this category will be removed.",
+  "@categories_deleteUsedConfirm": {
+    "placeholders": {
+      "details": {
+        "type": "String"
+      }
+    }
+  },
+  "categories_deleteSubConfirm": "Delete this subcategory?",
+  "categories_deleteSubUsedConfirm": "Used by: {details}. Budgets for this subcategory will be removed.",
+  "@categories_deleteSubUsedConfirm": {
+    "placeholders": {
+      "details": {
+        "type": "String"
+      }
+    }
+  },
+  "onboarding_accountNameRequired": "Enter an account name or tap Skip for now.",
+  "creditCard_crossCurrencyDeduction": "≈ {amount} will be deducted from {accountName}",
+  "@creditCard_crossCurrencyDeduction": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      },
+      "accountName": {
+        "type": "String"
+      }
+    }
+  },
+  "netWorth_range7D": "7D",
+  "netWorth_range30D": "30D",
+  "netWorth_range90D": "90D",
+  "netWorth_range1Y": "1Y",
+  "netWorth_rangeAll": "ALL",
+  "calendar_certMaturity": "Maturity",
+  "calendar_certPayout": "Payout",
+  "calendar_creditCardsDue": "Credit Cards Due",
+  "wrapped_saveReceiptDialogTitle": "Save Wrapped Receipt",
+  "wrapped_receiptSaved": "Receipt image saved.",
+  "wrapped_receiptSaveFailed": "Failed to save receipt: {error}",
+  "@wrapped_receiptSaveFailed": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "wrapped_saveReceiptPng": "Save Receipt PNG",
+  "currency_converter_logExpense": "Log Expense",
+  "backup_createEncTitle": "Encrypt Backup",
+  "backup_createEncDesc": "Set a password to protect this backup archive with AES-GCM-256 encryption. If you forget it, the backup cannot be restored.",
+  "backup_createEncAction": "Encrypt & Save",
+  "backup_wrongPasswordRetry": "Incorrect password. Please try again.",
+  "backup_mergeRestore": "Merge Restore",
+  "backup_mergeRestoreDesc": "Adds new records from the backup while keeping existing local items and balances untouched.",
+  "backup_mergeRestoredSummary": "Merge complete: {inserted} new added, {skipped} existing skipped.",
+  "@backup_mergeRestoredSummary": {
+    "placeholders": {
+      "inserted": {
+        "type": "int"
+      },
+      "skipped": {
+        "type": "int"
+      }
+    }
+  },
+  "backup_missingPrereqWarning": "Missing in backup: {deps}. Restoring without them may leave unlinked records.",
+  "@backup_missingPrereqWarning": {
+    "placeholders": {
+      "deps": {
+        "type": "String"
+      }
+    }
+  },
+  "backup_emptyBackupMessage": "This backup does not contain any restorable records.",
+  "backup_undoAvailableBanner": "Previous data saved — you can undo the last restore.",
+  "backup_undoRestoreBtn": "Undo Restore",
+  "backup_confirmDisableAutoTitle": "Turn Off Auto Backup?",
+  "backup_confirmDisableAutoBody": "This removes the selected backup folder and clears your auto-backup encryption password. You will need to set them up again if you re-enable it.",
+  "backup_confirmDisableEncTitle": "Disable Auto-Backup Encryption?",
+  "backup_confirmDisableEncBody": "Future auto-backups will be saved unencrypted and the saved encryption password will be cleared.",
+  "backup_disableAction": "Disable",
+  "backup_autoPending": "No auto-backup has run yet.",
+  "backup_autoNextRun": "Next scheduled run: {time}",
+  "@backup_autoNextRun": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "backup_autoSkipped": "Auto-backup skipped: {reason}",
+  "@backup_autoSkipped": {
+    "placeholders": {
+      "reason": {
+        "type": "String"
+      }
+    }
+  },
+  "backup_folderSelectFailed": "Could not select folder: {error}",
+  "@backup_folderSelectFailed": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "backup_csvDateFormat": "Date Format",
+  "backup_csvDateAuto": "Auto",
+  "backup_csvDateDmy": "DD/MM/YYYY",
+  "backup_csvDateMdy": "MM/DD/YYYY",
+  "backup_csvDateYmd": "YYYY-MM-DD",
+  "backup_csvFallbackAccount": "Default Account",
+  "backup_csvDuplicateColError": "Each required field must be mapped to a different column.",
+  "backup_csvPreviewHeader": "Preview · {valid} valid, {skipped} skipped, {duplicates} duplicate",
+  "@backup_csvPreviewHeader": {
+    "placeholders": {
+      "valid": {
+        "type": "int"
+      },
+      "skipped": {
+        "type": "int"
+      },
+      "duplicates": {
+        "type": "int"
+      }
+    }
+  },
+  "backup_csvImportSummary": "Imported {imported} rows ({skipped} skipped, {duplicates} duplicates).",
+  "@backup_csvImportSummary": {
+    "placeholders": {
+      "imported": {
+        "type": "int"
+      },
+      "skipped": {
+        "type": "int"
+      },
+      "duplicates": {
+        "type": "int"
+      }
+    }
+  },
+  "backup_greenStashImportedSummary": "Imported {count} goals and {contributions} contributions from GreenStash.",
+  "@backup_greenStashImportedSummary": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "contributions": {
+        "type": "int"
+      }
+    }
+  },
+  "backup_trackWalletImportedSummary": "Imported {imported} transactions from TrackWallet ({skipped} skipped, {duplicates} duplicates).",
+  "@backup_trackWalletImportedSummary": {
+    "placeholders": {
+      "imported": {
+        "type": "int"
+      },
+      "skipped": {
+        "type": "int"
+      },
+      "duplicates": {
+        "type": "int"
+      }
+    }
+  },
+  "backup_csvEncodingHint": "Could not decode file text. Please save the CSV as UTF-8 and try again.",
+  "backup_csvNoAccountError": "Please create a non-gold account before importing CSV transactions.",
+  "export_csvRoundTripNote": "CSV is ideal for spreadsheets and basic re-imports. Use Backup (.zip / .enc) for a complete lossless backup.",
+  "export_asCsvLabel": "Export as CSV (.csv)"
 }

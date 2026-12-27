@@ -55,7 +55,6 @@ void main() {
     expect(legacy.budgetAlertThreshold, 100);
     expect(legacy.defaultStartTab, 0);
     expect(legacy.rateSyncPolicy, 'daily');
-    expect(legacy.autoMaskOnLaunch, isFalse);
     expect(legacy.smartCategorySuggestions, isTrue);
     expect(legacy.compactLists, isFalse);
     expect(legacy.recurringSortBy, 'due_asc');
@@ -68,7 +67,6 @@ void main() {
       budgetAlertThreshold: 80,
       defaultStartTab: 2,
       rateSyncPolicy: 'wifi_only',
-      autoMaskOnLaunch: true,
       smartCategorySuggestions: false,
       compactLists: true,
       recurringSortBy: 'amount_desc',
@@ -83,7 +81,6 @@ void main() {
     expect(decoded.budgetAlertThreshold, 80);
     expect(decoded.defaultStartTab, 2);
     expect(decoded.rateSyncPolicy, 'wifi_only');
-    expect(decoded.autoMaskOnLaunch, isTrue);
     expect(decoded.smartCategorySuggestions, isFalse);
     expect(decoded.compactLists, isTrue);
     expect(decoded.recurringSortBy, 'amount_desc');
@@ -92,7 +89,7 @@ void main() {
     expect(decoded.reminderLeadDays, 7);
   });
 
-  test('billingMonthRange aligns cycle around custom payday monthStartDay', () {
+  test('billingMonthRange aligns cycle around custom payday monthStartDay (1..30)', () {
     app.settings.monthStartDay = 25;
     final (s1, e1) = app.billingMonthRange(DateTime(2026, 12, 26));
     expect(s1, DateTime(2026, 12, 25));
@@ -101,6 +98,17 @@ void main() {
     final (s2, e2) = app.billingMonthRange(DateTime(2026, 12, 10));
     expect(s2, DateTime(2026, 11, 25));
     expect(e2, DateTime(2026, 12, 25));
+
+    // Days 29 and 30 clamp safely to February's last day without drifting March.
+    app.settings.monthStartDay = 30;
+    final (febS, febE) = app.billingMonthRange(DateTime(2026, 2, 28));
+    expect(febS, DateTime(2026, 2, 28));
+    expect(febE, DateTime(2026, 3, 30));
+
+    app.settings.monthStartDay = 35;
+    final (clampedS, clampedE) = app.billingMonthRange(DateTime(2026, 4, 30));
+    expect(clampedS, DateTime(2026, 4, 30));
+    expect(clampedE, DateTime(2026, 5, 30));
   });
 
   test('formatAmount and formatAppDate respect user formatting preferences', () {
@@ -189,7 +197,7 @@ void main() {
     await app.addAccount(acc);
     await app.addCategory(cat);
 
-    final count = await app.importGenericCsv(
+    final result = await app.importGenericCsv(
       rows: const [
         ['2026-12-01', 'expense', '150.00', 'EGP', 'Carrefour Market', 'Groceries', 'Main Bank', 'Weekly'],
       ],
@@ -202,7 +210,9 @@ void main() {
       accountCol: 6,
       noteCol: 7,
     );
-    expect(count, 1);
+    expect(result.imported, 1);
+    expect(result.skipped, 0);
+    expect(result.duplicates, 0);
     expect(app.accountById(acc.id)!.balance, closeTo(1850, 0.01));
     expect(app.suggestCategoryForDescription('Carrefour', 'expense'), 'cat_groceries');
     // Bidirectional & token overlap matching ("Carrefour Express" matches past "Carrefour Market")
@@ -228,7 +238,7 @@ void main() {
     expect(app.lastPreRestoreSnapshotPath, isNotNull);
   });
 
-  testWidgets('InvoicesScreen removes search bar, uses FintechSegmentedControl and icon-only ExpandableFab', (tester) async {
+  testWidgets('InvoicesScreen removes search bar, uses FintechSegmentedControl and labeled ExpandableFab', (tester) async {
     await tester.pumpWidget(
       ChangeNotifierProvider<AppProvider>.value(
         value: app,
@@ -244,8 +254,8 @@ void main() {
     expect(find.byType(TextField), findsNothing);
     expect(find.byType(FintechSegmentedControl<String>), findsOneWidget);
     final fab = tester.widget<ExpandableFab>(find.byType(ExpandableFab));
-    expect(fab.showLabel, isFalse);
-    expect(fab.label, isEmpty);
+    expect(fab.showLabel, isTrue);
+    expect(fab.label, isNotEmpty);
     expect(fab.color, invoiceAccentColor(Brightness.light));
   });
 }

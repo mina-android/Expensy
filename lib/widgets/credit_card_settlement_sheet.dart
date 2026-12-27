@@ -8,7 +8,7 @@ import '../utils/haptics.dart';
 import '../utils/snackbar.dart';
 import '../l10n/app_localizations.dart';
 import 'shared_widgets.dart';
-import 'app_numeric_keypad.dart';
+import 'app_numeric_keypad.dart' show ExpressionEvaluator;
 
 enum _PaymentType {
   statement,
@@ -42,7 +42,6 @@ class _CreditCardSettlementSheetState extends State<CreditCardSettlementSheet> {
   late String? _sourceAccountId;
   _PaymentType _selectedPaymentType = _PaymentType.statement;
   final _customAmountCtrl = TextEditingController();
-  final _noteCtrl = TextEditingController();
   bool _isProcessing = false;
 
   @override
@@ -78,7 +77,6 @@ class _CreditCardSettlementSheetState extends State<CreditCardSettlementSheet> {
   @override
   void dispose() {
     _customAmountCtrl.dispose();
-    _noteCtrl.dispose();
     super.dispose();
   }
 
@@ -127,9 +125,7 @@ class _CreditCardSettlementSheetState extends State<CreditCardSettlementSheet> {
     AppHaptics.tap(context, HapticStrength.medium);
 
     try {
-      final note = _noteCtrl.text.trim().isNotEmpty
-          ? _noteCtrl.text.trim()
-          : l10n.creditCard_billPaymentDesc(widget.cardAccount.name);
+      final note = l10n.creditCard_billPaymentDesc(widget.cardAccount.name);
 
       await app.settleCreditCard(
         cardAccount: widget.cardAccount,
@@ -178,6 +174,7 @@ class _CreditCardSettlementSheetState extends State<CreditCardSettlementSheet> {
         : null;
 
     final payAmount = _resolvePaymentAmount(statement);
+    final hideBalance = app.settings.hideBalance;
     final cardColor = Color(widget.cardAccount.colorValue);
 
     return SheetShell(
@@ -252,8 +249,11 @@ class _CreditCardSettlementSheetState extends State<CreditCardSettlementSheet> {
                       ),
                       const SizedBox(height: 4),
                       Text(
-                        formatAmount(statement.totalOutstandingDebt,
-                            widget.cardAccount.currency),
+                        formatAmountMasked(
+                          statement.totalOutstandingDebt,
+                          widget.cardAccount.currency,
+                          hideBalance,
+                        ),
                         style: TextStyle(
                           fontSize: 20,
                           fontWeight: FontWeight.w900,
@@ -278,8 +278,11 @@ class _CreditCardSettlementSheetState extends State<CreditCardSettlementSheet> {
                         ),
                         const SizedBox(height: 4),
                         Text(
-                          formatAmount(statement.statementBalance,
-                              widget.cardAccount.currency),
+                          formatAmountMasked(
+                            statement.statementBalance,
+                            widget.cardAccount.currency,
+                            hideBalance,
+                          ),
                           style: const TextStyle(
                             fontSize: 16,
                             fontWeight: FontWeight.w800,
@@ -351,25 +354,13 @@ class _CreditCardSettlementSheetState extends State<CreditCardSettlementSheet> {
 
             if (_selectedPaymentType == _PaymentType.custom) ...[
               const SizedBox(height: 10),
-              TextField(
+              AmountInputField(
                 controller: _customAmountCtrl,
-                readOnly: true,
-                showCursor: true,
-                onChanged: (_) => setState(() {}),
-                decoration: InputDecoration(
-                  labelText: l10n.add_transaction_amount,
-                  prefixText:
-                      '${currencyInfo(widget.cardAccount.currency).symbol} ',
-                  filled: true,
-                  border: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(14),
-                  ),
-                ),
-              ),
-              const SizedBox(height: 8),
-              AppNumericKeypad(
+                labelText: l10n.add_transaction_amount,
+                prefixText:
+                    '${currencyInfo(widget.cardAccount.currency).symbol} ',
                 compact: true,
-                controller: _customAmountCtrl,
+                showKeypadInitially: true,
                 onChanged: (_) => setState(() {}),
               ),
             ],
@@ -399,7 +390,7 @@ class _CreditCardSettlementSheetState extends State<CreditCardSettlementSheet> {
                 ),
               )
             else
-              AppDropdown<String>(
+              AppDropdownFormField<String>(
                 isExpanded: true,
                 value: _sourceAccountId,
                 items: eligibleSources.map((acc) {
@@ -424,7 +415,11 @@ class _CreditCardSettlementSheetState extends State<CreditCardSettlementSheet> {
                           ),
                         ),
                         Text(
-                          formatAmount(acc.balance, acc.currency),
+                          formatAmountMasked(
+                            acc.balance,
+                            acc.currency,
+                            hideBalance,
+                          ),
                           style: TextStyle(
                             fontSize: 13,
                             fontWeight: FontWeight.w700,
@@ -464,7 +459,10 @@ class _CreditCardSettlementSheetState extends State<CreditCardSettlementSheet> {
                         const SizedBox(width: 6),
                         Expanded(
                           child: Text(
-                            'Exchange rates unavailable for ${widget.cardAccount.currency} → ${selectedSourceAcc.currency}',
+                            l10n.wishlist_rateUnavailable(
+                              widget.cardAccount.currency,
+                              selectedSourceAcc.currency,
+                            ),
                             style: TextStyle(
                               fontSize: 11,
                               color: cs.error,
@@ -487,7 +485,11 @@ class _CreditCardSettlementSheetState extends State<CreditCardSettlementSheet> {
                     children: [
                       if (isCross)
                         Text(
-                          '≈ ${formatAmount(neededInSource, selectedSourceAcc.currency)} will be deducted from ${selectedSourceAcc.name}',
+                          l10n.creditCard_crossCurrencyDeduction(
+                            formatAmountMasked(neededInSource,
+                                selectedSourceAcc.currency, hideBalance),
+                            selectedSourceAcc.name,
+                          ),
                           style: TextStyle(
                             fontSize: 11,
                             color: cs.primary,
@@ -550,45 +552,37 @@ class _CreditCardSettlementSheetState extends State<CreditCardSettlementSheet> {
             const SizedBox(height: 24),
 
             // Action Pay Button
-            SizedBox(
-              width: double.infinity,
-              height: 52,
-              child: FilledButton.icon(
-                icon: _isProcessing
-                    ? const SizedBox(
-                        width: 20,
-                        height: 20,
-                        child: CircularProgressIndicator(
-                          strokeWidth: 2,
-                          color: Colors.white,
-                        ),
-                      )
-                    : const Icon(Icons.check_circle_rounded),
-                label: Text(
-                  _isProcessing
-                      ? l10n.creditCard_processing
-                      : payAmount > 0
-                          ? l10n.creditCard_payAmountBtn(
-                              formatAmount(
-                                  payAmount, widget.cardAccount.currency),
-                            )
-                          : l10n.creditCard_payBill,
-                  style: const TextStyle(
-                    fontSize: 16,
-                    fontWeight: FontWeight.w800,
-                  ),
+            FilledButton.icon(
+              icon: _isProcessing
+                  ? SizedBox(
+                      width: 20,
+                      height: 20,
+                      child: CircularProgressIndicator(
+                        strokeWidth: 2,
+                        color: cs.onPrimary,
+                      ),
+                    )
+                  : const Icon(Icons.check_circle_rounded),
+              label: Text(
+                _isProcessing
+                    ? l10n.creditCard_processing
+                    : payAmount > 0
+                        ? l10n.creditCard_payAmountBtn(
+                            formatAmount(
+                                payAmount, widget.cardAccount.currency),
+                          )
+                        : l10n.creditCard_payBill,
+                style: const TextStyle(
+                  fontSize: 16,
+                  fontWeight: FontWeight.w800,
                 ),
-                style: FilledButton.styleFrom(
-                  backgroundColor: cs.primary,
-                  foregroundColor: cs.onPrimary,
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(16),
-                  ),
-                ),
-                onPressed: _isProcessing || eligibleSources.isEmpty
-                    ? null
-                    : () => _submitPayment(app, statement),
               ),
+              style: FilledButton.styleFrom(
+                minimumSize: const Size.fromHeight(48),
+              ),
+              onPressed: _isProcessing || eligibleSources.isEmpty
+                  ? null
+                  : () => _submitPayment(app, statement),
             ),
       ],
     );
@@ -656,7 +650,8 @@ class _CreditCardSettlementSheetState extends State<CreditCardSettlementSheet> {
             ),
             if (amount != null)
               Text(
-                formatAmount(amount, currency),
+                formatAmountMasked(amount, currency,
+                    context.read<AppProvider>().settings.hideBalance),
                 style: TextStyle(
                   fontSize: 14,
                   fontWeight: FontWeight.w800,

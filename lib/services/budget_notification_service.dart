@@ -1,8 +1,10 @@
+// lib/services/budget_notification_service.dart
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
+import 'package:intl/intl.dart';
 import '../models/models.dart';
 import '../providers/app_provider.dart';
 import '../utils/service_localizations.dart';
-import 'package:intl/intl.dart';
+import 'notification_core.dart';
 
 class BudgetNotificationService {
   static final BudgetNotificationService _instance =
@@ -10,44 +12,61 @@ class BudgetNotificationService {
   factory BudgetNotificationService() => _instance;
   BudgetNotificationService._internal();
 
-  final FlutterLocalNotificationsPlugin _plugin =
-      FlutterLocalNotificationsPlugin();
+  static const int rangeStart = 4000000;
+  static const int rangeEnd = 4399999;
+
+  static const _channelId = 'expensy_budget';
+  static String get _channelName =>
+      ServiceLocalizations.current.notifChannel_budget_name;
+  static String get _channelDesc =>
+      ServiceLocalizations.current.notifChannel_budget_desc;
+
   bool _initialized = false;
 
   Future<void> initialize() async {
     if (_initialized) return;
-    try {
-      const androidInit =
-          AndroidInitializationSettings('ic_notification');
-      const initSettings = InitializationSettings(android: androidInit);
-      await _plugin.initialize(settings: initSettings);
-      _initialized = true;
-    } catch (_) {}
+    final ready = await NotificationCore.ensureInitialized();
+    if (!ready) return;
+    _initialized = true;
+  }
+
+  Future<void> _ensureInit() async {
+    if (!_initialized) await initialize();
   }
 
   Future<void> requestPermissions() async {
-    final android = _plugin.resolvePlatformSpecificImplementation<
-        AndroidFlutterLocalNotificationsPlugin>();
-    await android?.requestNotificationsPermission();
+    await _ensureInit();
+    await NotificationCore.requestPermissions();
   }
 
   Future<bool> hasPermission() async {
-    final android = _plugin.resolvePlatformSpecificImplementation<
-        AndroidFlutterLocalNotificationsPlugin>();
-    return (await android?.areNotificationsEnabled()) ?? false;
+    await _ensureInit();
+    return NotificationCore.hasPermission();
   }
 
-  static int _stableHash(String input) {
-    var hash = 0;
-    for (var i = 0; i < input.length; i++) {
-      hash = (31 * hash + input.codeUnitAt(i)) & 0x0FFFFFFF;
-    }
-    return hash;
+  Future<void> cancelAll() async {
+    await _ensureInit();
+    await NotificationCore.cancelRange(rangeStart, rangeEnd);
   }
+
+  static NotificationDetails get _details => NotificationDetails(
+    android: AndroidNotificationDetails(
+      _channelId,
+      _channelName,
+      channelDescription: _channelDesc,
+      importance: Importance.high,
+      priority: Priority.high,
+      category: AndroidNotificationCategory.reminder,
+      enableVibration: true,
+      playSound: true,
+      styleInformation: BigTextStyleInformation(''),
+    ),
+  );
 
   Future<void> showBudgetExceeded(
       Budget budget, AppCategory category, double spentAmount,
       [double? allowanceAmount, int thresholdPercent = 100]) async {
+    await _ensureInit();
     if (!(await hasPermission())) return;
     final limit = allowanceAmount ?? budget.amount;
     if (limit <= 0) return;
@@ -59,25 +78,12 @@ class BudgetNotificationService {
     final nf = NumberFormat.currency(symbol: '');
     final tier = isOver ? 100 : thresholdPercent;
 
-    // Stable ID that resets daily per tier so 75% warnings and 100% exceeded
-    // alerts never suppress each other (range 4,000,000..4,399,999).
+    // Stable ID that resets daily per tier so 75%/80%/90% warnings and 100%
+    // exceeded alerts never suppress each other (range 4,000,000..4,399,999).
     final today = DateFormat('yyyy-MM-dd', 'en_US').format(DateTime.now());
-    final id = 4000000 +
-        (_stableHash('budget_${budget.id}_${tier}_$today') % 400000);
-
-    const androidDetails = AndroidNotificationDetails(
-      'expensy_budget',
-      'Budget & Goal Alerts',
-      channelDescription:
-          'Immediate alerts for exceeded budgets and completed goals.',
-      importance: Importance.high,
-      priority: Priority.high,
-      category: AndroidNotificationCategory.reminder,
-      enableVibration: true,
-      playSound: true,
-      styleInformation: BigTextStyleInformation(''),
-    );
-    const details = NotificationDetails(android: androidDetails);
+    final id = rangeStart +
+        (NotificationCore.stableHash('budget_${budget.id}_${tier}_$today') %
+            400000);
 
     final loc = ServiceLocalizations.current;
     final catName = AppProvider.localizeCategoryName(category, loc);
@@ -92,20 +98,23 @@ class BudgetNotificationService {
       body = loc.notif_overBudgetBody(catName, amountStr, periodStr);
     } else {
       final pctInt = pct.round().clamp(1, 100);
-      final remainingStr = nf.format((limit - spentAmount).clamp(0.0, limit)).trim();
-      title = 'Budget Warning: $pctInt% Used';
-      body = 'You\'ve used $pctInt% of your $periodStr $catName budget ($remainingStr remaining).';
+      final remainingStr =
+          nf.format((limit - spentAmount).clamp(0.0, limit)).trim();
+      title = loc.notif_budgetWarningTitle(pctInt);
+      body = loc.notif_budgetWarningBody(
+          pctInt, periodStr, catName, remainingStr);
     }
 
-    await _plugin.show(
+    await NotificationCore.show(
       id: id,
       title: title,
       body: body,
-      notificationDetails: details,
+      notificationDetails: _details,
     );
   }
 
   Future<void> showGoalCompleted(SavingsGoal goal) async {
+    await _ensureInit();
     if (!(await hasPermission())) return;
 
     final nf = NumberFormat.currency(symbol: '');
@@ -113,28 +122,15 @@ class BudgetNotificationService {
 
     // Stable ID that resets daily (range 4,000,000..4,399,999).
     final today = DateFormat('yyyy-MM-dd', 'en_US').format(DateTime.now());
-    final id = 4000000 + (_stableHash('goal_${goal.id}_$today') % 400000);
-
-    const androidDetails = AndroidNotificationDetails(
-      'expensy_budget',
-      'Budget & Goal Alerts',
-      channelDescription:
-          'Immediate alerts for exceeded budgets and completed goals.',
-      importance: Importance.high,
-      priority: Priority.high,
-      category: AndroidNotificationCategory.reminder,
-      enableVibration: true,
-      playSound: true,
-      styleInformation: BigTextStyleInformation(''),
-    );
-    const details = NotificationDetails(android: androidDetails);
+    final id = rangeStart +
+        (NotificationCore.stableHash('goal_${goal.id}_$today') % 400000);
 
     final loc = ServiceLocalizations.current;
-    await _plugin.show(
+    await NotificationCore.show(
       id: id,
       title: loc.notif_goalReachedTitle,
       body: loc.notif_goalReachedBody(amountStr, goal.name),
-      notificationDetails: details,
+      notificationDetails: _details,
     );
   }
 }

@@ -9,9 +9,6 @@ class AppLocalizationsZh extends AppLocalizations {
   AppLocalizationsZh([String locale = 'zh']) : super(locale);
 
   @override
-  String get appTitle => '昂贵';
-
-  @override
   String get settings_title => '设置';
 
   @override
@@ -46,9 +43,6 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get settings_accentColor => '强调色';
-
-  @override
-  String get settings_accentColorSubtitle => '为应用程序选择种子颜色';
 
   @override
   String get settings_appFont => '应用程序字体';
@@ -154,12 +148,6 @@ class AppLocalizationsZh extends AppLocalizations {
   String get recurring_noRecurringIncome => '没有经常性收入';
 
   @override
-  String get recurring_addExpense => '添加费用';
-
-  @override
-  String get recurring_addIncome => '增加收入';
-
-  @override
   String get recurring_tapPlusToAddOne => '点击 + 添加一个';
 
   @override
@@ -170,11 +158,6 @@ class AppLocalizationsZh extends AppLocalizations {
   @override
   String recurring_paidPayments(Object paid, Object total) {
     return '已付 $paid/$total 期';
-  }
-
-  @override
-  String recurring_totalAmount(Object amount) {
-    return '总计：$amount';
   }
 
   @override
@@ -201,14 +184,6 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get recurring_pay => '支付';
-
-  @override
-  String get recurring_del => '德尔';
-
-  @override
-  String recurring_historyCount(Object count) {
-    return '历史 ($count)';
-  }
 
   @override
   String get recurring_paymentHistory => '付款历史';
@@ -340,9 +315,6 @@ class AppLocalizationsZh extends AppLocalizations {
   String get accounts_saveChanges => '保存更改';
 
   @override
-  String get accounts_addAccountBtn => '添加帐户';
-
-  @override
   String get accounts_fetchingGoldPrice => '获取黄金价格...';
 
   @override
@@ -366,9 +338,6 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get lended_person_tapPlusToLog => '点击 + 记录借出或借入的资金';
-
-  @override
-  String get lended_person_name => '姓名';
 
   @override
   String get lended_person_notesOptional => '注释（可选）';
@@ -497,9 +466,6 @@ class AppLocalizationsZh extends AppLocalizations {
   String get onboarding_continue => '继续';
 
   @override
-  String get onboarding_getStarted => '开始使用';
-
-  @override
   String get onboarding_yourPersonalTracker =>
       '您的个人 100% 离线财务追踪器。\n已经有其他设备的备份或之前的安装？';
 
@@ -528,16 +494,14 @@ class AppLocalizationsZh extends AppLocalizations {
   String get onboarding_savings => '节省';
 
   @override
-  String get onboarding_credit => '信用';
-
-  @override
   String get onboarding_wallet => '钱包';
 
   @override
   String get onboarding_startingBalance => '起始余额';
 
   @override
-  String get backup_replaceDataWarning => '这将用备份替换您当前的所有数据。\n此操作无法撤消。';
+  String get backup_replaceDataWarning =>
+      '这将用备份替换您当前的所有数据。\n系统会保存安全快照，以便您撤销此次恢复。';
 
   @override
   String get backup_whatsIncluded => '包含什么';
@@ -598,27 +562,27 @@ class AppLocalizationsZh extends AppLocalizations {
   String get backup_settings => '设置';
 
   @override
-  String backup_backupSavedSuccessfully(Object savedPath) {
+  String backup_backupSavedSuccessfully(String savedPath) {
     return '备份保存成功：\n$savedPath';
   }
 
   @override
-  String backup_backupFailed(Object error) {
+  String backup_backupFailed(String error) {
     return '备份失败：$error';
   }
 
   @override
-  String backup_upgradedFrom(Object originalVersion, Object schemaVersion) {
+  String backup_upgradedFrom(String originalVersion, String schemaVersion) {
     return '（从 v$originalVersion → v$schemaVersion 升级）';
   }
 
   @override
-  String backup_dataRestoredSuccessfully(Object vLabel) {
+  String backup_dataRestoredSuccessfully(String vLabel) {
     return '数据恢复成功！$vLabel';
   }
 
   @override
-  String backup_restoreFailed(Object error) {
+  String backup_restoreFailed(String error) {
     return '恢复失败：$error';
   }
 
@@ -653,17 +617,17 @@ class AppLocalizationsZh extends AppLocalizations {
   String get budget_monthlyLabel => '每月';
 
   @override
-  String budget_overAmount(Object amount) {
+  String budget_overAmount(String amount) {
     return '超出 $amount';
   }
 
   @override
-  String budget_leftAmount(Object amount) {
+  String budget_leftAmount(String amount) {
     return '剩余 $amount';
   }
 
   @override
-  String budget_percentUsed(Object percent) {
+  String budget_percentUsed(String percent) {
     return '使用了 $percent%';
   }
 
@@ -677,17 +641,17 @@ class AppLocalizationsZh extends AppLocalizations {
   String get budget_budgetAmount => '预算金额';
 
   @override
-  String budget_previewFor(Object catName) {
+  String budget_previewFor(String catName) {
     return '“$catName”的预览';
   }
 
   @override
-  String budget_spentAmount(Object amount) {
+  String budget_spentAmount(String amount) {
     return '已支出：$amount';
   }
 
   @override
-  String budget_ofAmount(Object amount) {
+  String budget_ofAmount(String amount) {
     return '共 $amount';
   }
 
@@ -806,11 +770,6 @@ class AppLocalizationsZh extends AppLocalizations {
   String get calendar_today => '今天';
 
   @override
-  String calendar_averageDaily(Object amount) {
-    return '日均消费：$amount';
-  }
-
-  @override
   String get wrapped_title => 'Expensy 年度总结';
 
   @override
@@ -906,7 +865,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get insights_dailyAverage => '每日平均';
 
   @override
-  String insights_perDayBasedOn(Object days) {
+  String insights_perDayBasedOn(String days) {
     return '每天 · 基于本月 $days 天';
   }
 
@@ -914,17 +873,17 @@ class AppLocalizationsZh extends AppLocalizations {
   String get insights_incomeVsExpenses => '收入与支出';
 
   @override
-  String insights_incomeAmount(Object amount) {
+  String insights_incomeAmount(String amount) {
     return '收入 $amount';
   }
 
   @override
-  String insights_expensesAmount(Object amount) {
+  String insights_expensesAmount(String amount) {
     return '支出 $amount';
   }
 
   @override
-  String insights_percentSaved(Object percent) {
+  String insights_percentSaved(String percent) {
     return '本月节省了 $percent%';
   }
 
@@ -932,7 +891,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get insights_topSpendingCategories => '最高支出类别';
 
   @override
-  String insights_percentOfTotal(Object percent) {
+  String insights_percentOfTotal(String percent) {
     return '占总数的 $percent%';
   }
 
@@ -988,17 +947,12 @@ class AppLocalizationsZh extends AppLocalizations {
   String get statistics_net => '净';
 
   @override
-  String statistics_6MonthOverviewAccount(Object accountName) {
+  String statistics_6MonthOverviewAccount(String accountName) {
     return '6 个月概览 · $accountName';
   }
 
   @override
   String get statistics_6MonthOverview => '6 个月概述';
-
-  @override
-  String statistics_percentOfBudget(Object percent) {
-    return '预算的 $percent%';
-  }
 
   @override
   String get add_transaction_editTransaction => '编辑交易';
@@ -1010,7 +964,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get add_transaction_amount => '金额';
 
   @override
-  String add_transaction_conversionPreview(Object accountName, Object amount) {
+  String add_transaction_conversionPreview(String amount, String accountName) {
     return '≈ $amount 将从 $accountName 中扣除';
   }
 
@@ -1048,7 +1002,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get more_wishlist => '愿望清单';
 
   @override
-  String more_wishlistSub(num count) {
+  String more_wishlistSub(int count) {
     String _temp0 = intl.Intl.pluralLogic(
       count,
       locale: localeName,
@@ -1061,7 +1015,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get more_lentMoney => '借钱';
 
   @override
-  String more_lentMoneySub(Object count) {
+  String more_lentMoneySub(int count) {
     return '$count 未完成';
   }
 
@@ -1069,7 +1023,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get more_assets => '资产';
 
   @override
-  String more_assetsSub(num count) {
+  String more_assetsSub(int count) {
     String _temp0 = intl.Intl.pluralLogic(
       count,
       locale: localeName,
@@ -1082,7 +1036,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get more_categories => '类别';
 
   @override
-  String more_categoriesSub(num count) {
+  String more_categoriesSub(int count) {
     String _temp0 = intl.Intl.pluralLogic(
       count,
       locale: localeName,
@@ -1107,9 +1061,6 @@ class AppLocalizationsZh extends AppLocalizations {
   String get more_settings => '设置';
 
   @override
-  String get more_settingsSub => '主题、货币和偏好';
-
-  @override
   String get more_sectionTools => '金融工具';
 
   @override
@@ -1119,21 +1070,10 @@ class AppLocalizationsZh extends AppLocalizations {
   String get more_sectionPreferences => '偏好与数据';
 
   @override
-  String home_greeting(Object name) {
-    return '嗨，$name 👋';
-  }
-
-  @override
-  String get home_there => '那里';
-
-  @override
   String get home_income => '收入';
 
   @override
   String get home_expenses => '费用';
-
-  @override
-  String get home_net => '净';
 
   @override
   String get wishlist_noItems => '没有愿望清单项目';
@@ -1203,9 +1143,6 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
-  String get wishlist_viewGoal => '查看储蓄目标';
-
-  @override
   String savings_linkedWishlist(String item) {
     return '已关联心愿单物品: $item';
   }
@@ -1238,7 +1175,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get lended_noActiveRecords => '没有活动记录';
 
   @override
-  String lended_activeRecords(num count) {
+  String lended_activeRecords(int count) {
     String _temp0 = intl.Intl.pluralLogic(
       count,
       locale: localeName,
@@ -1302,40 +1239,37 @@ class AppLocalizationsZh extends AppLocalizations {
   String get currency_converter_rateAgeJustNow => '刚才';
 
   @override
-  String currency_converter_rateAgeMins(Object minutes) {
+  String currency_converter_rateAgeMins(int minutes) {
     return '$minutes 分钟前';
   }
 
   @override
-  String currency_converter_rateAgeHours(Object hours) {
+  String currency_converter_rateAgeHours(int hours) {
     return '$hours 小时前';
   }
 
   @override
-  String currency_converter_rateAgeDays(Object days) {
+  String currency_converter_rateAgeDays(int days) {
     return '$days 天前';
   }
 
   @override
-  String currency_converter_commonConversions(Object fromCurrency) {
+  String currency_converter_commonConversions(String fromCurrency) {
     return '$fromCurrency';
   }
 
   @override
-  String transfer_fromAcc(Object currency) {
+  String transfer_fromAcc(String currency) {
     return '转出 ($currency)';
   }
 
   @override
-  String transfer_toAcc(Object currency) {
+  String transfer_toAcc(String currency) {
     return '转入 ($currency)';
   }
 
   @override
   String get transfer_exchangeRatesNotLoaded => '汇率未加载 — 金额将按原样转移';
-
-  @override
-  String get transfer_amount => '金额';
 
   @override
   String get transfer_noteOptional => '注意（可选）';
@@ -1347,7 +1281,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get export_to => '到';
 
   @override
-  String export_txCount(num count) {
+  String export_txCount(int count) {
     String _temp0 = intl.Intl.pluralLogic(
       count,
       locale: localeName,
@@ -1357,12 +1291,9 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
-  String export_saved(Object path) {
+  String export_saved(String path) {
     return '已保存：$path';
   }
-
-  @override
-  String get export_complete => '导出完成';
 
   @override
   String get export_exporting => '正在导出...';
@@ -1371,7 +1302,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get export_exportAsExcel => '导出为 Excel';
 
   @override
-  String shared_widgets_deleteConfirm(Object name) {
+  String shared_widgets_deleteConfirm(String name) {
     return '删除“$name”？此操作无法撤消。';
   }
 
@@ -1397,19 +1328,13 @@ class AppLocalizationsZh extends AppLocalizations {
   String get accounts_currency => '货币';
 
   @override
-  String get accounts_goldPurityKarat => '黄金纯度 (Karat)';
+  String get accounts_goldPurityKarat => '黄金纯度（K金）';
 
   @override
   String get accounts_weight => '重量';
 
   @override
   String get accounts_excludeFromTotalBala => '从总余额中排除';
-
-  @override
-  String get accounts_dontLinkToCard => '不与卡关联';
-
-  @override
-  String get accounts_dontLinkToCardDesc => '手动管理此账户余额并阻止卡与此账户关联';
 
   @override
   String get accounts_color => '颜色';
@@ -1607,13 +1532,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get home_goodEvening => '晚上好';
 
   @override
-  String get home_transferAction => '转账';
-
-  @override
   String get home_converterAction => '换算';
-
-  @override
-  String get home_insightsAction => '洞察';
 
   @override
   String get home_calendarAction => '日历';
@@ -1647,12 +1566,6 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get lended_person_deletePerson => '删除人员';
-
-  @override
-  String get lended_person_editPerson => '编辑人员';
-
-  @override
-  String get lended_person_color => '颜色';
 
   @override
   String get lended_person_saveChanges => '保存更改';
@@ -1887,9 +1800,6 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
-  String get recurring_recurringType => '重复类型';
-
-  @override
   String get recurring_subscription => '订阅';
 
   @override
@@ -1912,24 +1822,6 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get backup_dailyAutoBackup => '每日自动备份';
-
-  @override
-  String backup_runsDailyAt(String time) {
-    return '每天在 $time';
-  }
-
-  @override
-  String backup_lastBackup(String time) {
-    return '上次备份：$time';
-  }
-
-  @override
-  String backup_savingTo(String path) {
-    return '保存至：$path';
-  }
-
-  @override
-  String get backup_changeTime => '更改时间';
 
   @override
   String get backup_changeFolder => '更改文件夹';
@@ -1991,8 +1883,14 @@ class AppLocalizationsZh extends AppLocalizations {
   String get more_loans => '贷款';
 
   @override
-  String more_loansSub(num count) {
-    return '活跃贷款';
+  String more_loansSub(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count 笔活跃贷款',
+      one: '1 笔活跃贷款',
+    );
+    return '$_temp0';
   }
 
   @override
@@ -2056,8 +1954,14 @@ class AppLocalizationsZh extends AppLocalizations {
   String get loans_settled => '已结清';
 
   @override
-  String loans_durationMonths(num count) {
-    return '个月';
+  String loans_durationMonths(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count 个月',
+      one: '1 个月',
+    );
+    return '$_temp0';
   }
 
   @override
@@ -2071,9 +1975,6 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get loans_monthlyObligation => '每月应还';
-
-  @override
-  String get insights_loans => '贷款';
 
   @override
   String get backup_loans => '贷款';
@@ -2148,16 +2049,10 @@ class AppLocalizationsZh extends AppLocalizations {
   String get loans_confirmDeleteLoan => '确定要删除此贷款及其所有还款记录吗？';
 
   @override
-  String get loans_deletePayment => '删除还款';
-
-  @override
   String get loans_confirmDeletePayment => '确定要删除此还款记录吗？';
 
   @override
   String get split_transactions_title => '拆分分类';
-
-  @override
-  String get split_transactions_badge => '拆分';
 
   @override
   String get split_transactions_addSplit => '添加拆分';
@@ -2232,9 +2127,6 @@ class AppLocalizationsZh extends AppLocalizations {
   String get netWorth_debtRatio => '负债率';
 
   @override
-  String get netWorth_quickActions => '快捷操作';
-
-  @override
   String get netWorth_history => '快照历史';
 
   @override
@@ -2294,24 +2186,6 @@ class AppLocalizationsZh extends AppLocalizations {
   String get onboarding_skipForNow => '暂时跳过';
 
   @override
-  String get onboarding_addCard => '添加卡片';
-
-  @override
-  String get onboarding_skipCardDesc => '如果您现在不想添加卡片，可以跳过此步骤。';
-
-  @override
-  String get onboarding_cardNameLabel => '卡片名称（例如：Visa 白金卡）';
-
-  @override
-  String get onboarding_debitCard => '借记卡';
-
-  @override
-  String get onboarding_creditLimit => '信用额度';
-
-  @override
-  String get onboarding_amountUsed => '已用金额';
-
-  @override
   String get accounts_cardHolderOptional => '持卡人姓名（可选）';
 
   @override
@@ -2342,12 +2216,6 @@ class AppLocalizationsZh extends AppLocalizations {
   String get accounts_linkedAccountOptional => '关联银行账户（可选）';
 
   @override
-  String get accounts_excludeCardBalance => '从账户总余额中排除卡片余额';
-
-  @override
-  String get accounts_excludeCardBalanceDesc => '此卡片的余额不会计入关联的银行账户总额。';
-
-  @override
   String get accounts_cardHolderHeader => '持卡人';
 
   @override
@@ -2363,10 +2231,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get accounts_remind2DaysBeforeDesc => '在还款到期前 2 天接收提前提醒';
 
   @override
-  String get accounts_targetSaved => '目标 / 已存';
-
-  @override
-  String transactions_selectedCount(num count) {
+  String transactions_selectedCount(int count) {
     String _temp0 = intl.Intl.pluralLogic(
       count,
       locale: localeName,
@@ -2398,9 +2263,6 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get transactions_applyFilters => '应用筛选';
-
-  @override
-  String get presets_new => '新建';
 
   @override
   String get presets_presetName => '预设名称（例如：早晨咖啡）';
@@ -2504,9 +2366,6 @@ class AppLocalizationsZh extends AppLocalizations {
   String get common_recordDeleted => '记录已删除';
 
   @override
-  String get common_paymentDeleted => '付款已删除';
-
-  @override
   String get loans_skippedInstallment => '已跳过本期贷款分期';
 
   @override
@@ -2606,9 +2465,6 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get certificates_noCertificates => '暂无存单';
-
-  @override
-  String get certificates_noCertificatesDesc => '跟踪您的高收益定期存单、利息收益及自动付息。';
 
   @override
   String get certificates_active => '进行中';
@@ -2720,15 +2576,13 @@ class AppLocalizationsZh extends AppLocalizations {
   String get categories_noneRoot => '无（顶级分类）';
 
   @override
-  String get categories_loadDefaults => '加载默认子分类';
+  String get categories_ignoredBadge => '已忽略';
 
   @override
-  String categories_defaultsLoaded(int count) {
-    return '已加载 $count 个默认子分类';
-  }
+  String get categories_excludeFromTotals => '不计入总计';
 
   @override
-  String get categories_defaultsAlreadyLoaded => '默认子分类已加载';
+  String get categories_excludeFromTotalsSub => '在预算和每日支出总计中隐藏';
 
   @override
   String get statistics_byCategory => '按分类';
@@ -2990,9 +2844,6 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get calendar_repayment => '还款';
-
-  @override
-  String get calendar_transfersDue => '待执行的定期转账';
 
   @override
   String accounts_subtitleCount(int count) {
@@ -3877,4 +3728,2116 @@ class AppLocalizationsZh extends AppLocalizations {
   String notif_recurringExpenseDueSoonBody(String amount) {
     return '$amount 将在 2 天后到期';
   }
+
+  @override
+  String get currency_USD => '美元';
+
+  @override
+  String get currency_EUR => '欧元';
+
+  @override
+  String get currency_GBP => '英镑';
+
+  @override
+  String get currency_BRL => '巴西雷亚尔';
+
+  @override
+  String get currency_PEN => '秘鲁索尔';
+
+  @override
+  String get currency_MXN => '墨西哥比索';
+
+  @override
+  String get currency_COP => '哥伦比亚比索';
+
+  @override
+  String get currency_CLP => '智利比索';
+
+  @override
+  String get currency_ARS => '阿根廷比索';
+
+  @override
+  String get currency_CAD => '加拿大元';
+
+  @override
+  String get currency_AUD => '澳大利亚元';
+
+  @override
+  String get currency_EGP => '埃及镑';
+
+  @override
+  String get currency_SAR => '沙特里亚尔';
+
+  @override
+  String get currency_AED => '阿联酋迪拉姆';
+
+  @override
+  String get currency_KWD => '科威特第纳尔';
+
+  @override
+  String get currency_QAR => '卡塔尔里亚尔';
+
+  @override
+  String get currency_BHD => '巴林第纳尔';
+
+  @override
+  String get currency_OMR => '阿曼里亚尔';
+
+  @override
+  String get currency_JOD => '约旦第纳尔';
+
+  @override
+  String get currency_MAD => '摩洛哥迪拉姆';
+
+  @override
+  String get currency_TND => '突尼斯第纳尔';
+
+  @override
+  String get currency_LYD => '利比亚第纳尔';
+
+  @override
+  String get currency_DZD => '阿尔及利亚第纳尔';
+
+  @override
+  String get currency_SDG => '苏丹镑';
+
+  @override
+  String get currency_NGN => '尼日利亚奈拉';
+
+  @override
+  String get currency_GHS => '加纳塞地';
+
+  @override
+  String get currency_KES => '肯尼亚先令';
+
+  @override
+  String get currency_ZAR => '南非兰特';
+
+  @override
+  String get currency_ETB => '埃塞俄比亚比尔';
+
+  @override
+  String get currency_TZS => '坦桑尼亚先令';
+
+  @override
+  String get currency_UGX => '乌干达先令';
+
+  @override
+  String get currency_RWF => '卢旺达法郎';
+
+  @override
+  String get currency_XOF => '西非法郎';
+
+  @override
+  String get currency_XAF => '中非法郎';
+
+  @override
+  String get currency_MZN => '莫桑比克梅蒂卡尔';
+
+  @override
+  String get currency_ZMW => '赞比亚克瓦查';
+
+  @override
+  String get currency_JPY => '日元';
+
+  @override
+  String get currency_CNY => '人民币';
+
+  @override
+  String get currency_INR => '印度卢比';
+
+  @override
+  String get currency_KRW => '韩元';
+
+  @override
+  String get currency_IDR => '印尼盾';
+
+  @override
+  String get currency_MYR => '马来西亚林吉特';
+
+  @override
+  String get currency_SGD => '新加坡元';
+
+  @override
+  String get currency_THB => '泰铢';
+
+  @override
+  String get currency_VND => '越南盾';
+
+  @override
+  String get currency_PHP => '菲律宾比索';
+
+  @override
+  String get currency_PKR => '巴基斯坦卢比';
+
+  @override
+  String get currency_BDT => '孟加拉塔卡';
+
+  @override
+  String get currency_LKR => '斯里兰卡卢比';
+
+  @override
+  String get currency_NPR => '尼泊尔卢比';
+
+  @override
+  String get currency_MMK => '缅甸元';
+
+  @override
+  String get currency_TWD => '新台币';
+
+  @override
+  String get currency_HKD => '港元';
+
+  @override
+  String get currency_ILS => '以色列新谢克尔';
+
+  @override
+  String get currency_TRY => '土耳其里拉';
+
+  @override
+  String get currency_CHF => '瑞士法郎';
+
+  @override
+  String get currency_SEK => '瑞典克朗';
+
+  @override
+  String get currency_NOK => '挪威克朗';
+
+  @override
+  String get currency_DKK => '丹麦克朗';
+
+  @override
+  String get currency_PLN => '波兰兹罗提';
+
+  @override
+  String get currency_CZK => '捷克克朗';
+
+  @override
+  String get currency_HUF => '匈牙利福林';
+
+  @override
+  String get currency_RON => '罗马尼亚列伊';
+
+  @override
+  String get currency_BGN => '保加利亚列弗';
+
+  @override
+  String get currency_RUB => '俄罗斯卢布';
+
+  @override
+  String get currency_UAH => '乌克兰格里夫纳';
+
+  @override
+  String get currency_GEL => '格鲁吉亚拉里';
+
+  @override
+  String get currency_AFN => '阿富汗尼';
+
+  @override
+  String get currency_ALL => '阿尔巴尼亚列克';
+
+  @override
+  String get currency_AMD => '亚美尼亚德拉姆';
+
+  @override
+  String get currency_AOA => '安哥拉宽扎';
+
+  @override
+  String get currency_AWG => '阿鲁巴弗罗林';
+
+  @override
+  String get currency_AZN => '阿塞拜疆马纳特';
+
+  @override
+  String get currency_BAM => '波黑可兑换马克';
+
+  @override
+  String get currency_BBD => '巴巴多斯元';
+
+  @override
+  String get currency_BIF => '布隆迪法郎';
+
+  @override
+  String get currency_BMD => '百慕大元';
+
+  @override
+  String get currency_BND => '文莱元';
+
+  @override
+  String get currency_BOB => '玻利维亚诺';
+
+  @override
+  String get currency_BSD => '巴哈马元';
+
+  @override
+  String get currency_BTN => '不丹努尔特鲁姆';
+
+  @override
+  String get currency_BWP => '博茨瓦纳普拉';
+
+  @override
+  String get currency_BYN => '白俄罗斯卢布';
+
+  @override
+  String get currency_BZD => '伯利兹元';
+
+  @override
+  String get currency_CDF => '刚果法郎';
+
+  @override
+  String get currency_CRC => '哥斯达黎加科朗';
+
+  @override
+  String get currency_CUP => '古巴比索';
+
+  @override
+  String get currency_CVE => '佛得角埃斯库多';
+
+  @override
+  String get currency_DJF => '吉布提法郎';
+
+  @override
+  String get currency_DOP => '多米尼加比索';
+
+  @override
+  String get currency_ERN => '厄立特里亚纳克法';
+
+  @override
+  String get currency_FJD => '斐济元';
+
+  @override
+  String get currency_GIP => '直布罗陀镑';
+
+  @override
+  String get currency_GMD => '冈比亚达拉西';
+
+  @override
+  String get currency_GNF => '几内亚法郎';
+
+  @override
+  String get currency_GTQ => '危地马拉格查尔';
+
+  @override
+  String get currency_GYD => '圭亚那元';
+
+  @override
+  String get currency_HNL => '洪都拉斯伦皮拉';
+
+  @override
+  String get currency_HTG => '海地古德';
+
+  @override
+  String get currency_IQD => '伊拉克第纳尔';
+
+  @override
+  String get currency_IRR => '伊朗里亚尔';
+
+  @override
+  String get currency_ISK => '冰岛克朗';
+
+  @override
+  String get currency_JMD => '牙买加元';
+
+  @override
+  String get currency_KGS => '吉尔吉斯斯坦索姆';
+
+  @override
+  String get currency_KHR => '柬埔寨瑞尔';
+
+  @override
+  String get currency_KMF => '科摩罗法郎';
+
+  @override
+  String get currency_KYD => '开曼群岛元';
+
+  @override
+  String get currency_KZT => '哈萨克斯坦坚戈';
+
+  @override
+  String get currency_LAK => '老挝基普';
+
+  @override
+  String get currency_LBP => '黎巴嫩镑';
+
+  @override
+  String get currency_LRD => '利比里亚元';
+
+  @override
+  String get currency_LSL => '莱索托洛蒂';
+
+  @override
+  String get currency_MDL => '摩尔多瓦列伊';
+
+  @override
+  String get currency_MGA => '马达加斯加阿里亚里';
+
+  @override
+  String get currency_MKD => '马其顿第纳尔';
+
+  @override
+  String get currency_MNT => '蒙古图格里克';
+
+  @override
+  String get currency_MOP => '澳门元';
+
+  @override
+  String get currency_MRU => '毛里塔尼亚乌吉亚';
+
+  @override
+  String get currency_MUR => '毛里求斯卢比';
+
+  @override
+  String get currency_MVR => '马尔代夫拉菲亚';
+
+  @override
+  String get currency_MWK => '马拉维克瓦查';
+
+  @override
+  String get currency_NAD => '纳米比亚元';
+
+  @override
+  String get currency_NIO => '尼加拉瓜科多巴';
+
+  @override
+  String get currency_NZD => '新西兰元';
+
+  @override
+  String get currency_PAB => '巴拿马巴波亚';
+
+  @override
+  String get currency_PGK => '巴布亚新几内亚基那';
+
+  @override
+  String get currency_PYG => '巴拉圭瓜拉尼';
+
+  @override
+  String get currency_RSD => '塞尔维亚第纳尔';
+
+  @override
+  String get currency_SBD => '所罗门群岛元';
+
+  @override
+  String get currency_SCR => '塞舌尔卢比';
+
+  @override
+  String get currency_SHP => '圣赫勒拿镑';
+
+  @override
+  String get currency_SLE => '塞拉利昂利昂';
+
+  @override
+  String get currency_SOS => '索马里先令';
+
+  @override
+  String get currency_SRD => '苏里南元';
+
+  @override
+  String get currency_SSP => '南苏丹镑';
+
+  @override
+  String get currency_STN => '圣多美和普林西比多布拉';
+
+  @override
+  String get currency_SYP => '叙利亚镑';
+
+  @override
+  String get currency_SZL => '斯威士兰里兰吉尼';
+
+  @override
+  String get currency_TJS => '塔吉克斯坦索莫尼';
+
+  @override
+  String get currency_TMT => '土库曼斯坦马纳特';
+
+  @override
+  String get currency_TOP => '汤加潘加';
+
+  @override
+  String get currency_TTD => '特立尼达和多巴哥元';
+
+  @override
+  String get currency_UYU => '乌拉圭比索';
+
+  @override
+  String get currency_UZS => '乌兹别克斯坦苏姆';
+
+  @override
+  String get currency_VES => '委内瑞拉玻利瓦尔';
+
+  @override
+  String get currency_VUV => '瓦努阿图瓦图';
+
+  @override
+  String get currency_WST => '萨摩亚塔拉';
+
+  @override
+  String get currency_XCD => '东加勒比元';
+
+  @override
+  String get currency_XCG => '加勒比盾';
+
+  @override
+  String get currency_XPF => '太平洋法郎';
+
+  @override
+  String get currency_YER => '也门里亚尔';
+
+  @override
+  String get currency_ZWG => '津巴布韦金';
+
+  @override
+  String get seed_violet => '紫罗兰';
+
+  @override
+  String get seed_blue => '蓝色';
+
+  @override
+  String get seed_green => '绿色';
+
+  @override
+  String get seed_rose => '玫红';
+
+  @override
+  String get seed_amber => '琥珀';
+
+  @override
+  String get seed_teal => '青绿';
+
+  @override
+  String get seed_orange => '橙色';
+
+  @override
+  String get seed_indigo => '靛蓝';
+
+  @override
+  String get seed_cyan => '青色';
+
+  @override
+  String get seed_pink => '粉色';
+
+  @override
+  String get seed_lime => '青柠';
+
+  @override
+  String get seed_deep_purple => '深紫';
+
+  @override
+  String get seed_crimson => '绯红';
+
+  @override
+  String get seed_midnight => '午夜蓝';
+
+  @override
+  String get seed_forest => '森林绿';
+
+  @override
+  String get seed_mint => '薄荷绿';
+
+  @override
+  String get seed_olive => '橄榄绿';
+
+  @override
+  String get seed_sage => '鼠尾草绿';
+
+  @override
+  String get seed_sky => '天蓝';
+
+  @override
+  String get seed_navy => '藏青';
+
+  @override
+  String get seed_cobalt => '钴蓝';
+
+  @override
+  String get seed_ocean => '海洋蓝';
+
+  @override
+  String get seed_coral => '珊瑚色';
+
+  @override
+  String get seed_gold => '金色';
+
+  @override
+  String get seed_slate => '石板灰';
+
+  @override
+  String get seed_magenta => '品红';
+
+  @override
+  String get seed_turquoise => '绿松石';
+
+  @override
+  String get seed_brown => '棕色';
+
+  @override
+  String get seed_lavender => '薰衣草紫';
+
+  @override
+  String get catIcon_bank => '银行';
+
+  @override
+  String get catIcon_cash => '现金';
+
+  @override
+  String get catIcon_card => '卡片';
+
+  @override
+  String get catIcon_savings => '储蓄';
+
+  @override
+  String get catIcon_investment => '投资';
+
+  @override
+  String get catIcon_exchange => '兑换';
+
+  @override
+  String get catIcon_wallet => '钱包';
+
+  @override
+  String get catIcon_money => '资金';
+
+  @override
+  String get catIcon_receipt => '收据';
+
+  @override
+  String get catIcon_bill => '账单';
+
+  @override
+  String get catIcon_dollar => '美元符号';
+
+  @override
+  String get catIcon_gift => '礼物';
+
+  @override
+  String get catIcon_food => '餐饮';
+
+  @override
+  String get catIcon_coffee => '咖啡';
+
+  @override
+  String get catIcon_fastFood => '快餐';
+
+  @override
+  String get catIcon_grocery => '生鲜杂货';
+
+  @override
+  String get catIcon_home => '家庭';
+
+  @override
+  String get catIcon_house => '住宅';
+
+  @override
+  String get catIcon_electricity => '电费';
+
+  @override
+  String get catIcon_water => '水费';
+
+  @override
+  String get catIcon_internet => '网络';
+
+  @override
+  String get catIcon_gas => '燃气';
+
+  @override
+  String get catIcon_car => '汽车';
+
+  @override
+  String get catIcon_bus => '公交';
+
+  @override
+  String get catIcon_flight => '航班';
+
+  @override
+  String get catIcon_taxi => '出租车';
+
+  @override
+  String get catIcon_bike => '自行车';
+
+  @override
+  String get catIcon_train => '火车';
+
+  @override
+  String get catIcon_shopping => '购物';
+
+  @override
+  String get catIcon_cart => '购物车';
+
+  @override
+  String get catIcon_clothes => '服饰';
+
+  @override
+  String get catIcon_electronics => '电子产品';
+
+  @override
+  String get catIcon_health => '健康';
+
+  @override
+  String get catIcon_medical => '医疗';
+
+  @override
+  String get catIcon_hospital => '医院';
+
+  @override
+  String get catIcon_gym => '健身房';
+
+  @override
+  String get catIcon_spa => '水疗';
+
+  @override
+  String get catIcon_movie => '电影';
+
+  @override
+  String get catIcon_gaming => '游戏';
+
+  @override
+  String get catIcon_music => '音乐';
+
+  @override
+  String get catIcon_book => '书籍';
+
+  @override
+  String get catIcon_school => '学校';
+
+  @override
+  String get catIcon_sports => '运动';
+
+  @override
+  String get catIcon_travel => '旅行';
+
+  @override
+  String get catIcon_work => '工作';
+
+  @override
+  String get catIcon_business => '商务';
+
+  @override
+  String get catIcon_laptop => '笔记本电脑';
+
+  @override
+  String get catIcon_people => '人际';
+
+  @override
+  String get catIcon_handshake => '合作';
+
+  @override
+  String get catIcon_label => '标签';
+
+  @override
+  String get catIcon_star => '星标';
+
+  @override
+  String get catIcon_trophy => '奖杯';
+
+  @override
+  String get catIcon_category => '分类';
+
+  @override
+  String get catIcon_pets => '宠物';
+
+  @override
+  String get catIcon_child => '儿童';
+
+  @override
+  String get catIcon_phone => '手机';
+
+  @override
+  String get catIcon_subscription => '订阅';
+
+  @override
+  String get catIcon_insurance => '保险';
+
+  @override
+  String get catIcon_tax => '税费';
+
+  @override
+  String get catIcon_rent => '房租';
+
+  @override
+  String get catIcon_salary => '工资';
+
+  @override
+  String get catIcon_charity => '慈善';
+
+  @override
+  String get catIcon_laundry => '洗衣';
+
+  @override
+  String get catIcon_parking => '停车';
+
+  @override
+  String get catIcon_ev => '电动车';
+
+  @override
+  String get catIcon_repairs => '维修';
+
+  @override
+  String get catIcon_salon => '美容美发';
+
+  @override
+  String get catIcon_bakery => '烘焙';
+
+  @override
+  String get catIcon_drinks => '饮品';
+
+  @override
+  String get catIcon_pharmacy => '药店';
+
+  @override
+  String get catIcon_dentist => '牙科';
+
+  @override
+  String get catIcon_streaming => '流媒体';
+
+  @override
+  String get catIcon_camera => '相机';
+
+  @override
+  String get catIcon_cloud => '云服务';
+
+  @override
+  String get catIcon_shipping => '快递';
+
+  @override
+  String get catIcon_cleaning => '清洁';
+
+  @override
+  String get catIcon_garden => '园艺';
+
+  @override
+  String get catIcon_furniture => '家具';
+
+  @override
+  String get catIcon_hotel => '酒店';
+
+  @override
+  String get catIcon_beach => '海滩';
+
+  @override
+  String get catIcon_security => '安全';
+
+  @override
+  String get catIcon_certificate => '存单';
+
+  @override
+  String get catIcon_hobby => '爱好';
+
+  @override
+  String get catIcon_news => '新闻';
+
+  @override
+  String get catIcon_family => '家人';
+
+  @override
+  String get catIcon_emergency => '应急';
+
+  @override
+  String get catIcon_refund => '退款';
+
+  @override
+  String get notifChannel_recurring_name => '定期付款提醒';
+
+  @override
+  String get notifChannel_recurring_desc => '账单和定期支出的提醒';
+
+  @override
+  String get notifChannel_lended_name => '借出与借入提醒';
+
+  @override
+  String get notifChannel_lended_desc => '借出与借入款项到期提醒';
+
+  @override
+  String get notifChannel_budget_name => '预算与目标提醒';
+
+  @override
+  String get notifChannel_budget_desc => '超出预算和完成目标的即时提醒。';
+
+  @override
+  String get notifChannel_daily_name => '每日记账提醒';
+
+  @override
+  String get notifChannel_daily_desc => '每晚提醒您记录当日支出。';
+
+  @override
+  String get notifChannel_loans_name => '贷款还款提醒';
+
+  @override
+  String get notifChannel_loans_desc => '贷款分期到期时提醒';
+
+  @override
+  String get notifChannel_credit_name => '信用卡提醒';
+
+  @override
+  String get notifChannel_credit_desc => '提醒偿还信用卡账单';
+
+  @override
+  String get notifChannel_certificates_name => '定期存款提醒';
+
+  @override
+  String get notifChannel_certificates_desc => '存款证或定期收益发放到期提醒';
+
+  @override
+  String get notifChannel_invoices_name => '保修提醒';
+
+  @override
+  String get notifChannel_invoices_desc => '所购商品保修到期前提醒';
+
+  @override
+  String get notifChannel_backup_name => '自动备份提醒';
+
+  @override
+  String get notifChannel_backup_desc => '自动备份状态与错误提醒通知';
+
+  @override
+  String notif_budgetWarningTitle(int percent) {
+    return '预算警告：已使用 $percent%';
+  }
+
+  @override
+  String notif_budgetWarningBody(
+      int percent, String period, String category, String remaining) {
+    return '您已使用 $period $category 预算的 $percent%（剩余 $remaining）。';
+  }
+
+  @override
+  String notif_warrantyExpiresTodayTitle(String title) {
+    return '保修今天到期：$title';
+  }
+
+  @override
+  String notif_warrantyExpiresTodayVendorBody(String vendor) {
+    return '您在 $vendor 的保修今天结束。';
+  }
+
+  @override
+  String get notif_warrantyExpiresTodayBody => '您的保修期今天结束。';
+
+  @override
+  String notif_warrantyExpiringSoonTitle(String title) {
+    return '保修即将到期：$title';
+  }
+
+  @override
+  String notif_warrantyExpiringSoonBody(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '您的保修还剩 $count 天。',
+      one: '您的保修还剩 1 天。',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get common_clear => '清除';
+
+  @override
+  String get common_delete => '删除';
+
+  @override
+  String get common_share => '分享';
+
+  @override
+  String common_karatUnit(int karat) {
+    return '${karat}K';
+  }
+
+  @override
+  String common_gramUnit(String grams) {
+    return '$grams 克';
+  }
+
+  @override
+  String common_goldSpec(int karat, String grams) {
+    return '${karat}K · $grams 克';
+  }
+
+  @override
+  String get common_paused => '已暂停';
+
+  @override
+  String get common_pausedCaps => '已暂停';
+
+  @override
+  String get common_completedCaps => '已完成';
+
+  @override
+  String get common_pause => '暂停';
+
+  @override
+  String get common_resume => '恢复';
+
+  @override
+  String get common_sort => '排序';
+
+  @override
+  String get keypad_showTooltip => '显示键盘';
+
+  @override
+  String get keypad_hideTooltip => '隐藏键盘';
+
+  @override
+  String get settings_securityAppLock => '安全与应用锁';
+
+  @override
+  String get settings_appLockTitle => '应用锁（PIN / 生物识别）';
+
+  @override
+  String get settings_appLockProtectedSub => '已使用 PIN 保护';
+
+  @override
+  String get settings_appLockProtectedBiometricSub => '已使用 PIN 和生物识别保护';
+
+  @override
+  String get settings_appLockDisabledSub => '打开 Expensy 时需要身份验证';
+
+  @override
+  String get settings_pinSaveFailed => '无法保存 PIN，请使用 4–6 位数字。';
+
+  @override
+  String get settings_changePin => '修改 PIN';
+
+  @override
+  String get settings_pinUpdated => 'PIN 已更新。';
+
+  @override
+  String get settings_biometricUnlock => '生物识别解锁';
+
+  @override
+  String get settings_hideInRecentApps => '在最近任务中隐藏';
+
+  @override
+  String get settings_hideInRecentAppsSub => '在多任务视图中隐藏应用预览';
+
+  @override
+  String get settings_autoLockTimeout => '自动锁定超时';
+
+  @override
+  String get settings_timeoutImmediately => '立即';
+
+  @override
+  String get settings_timeout1Min => '1 分钟';
+
+  @override
+  String get settings_timeout5Min => '5 分钟';
+
+  @override
+  String get settings_timeout15Min => '15 分钟';
+
+  @override
+  String get settings_compactLists => '紧凑列表密度';
+
+  @override
+  String get settings_compactListsSub => '在交易与定期列表中显示更紧凑的行';
+
+  @override
+  String get settings_smartCategorySuggestions => '智能分类建议';
+
+  @override
+  String get settings_smartCategorySuggestionsSub => '输入备注时推荐历史分类';
+
+  @override
+  String get settings_displayFinancialCycle => '显示与财务周期';
+
+  @override
+  String get settings_monthlyCycleStartDay => '月度周期开始日';
+
+  @override
+  String settings_monthlyCycleStartDaySub(int day) {
+    return '使预算与发薪日对齐（每月第 $day 天）';
+  }
+
+  @override
+  String settings_dayNumber(int day) {
+    return '第 $day 天';
+  }
+
+  @override
+  String get settings_numberFormatting => '数字格式';
+
+  @override
+  String get settings_compactFormatExample => '1.3K';
+
+  @override
+  String get settings_defaultStartTab => '默认启动标签页';
+
+  @override
+  String get settings_budgetAlertThreshold => '预算提醒阈值';
+
+  @override
+  String get settings_rateSyncPolicy => '汇率同步策略';
+
+  @override
+  String get settings_rateSyncAppOpen => '打开应用时';
+
+  @override
+  String get settings_rateSyncWifiOnly => '仅 Wi-Fi';
+
+  @override
+  String get settings_rateSyncManual => '手动';
+
+  @override
+  String get settings_reminderControls => '提醒控制';
+
+  @override
+  String get settings_recurringBills => '定期账单';
+
+  @override
+  String get settings_creditCardDueDates => '信用卡还款日';
+
+  @override
+  String get settings_loanInstallments => '贷款分期';
+
+  @override
+  String get settings_certificatePayouts => '存款证收益发放';
+
+  @override
+  String get settings_lentBorrowedDues => '借出 / 借入到期';
+
+  @override
+  String get settings_invoiceWarranties => '发票保修';
+
+  @override
+  String get settings_dangerZone => '危险区域';
+
+  @override
+  String get settings_resetAllData => '重置所有数据';
+
+  @override
+  String get settings_resetAllDataSub => '清空所有记录和发票扫描件（会先保存本地安全快照）';
+
+  @override
+  String get settings_resetAllDataConfirmTitle => '重置所有数据？';
+
+  @override
+  String get settings_resetAllDataConfirmBody =>
+      '这将永久清除所有账户、交易、预算、贷款、存款证、借贷记录、发票和设置。操作前将先创建本地安全快照。';
+
+  @override
+  String get settings_resetEverything => '全部重置';
+
+  @override
+  String get settings_confirmFactoryReset => '确认恢复出厂设置';
+
+  @override
+  String get settings_confirmFactoryResetSub => '请验证身份以清除所有 Expensy 数据';
+
+  @override
+  String get settings_allDataReset => '所有数据已重置。';
+
+  @override
+  String get settings_enterPinToConfirm => '输入 PIN';
+
+  @override
+  String get settings_enterPinHint => '使用您的 PIN 确认';
+
+  @override
+  String settings_pinCooldown(int seconds) {
+    return '尝试次数过多，请等待 $seconds 秒。';
+  }
+
+  @override
+  String get settings_incorrectPin => 'PIN 不正确';
+
+  @override
+  String get settings_verify => '验证';
+
+  @override
+  String get appLock_unlockTitle => '解锁 Expensy';
+
+  @override
+  String get appLock_biometricSubtitle => '使用生物识别访问您的财务数据';
+
+  @override
+  String get appLock_authContinue => '请验证身份以继续';
+
+  @override
+  String get appLock_usePin => '使用 PIN';
+
+  @override
+  String get auth_revealBalancesTitle => '显示余额';
+
+  @override
+  String get auth_revealBalancesSub => '验证身份以显示隐藏的金额';
+
+  @override
+  String get appLock_useBiometrics => '使用生物识别';
+
+  @override
+  String get appLock_lockedTitle => 'Expensy 已锁定';
+
+  @override
+  String appLock_tooManyAttempts(int seconds) {
+    return '尝试次数过多，请在 $seconds 秒后重试';
+  }
+
+  @override
+  String appLock_incorrectPinAttempts(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'PIN 不正确（已失败 $count 次）',
+      one: 'PIN 不正确（已失败 1 次）',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get appLock_enterPinToContinue => '请输入您的 PIN 以继续';
+
+  @override
+  String get appLock_submitPin => '提交 PIN';
+
+  @override
+  String get appLock_deleteLastDigit => '删除最后一位数字';
+
+  @override
+  String get appLock_setPinTitle => '设置应用锁 PIN';
+
+  @override
+  String get appLock_newPinLabel => '新 PIN（4–6 位数字）';
+
+  @override
+  String get appLock_confirmPinLabel => '确认 PIN';
+
+  @override
+  String get appLock_pinLengthError => 'PIN 必须为 4–6 位数字';
+
+  @override
+  String get appLock_pinMismatchError => '两次输入的 PIN 不一致';
+
+  @override
+  String get appLock_savePin => '保存 PIN';
+
+  @override
+  String get invoices_title => '发票保险库';
+
+  @override
+  String get invoices_navLabel => '发票';
+
+  @override
+  String invoices_navSub(int count) {
+    return '已保存 $count 份';
+  }
+
+  @override
+  String invoices_scanError(String error) {
+    return '无法扫描发票：$error';
+  }
+
+  @override
+  String get invoices_scannerUnavailable => '相机扫描不可用，您可以改从相册或 PDF 导入。';
+
+  @override
+  String get invoices_sortNewest => '最新优先';
+
+  @override
+  String get invoices_sortWarrantyAsc => '保修即将到期';
+
+  @override
+  String get invoices_sortAmountDesc => '金额最高';
+
+  @override
+  String get invoices_sortBy => '排序发票';
+
+  @override
+  String get invoices_searchTooltip => '搜索发票';
+
+  @override
+  String get invoices_closeSearchTooltip => '关闭搜索';
+
+  @override
+  String get invoices_sortTooltip => '排序发票';
+
+  @override
+  String get invoices_searchHint => '搜索标题、商家、标签或备注…';
+
+  @override
+  String get invoices_clearSearchTooltip => '清除搜索';
+
+  @override
+  String get invoices_warranties => '有保修';
+
+  @override
+  String get invoices_expiringSoon => '≤30 天到期';
+
+  @override
+  String get invoices_filterExpired => '已过期';
+
+  @override
+  String get invoices_emptyTitle => '尚未保存任何发票';
+
+  @override
+  String get invoices_noMatches => '没有匹配的发票';
+
+  @override
+  String get invoices_emptySub => '点击 + 使用相机扫描小票，或导入图片 / PDF。';
+
+  @override
+  String get invoices_noMatchesSub => '请尝试其他标题、商家或标签。';
+
+  @override
+  String get invoices_scanInvoice => '扫描发票';
+
+  @override
+  String get invoices_fromGallery => '从相册选择';
+
+  @override
+  String get invoices_importPdf => '导入 PDF';
+
+  @override
+  String invoices_warrantyDaysLeft(int days) {
+    return '保修：剩 $days 天';
+  }
+
+  @override
+  String get invoices_warrantyExpired => '保修已过期';
+
+  @override
+  String get invoices_editInvoice => '编辑发票';
+
+  @override
+  String get invoices_deleteInvoice => '删除发票';
+
+  @override
+  String get invoices_deleteConfirm => '删除此发票及其保存的扫描件？';
+
+  @override
+  String get invoices_pdfDocument => 'PDF 发票文档';
+
+  @override
+  String get invoices_pdfDocumentAttached => '已附加 PDF 文档';
+
+  @override
+  String get invoices_pdfMissing => '设备上未找到 PDF 文件';
+
+  @override
+  String get invoices_pdfOpenFailed => '无法打开 PDF 发票。';
+
+  @override
+  String get invoices_openPrint => '打开 / 打印';
+
+  @override
+  String get invoices_pdfShareFailed => '无法分享 PDF 发票。';
+
+  @override
+  String get invoices_vendor => '商家 / 供应商';
+
+  @override
+  String get invoices_purchaseDate => '购买日期';
+
+  @override
+  String invoices_purchaseDateValue(String date) {
+    return '购买日期：$date';
+  }
+
+  @override
+  String get invoices_tag => '标签';
+
+  @override
+  String get invoices_warrantyStatus => '保修状态';
+
+  @override
+  String invoices_daysRemaining(int days) {
+    return '剩余 $days 天';
+  }
+
+  @override
+  String invoices_validUntil(String date) {
+    return '有效期至 $date';
+  }
+
+  @override
+  String get invoices_titleRequiredError => '请输入此发票的标题。';
+
+  @override
+  String get invoices_priceInvalidError => '请输入有效的非负金额。';
+
+  @override
+  String invoices_saveFailed(String error) {
+    return '保存发票失败：$error';
+  }
+
+  @override
+  String get invoices_saveInvoice => '保存发票';
+
+  @override
+  String get invoices_ocrAutoFilled => '已通过离线 OCR 自动填充 — 请在保存前核对。';
+
+  @override
+  String get invoices_itemTitleLabel => '商品 / 发票标题 *';
+
+  @override
+  String get invoices_totalPriceLabel => '总价';
+
+  @override
+  String get invoices_warrantyHeader => '保修';
+
+  @override
+  String get invoices_warranty6Months => '6 个月';
+
+  @override
+  String get invoices_warranty1Year => '1 年';
+
+  @override
+  String get invoices_warranty2Years => '2 年';
+
+  @override
+  String get invoices_warranty3Years => '3 年';
+
+  @override
+  String get invoices_warrantyReminderTitle => '保修到期提醒';
+
+  @override
+  String invoices_warrantyReminderSub(String date) {
+    return '$date 到期（提前 7 天及当天提醒）';
+  }
+
+  @override
+  String get invoices_categoryTagLabel => '分类标签（可选）';
+
+  @override
+  String get invoices_categoryTagHint => '电子产品、家电、汽车...';
+
+  @override
+  String get invoices_notesSerialLabel => '备注 / 序列号';
+
+  @override
+  String get invoices_removePage => '移除页面';
+
+  @override
+  String get backup_csvNeedsRows => 'CSV 文件需要包含标题行和数据行。';
+
+  @override
+  String backup_csvImported(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '已从 CSV 导入 $count 笔交易。',
+      one: '已从 CSV 导入 1 笔交易。',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String backup_csvReadFailed(String error) {
+    return '读取 CSV 失败：$error';
+  }
+
+  @override
+  String get backup_csvTemplateSaved => 'CSV 模板已保存。';
+
+  @override
+  String backup_csvTemplateFailed(String error) {
+    return '保存模板失败：$error';
+  }
+
+  @override
+  String get backup_lentRepayments => '借贷还款';
+
+  @override
+  String get backup_invoicesVault => '发票保险库';
+
+  @override
+  String get backup_encryptEnc => '加密备份 (.enc)';
+
+  @override
+  String get backup_importGenericCsv => '导入通用 CSV';
+
+  @override
+  String get backup_csvTemplateHeader => 'CSV 模板';
+
+  @override
+  String get backup_csvTemplateDesc => '保存带示例行的 CSV 文件，方便填写并导入。';
+
+  @override
+  String get backup_downloadCsvTemplate => '下载 CSV 模板';
+
+  @override
+  String get backup_saveCsvTemplateTitle => '保存 CSV 模板';
+
+  @override
+  String get backup_mapperSkip => '— 跳过 —';
+
+  @override
+  String backup_mapperColumn(int index) {
+    return '第 $index 列';
+  }
+
+  @override
+  String get backup_mapperTab => 'TAB';
+
+  @override
+  String get backup_mapperTitle => '映射 CSV 列';
+
+  @override
+  String backup_mapperSubtitle(String fileName, int count, String delimiter) {
+    return '$fileName · $count 行（分隔符：\"$delimiter\"）';
+  }
+
+  @override
+  String get backup_mapperTypeLabel => '类型（收入/支出）';
+
+  @override
+  String get backup_mapperRequiredError => '请同时映射日期和金额列。';
+
+  @override
+  String backup_mapperImportFailed(String error) {
+    return '导入失败：$error';
+  }
+
+  @override
+  String backup_mapperImportRows(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '导入 $count 行',
+      one: '导入 1 行',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get backup_zipEncodeFailed => '编码备份 ZIP 归档失败。';
+
+  @override
+  String get backup_zipMissingJson => '无效的备份归档：ZIP 中未找到 backup.json。';
+
+  @override
+  String get backup_zipReadJsonFailed => '无效的备份归档：无法读取 backup.json。';
+
+  @override
+  String get backup_encFileTooShort => '文件已损坏或过短。';
+
+  @override
+  String get backup_encInvalidFormat => '无效或无法识别的备份格式。';
+
+  @override
+  String get backup_encCorrupted => '加密备份已损坏。';
+
+  @override
+  String get backup_encWrongPassword => '密码错误或备份文件已损坏。';
+
+  @override
+  String backup_valNewerVersion(int version, int currentVersion) {
+    return '备份版本 $version 高于当前应用版本（$currentVersion）。';
+  }
+
+  @override
+  String backup_valOrphanPayments(int count) {
+    return '发现 $count 条没有对应借贷记录的部分还款记录。';
+  }
+
+  @override
+  String backup_valOrphanSplits(int count) {
+    return '发现 $count 条没有对应主交易的拆分记录。';
+  }
+
+  @override
+  String backup_valOrphanHistory(int count) {
+    return '发现 $count 条没有对应定期付款的历史记录。';
+  }
+
+  @override
+  String backup_valMissingTxAccounts(int count) {
+    return '$count 笔交易引用了不在此备份中的账户。';
+  }
+
+  @override
+  String backup_valMissingRecAccounts(int count) {
+    return '$count 条定期规则引用了不在此备份中的账户。';
+  }
+
+  @override
+  String backup_valMissingPresetAccounts(int count) {
+    return '$count 个预设引用了不在此备份中的账户。';
+  }
+
+  @override
+  String backup_valOrphanSubcategories(int count) {
+    return '$count 个子分类引用了缺失的父分类，恢复时将提升为顶级分类。';
+  }
+
+  @override
+  String get export_asCsv => '导出为 CSV';
+
+  @override
+  String get export_formatCsv => '逗号分隔值 (.csv)';
+
+  @override
+  String get export_formatCsvOption => 'CSV';
+
+  @override
+  String get export_typeHeader => '类型';
+
+  @override
+  String get export_noTransactionsInRange => '此日期范围内没有交易';
+
+  @override
+  String get export_excelEncodeFailed => 'Excel 编码失败';
+
+  @override
+  String get recurring_sortDueAsc => '下次到期（最近优先）';
+
+  @override
+  String get recurring_sortDueDesc => '下次到期（最远优先）';
+
+  @override
+  String get recurring_sortAmountDesc => '金额（高 → 低）';
+
+  @override
+  String get recurring_sortAmountAsc => '金额（低 → 高）';
+
+  @override
+  String get recurring_sortFrequency => '频率（每日 → 每年）';
+
+  @override
+  String get recurring_sortNameAsc => '名称（A → Z）';
+
+  @override
+  String get recurring_sortTitle => '排序定期付款';
+
+  @override
+  String get recurring_payCustomAmount => '支付自定义金额';
+
+  @override
+  String recurring_amountWithCurrency(String currency) {
+    return '金额 ($currency)';
+  }
+
+  @override
+  String get recurring_invalidPositiveAmount => '请输入有效的正数金额';
+
+  @override
+  String get recurring_payNow => '立即支付';
+
+  @override
+  String recurring_paidAmount(String amount) {
+    return '已支付 $amount';
+  }
+
+  @override
+  String get recurring_accountRequired => '请选择一个账户。';
+
+  @override
+  String get recurring_frequencyMinError => '频率必须至少为 1。';
+
+  @override
+  String get recurring_categoryRequired => '请选择一个分类。';
+
+  @override
+  String get recurring_skippedRestored => '已恢复跳过的付款。';
+
+  @override
+  String get recurring_undoPaidTitle => '撤销已付款记录？';
+
+  @override
+  String get recurring_undoPaidConfirm => '这将删除关联的交易（如有），恢复账户余额，并将下次到期日回退。';
+
+  @override
+  String get recurring_paidRestored => '已还原该笔付款。';
+
+  @override
+  String get installment_congratulations => '恭喜！🎉';
+
+  @override
+  String installment_completedMessage(String name) {
+    return '您已完成「$name」的全部期数。';
+  }
+
+  @override
+  String get installment_totalPaidCaps => '已付总额';
+
+  @override
+  String get installment_paymentsCaps => '付款次数';
+
+  @override
+  String get installment_completedFooter => '此分期已从活跃定期列表中移除，所有历史交易仍安全保留在您的记录中。';
+
+  @override
+  String get installment_awesome => '太棒了！';
+
+  @override
+  String get transactions_sortTooltip => '排序交易';
+
+  @override
+  String get transactions_sortTitle => '排序交易';
+
+  @override
+  String get transactions_sortNewest => '最新优先';
+
+  @override
+  String get transactions_sortOldest => '最早优先';
+
+  @override
+  String get transactions_sortHighest => '金额最高';
+
+  @override
+  String get transactions_sortLowest => '金额最低';
+
+  @override
+  String get transactions_presetAllTime => '全部时间';
+
+  @override
+  String get transactions_presetThisMonth => '本月';
+
+  @override
+  String get transactions_presetLastMonth => '上月';
+
+  @override
+  String get transactions_presetLast30 => '近 30 天';
+
+  @override
+  String get transactions_presetCustomRange => '自定义范围';
+
+  @override
+  String get transactions_certificateProtected => '存款证交易受保护，无法在此处删除。';
+
+  @override
+  String transactions_deletedSkippedCerts(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '已跳过 $count 笔存款证交易',
+      one: '已跳过 1 笔存款证交易',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get add_transaction_duplicateAction => '复制（再次记录）';
+
+  @override
+  String get add_transaction_saveAsPreset => '保存为预设';
+
+  @override
+  String get add_transaction_makeRecurring => '设为定期';
+
+  @override
+  String add_transaction_useSuggestedCategory(String category) {
+    return '使用 $category';
+  }
+
+  @override
+  String get home_showBalancesTooltip => '显示余额';
+
+  @override
+  String get home_hideBalancesTooltip => '隐藏余额';
+
+  @override
+  String get more_backupNudgeNeverTitle => '备份您的数据';
+
+  @override
+  String get more_backupNudgeOldTitle => '备份已超过 30 天';
+
+  @override
+  String get more_backupNudgeBody => '您的财务数据仅存储在此设备上，请保存本地备份以确保安全。';
+
+  @override
+  String get more_dismiss => '忽略';
+
+  @override
+  String get accounts_amountOwedToggle => '应还金额';
+
+  @override
+  String get accounts_overpaidToggle => '溢缴 (+)';
+
+  @override
+  String get accounts_creditOverpaymentBalance => '信用 / 溢缴余额';
+
+  @override
+  String get accounts_creditOverpaymentHelper => '作为正信用余额保存在此卡中。';
+
+  @override
+  String get budget_refundGoalTitle => '退还已存余额？';
+
+  @override
+  String budget_refundGoalBody(String amount) {
+    return '此目标仍保留 $amount，请选择要退回资金的账户：';
+  }
+
+  @override
+  String get budget_refundToAccount => '退回至账户';
+
+  @override
+  String get budget_discardFunds => '放弃资金';
+
+  @override
+  String get budget_refundAndDelete => '退款并删除';
+
+  @override
+  String savings_exceedsBalance(String amount) {
+    return '超过已存余额（$amount）';
+  }
+
+  @override
+  String lended_paidAmountLabel(String amount) {
+    return '已付 $amount';
+  }
+
+  @override
+  String lended_leftAmountLabel(String amount) {
+    return '剩余 $amount';
+  }
+
+  @override
+  String lended_repaymentsHeader(int count) {
+    return '还款记录（$count）';
+  }
+
+  @override
+  String get lended_deleteRepaymentTooltip => '删除还款记录';
+
+  @override
+  String get lended_deleteRepaymentConfirm => '删除此部分还款记录？';
+
+  @override
+  String get lended_repaymentDeleted => '还款记录已删除';
+
+  @override
+  String get lended_payPart => '部分还款';
+
+  @override
+  String get lended_settleConfirm => '将此记录标记为已结清？';
+
+  @override
+  String get lended_deleteRecordConfirm => '删除此记录？';
+
+  @override
+  String lended_amountBelowPaid(String amount) {
+    return '不能小于已付金额（$amount）';
+  }
+
+  @override
+  String get lended_clearDueDateTooltip => '清除到期日';
+
+  @override
+  String get lended_recordPartialPayment => '记录部分还款';
+
+  @override
+  String lended_remainingAmountLabel(String amount) {
+    return '剩余：$amount';
+  }
+
+  @override
+  String lended_paymentAmountLabel(String currency) {
+    return '还款金额 ($currency)';
+  }
+
+  @override
+  String get lended_accountOptional => '账户（可选）';
+
+  @override
+  String get lended_noAccountLinked => '未关联账户';
+
+  @override
+  String get lended_positiveAmountError => '请输入正数金额';
+
+  @override
+  String lended_exceedsRemainingError(String amount) {
+    return '不能超过剩余金额 $amount';
+  }
+
+  @override
+  String lended_paymentRecorded(String amount) {
+    return '已记录 $amount 还款';
+  }
+
+  @override
+  String get lended_savePayment => '保存还款';
+
+  @override
+  String get loans_skippedEntry => '已跳过';
+
+  @override
+  String loans_overpaymentWarning(String amount) {
+    return '金额超过剩余本金（$amount）。';
+  }
+
+  @override
+  String certificates_percentPerAnnum(String rate) {
+    return '年利率 $rate%';
+  }
+
+  @override
+  String certificates_earlyRedeemBanner(String date) {
+    return '此存款证将于 $date 到期。提前支取可能会产生银行违约金或损失剩余利息。';
+  }
+
+  @override
+  String certificates_earlyRedeemWarning(String date) {
+    return '警告：在到期日（$date）前提前支取可能产生违约金。';
+  }
+
+  @override
+  String get wishlist_useLinkedGoalFunds => '使用关联目标资金';
+
+  @override
+  String wishlist_useLinkedGoalFundsSub(String amount, String goalName) {
+    return '避免重复扣款（$goalName 中已存 $amount）';
+  }
+
+  @override
+  String wishlist_convertedPreview(String amount, String accountName) {
+    return '从 $accountName 扣除 ≈ $amount';
+  }
+
+  @override
+  String wishlist_rateUnavailable(String fromCurrency, String toCurrency) {
+    return '暂无 $fromCurrency → $toCurrency 的汇率';
+  }
+
+  @override
+  String get assets_deleteConfirm => '删除此资产？';
+
+  @override
+  String categories_usageSubcategories(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count 个子分类',
+      one: '1 个子分类',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String categories_usageBudgets(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count 个预算',
+      one: '1 个预算',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String categories_usageRecurring(int count) {
+    return '$count 个定期';
+  }
+
+  @override
+  String categories_usagePresets(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count 个预设',
+      one: '1 个预设',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String categories_usageTransactions(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count 笔交易',
+      one: '1 笔交易',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String categories_usageSplits(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count 条拆分',
+      one: '1 条拆分',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get categories_deleteConfirm => '删除此分类？';
+
+  @override
+  String categories_deleteUsedConfirm(String details) {
+    return '正在使用：$details。此分类的预算将被移除。';
+  }
+
+  @override
+  String get categories_deleteSubConfirm => '删除此子分类？';
+
+  @override
+  String categories_deleteSubUsedConfirm(String details) {
+    return '正在使用：$details。此子分类的预算将被移除。';
+  }
+
+  @override
+  String get onboarding_accountNameRequired => '请输入账户名称，或点击暂时跳过。';
+
+  @override
+  String creditCard_crossCurrencyDeduction(String amount, String accountName) {
+    return '将从 $accountName 扣除 ≈ $amount';
+  }
+
+  @override
+  String get netWorth_range7D => '7天';
+
+  @override
+  String get netWorth_range30D => '30天';
+
+  @override
+  String get netWorth_range90D => '90天';
+
+  @override
+  String get netWorth_range1Y => '1年';
+
+  @override
+  String get netWorth_rangeAll => '全部';
+
+  @override
+  String get calendar_certMaturity => '到期';
+
+  @override
+  String get calendar_certPayout => '付息';
+
+  @override
+  String get calendar_creditCardsDue => '待还信用卡';
+
+  @override
+  String get wrapped_saveReceiptDialogTitle => '保存年度总结小票';
+
+  @override
+  String get wrapped_receiptSaved => '小票图片已保存。';
+
+  @override
+  String wrapped_receiptSaveFailed(String error) {
+    return '保存小票失败：$error';
+  }
+
+  @override
+  String get wrapped_saveReceiptPng => '保存小票 PNG';
+
+  @override
+  String get currency_converter_logExpense => '记录支出';
+
+  @override
+  String get backup_createEncTitle => '加密备份';
+
+  @override
+  String get backup_createEncDesc =>
+      '设置密码以使用 AES-GCM-256 加密保护此备份压缩包。如果忘记密码，将无法恢复。';
+
+  @override
+  String get backup_createEncAction => '加密并保存';
+
+  @override
+  String get backup_wrongPasswordRetry => '密码错误，请重试。';
+
+  @override
+  String get backup_mergeRestore => '合并恢复';
+
+  @override
+  String get backup_mergeRestoreDesc => '从备份添加新记录，同时保留现有本地数据和余额不变。';
+
+  @override
+  String backup_mergeRestoredSummary(int inserted, int skipped) {
+    return '合并完成：新增 $inserted 条，跳过 $skipped 条现有记录。';
+  }
+
+  @override
+  String backup_missingPrereqWarning(String deps) {
+    return '备份中缺少：$deps。缺少这些数据恢复可能会导致记录未关联。';
+  }
+
+  @override
+  String get backup_emptyBackupMessage => '此备份不包含任何可恢复的记录。';
+
+  @override
+  String get backup_undoAvailableBanner => '先前数据已保存 — 您可以撤销上次恢复。';
+
+  @override
+  String get backup_undoRestoreBtn => '撤销恢复';
+
+  @override
+  String get backup_confirmDisableAutoTitle => '关闭自动备份？';
+
+  @override
+  String get backup_confirmDisableAutoBody =>
+      '这将移除所选备份文件夹并清除自动备份加密密码。重新启用时需要重新设置。';
+
+  @override
+  String get backup_confirmDisableEncTitle => '禁用自动备份加密？';
+
+  @override
+  String get backup_confirmDisableEncBody => '以后的自动备份将以未加密方式保存，并清除已保存的加密密码。';
+
+  @override
+  String get backup_disableAction => '禁用';
+
+  @override
+  String get backup_autoPending => '尚未运行任何自动备份。';
+
+  @override
+  String backup_autoNextRun(String time) {
+    return '下次计划运行：$time';
+  }
+
+  @override
+  String backup_autoSkipped(String reason) {
+    return '自动备份已跳过：$reason';
+  }
+
+  @override
+  String backup_folderSelectFailed(String error) {
+    return '无法选择文件夹：$error';
+  }
+
+  @override
+  String get backup_csvDateFormat => '日期格式';
+
+  @override
+  String get backup_csvDateAuto => '自动';
+
+  @override
+  String get backup_csvDateDmy => 'DD/MM/YYYY';
+
+  @override
+  String get backup_csvDateMdy => 'MM/DD/YYYY';
+
+  @override
+  String get backup_csvDateYmd => 'YYYY-MM-DD';
+
+  @override
+  String get backup_csvFallbackAccount => '默认账户';
+
+  @override
+  String get backup_csvDuplicateColError => '每个必填字段必须映射到不同的列。';
+
+  @override
+  String backup_csvPreviewHeader(int valid, int skipped, int duplicates) {
+    return '预览 · $valid 条有效，$skipped 条跳过，$duplicates 条重复';
+  }
+
+  @override
+  String backup_csvImportSummary(int imported, int skipped, int duplicates) {
+    return '已导入 $imported 行（跳过 $skipped，重复 $duplicates）。';
+  }
+
+  @override
+  String backup_greenStashImportedSummary(int count, int contributions) {
+    return '已从 GreenStash 导入 $count 个目标和 $contributions 条存入记录。';
+  }
+
+  @override
+  String backup_trackWalletImportedSummary(
+      int imported, int skipped, int duplicates) {
+    return '已从 TrackWallet 导入 $imported 笔交易（跳过 $skipped，重复 $duplicates）。';
+  }
+
+  @override
+  String get backup_csvEncodingHint => '无法解码文件内容。请将 CSV 另存为 UTF-8 编码后重试。';
+
+  @override
+  String get backup_csvNoAccountError => '导入 CSV 交易前，请先创建一个非黄金账户。';
+
+  @override
+  String get export_csvRoundTripNote =>
+      'CSV 适合电子表格和基础重新导入。如需完整无损备份，请使用备份（.zip / .enc）。';
+
+  @override
+  String get export_asCsvLabel => '导出为 CSV (.csv)';
 }

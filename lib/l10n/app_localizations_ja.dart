@@ -9,9 +9,6 @@ class AppLocalizationsJa extends AppLocalizations {
   AppLocalizationsJa([String locale = 'ja']) : super(locale);
 
   @override
-  String get appTitle => '経費';
-
-  @override
   String get settings_title => '設定';
 
   @override
@@ -46,9 +43,6 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get settings_accentColor => 'アクセントカラー';
-
-  @override
-  String get settings_accentColorSubtitle => 'アプリのシード カラーを選択します';
 
   @override
   String get settings_appFont => 'アプリのフォント';
@@ -111,7 +105,7 @@ class AppLocalizationsJa extends AppLocalizations {
   String get settings_developer => '開発者';
 
   @override
-  String get settings_developerSubtitle => 'mina Android による他のプロジェクトを発見';
+  String get settings_developerSubtitle => 'Mina Android による他のプロジェクトを発見';
 
   @override
   String get settings_githubProfile => 'GitHub プロファイル';
@@ -154,12 +148,6 @@ class AppLocalizationsJa extends AppLocalizations {
   String get recurring_noRecurringIncome => '経常収入なし';
 
   @override
-  String get recurring_addExpense => '経費を追加';
-
-  @override
-  String get recurring_addIncome => '収入を追加';
-
-  @override
   String get recurring_tapPlusToAddOne => '+ をタップして 1 つ追加します';
 
   @override
@@ -170,11 +158,6 @@ class AppLocalizationsJa extends AppLocalizations {
   @override
   String recurring_paidPayments(Object paid, Object total) {
     return '$paid/$total 回完了';
-  }
-
-  @override
-  String recurring_totalAmount(Object amount) {
-    return '合計: $amount';
   }
 
   @override
@@ -203,14 +186,6 @@ class AppLocalizationsJa extends AppLocalizations {
   String get recurring_pay => '支払う';
 
   @override
-  String get recurring_del => 'デル';
-
-  @override
-  String recurring_historyCount(Object count) {
-    return '履歴 ($count)';
-  }
-
-  @override
   String get recurring_paymentHistory => '支払い履歴';
 
   @override
@@ -218,7 +193,7 @@ class AppLocalizationsJa extends AppLocalizations {
       '通知の許可が拒否されました。 「設定」→「アプリ」→「経費」→「通知」で有効にします。';
 
   @override
-  String get recurring_remindMeAt => '';
+  String get recurring_remindMeAt => 'リマインド時刻';
 
   @override
   String get recurring_editRecurring => 'でリマインドしてください定期的な編集';
@@ -341,9 +316,6 @@ class AppLocalizationsJa extends AppLocalizations {
   String get accounts_saveChanges => '変更を保存';
 
   @override
-  String get accounts_addAccountBtn => 'アカウントを追加';
-
-  @override
   String get accounts_fetchingGoldPrice => '金の価格を調べ中…';
 
   @override
@@ -367,9 +339,6 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get lended_person_tapPlusToLog => '+ をタップして、お金の貸し借りを記録します';
-
-  @override
-  String get lended_person_name => '名前';
 
   @override
   String get lended_person_notesOptional => '注記 (オプション)';
@@ -398,7 +367,7 @@ class AppLocalizationsJa extends AppLocalizations {
       '通知の許可が拒否されました。 「設定」→「アプリ」→「経費」→「通知」で有効にします。';
 
   @override
-  String get lended_person_remindMeAtPrompt => '';
+  String get lended_person_remindMeAtPrompt => 'リマインド時刻';
 
   @override
   String get lended_person_editRecord => 'でリマインドしてくださいレコードの編集';
@@ -500,9 +469,6 @@ class AppLocalizationsJa extends AppLocalizations {
   String get onboarding_continue => '続行';
 
   @override
-  String get onboarding_getStarted => '始めましょう';
-
-  @override
   String get onboarding_yourPersonalTracker =>
       'あなた専用の 100% オフライン財務トラッカー。\n別のデバイスまたは以前のインストールからのバックアップがすでにありますか?';
 
@@ -531,9 +497,6 @@ class AppLocalizationsJa extends AppLocalizations {
   String get onboarding_savings => '節約';
 
   @override
-  String get onboarding_credit => 'クレジット';
-
-  @override
   String get onboarding_wallet => '財布';
 
   @override
@@ -541,7 +504,7 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get backup_replaceDataWarning =>
-      'これにより、現在のデータがすべてバックアップに置き換えられます。\nこれを元に戻すことはできません。';
+      'これにより、現在のデータがすべてバックアップに置き換えられます。\n復元を元に戻せるよう、安全スナップショットが保存されます。';
 
   @override
   String get backup_whatsIncluded => '含まれるもの';
@@ -603,27 +566,27 @@ class AppLocalizationsJa extends AppLocalizations {
   String get backup_settings => '設定';
 
   @override
-  String backup_backupSavedSuccessfully(Object savedPath) {
+  String backup_backupSavedSuccessfully(String savedPath) {
     return 'バックアップを保存しました:\n$savedPath';
   }
 
   @override
-  String backup_backupFailed(Object error) {
+  String backup_backupFailed(String error) {
     return 'バックアップ失敗: $error';
   }
 
   @override
-  String backup_upgradedFrom(Object originalVersion, Object schemaVersion) {
+  String backup_upgradedFrom(String originalVersion, String schemaVersion) {
     return '(v$originalVersion → v$schemaVersion からアップグレード)';
   }
 
   @override
-  String backup_dataRestoredSuccessfully(Object vLabel) {
+  String backup_dataRestoredSuccessfully(String vLabel) {
     return 'データは正常に復元されました!$vLabel';
   }
 
   @override
-  String backup_restoreFailed(Object error) {
+  String backup_restoreFailed(String error) {
     return '復元に失敗しました: $error';
   }
 
@@ -659,17 +622,17 @@ class AppLocalizationsJa extends AppLocalizations {
   String get budget_monthlyLabel => '毎月';
 
   @override
-  String budget_overAmount(Object amount) {
+  String budget_overAmount(String amount) {
     return '$amount 超過';
   }
 
   @override
-  String budget_leftAmount(Object amount) {
+  String budget_leftAmount(String amount) {
     return '残り $amount';
   }
 
   @override
-  String budget_percentUsed(Object percent) {
+  String budget_percentUsed(String percent) {
     return '$percent% 使用';
   }
 
@@ -683,17 +646,17 @@ class AppLocalizationsJa extends AppLocalizations {
   String get budget_budgetAmount => '予算額';
 
   @override
-  String budget_previewFor(Object catName) {
+  String budget_previewFor(String catName) {
     return '「$catName」のプレビュー';
   }
 
   @override
-  String budget_spentAmount(Object amount) {
+  String budget_spentAmount(String amount) {
     return '支出: $amount';
   }
 
   @override
-  String budget_ofAmount(Object amount) {
+  String budget_ofAmount(String amount) {
     return '/ $amount';
   }
 
@@ -812,11 +775,6 @@ class AppLocalizationsJa extends AppLocalizations {
   String get calendar_today => '今日';
 
   @override
-  String calendar_averageDaily(Object amount) {
-    return '1日平均: $amount';
-  }
-
-  @override
   String get wrapped_title => 'Expensy まとめ';
 
   @override
@@ -912,7 +870,7 @@ class AppLocalizationsJa extends AppLocalizations {
   String get insights_dailyAverage => '1 日の平均';
 
   @override
-  String insights_perDayBasedOn(Object days) {
+  String insights_perDayBasedOn(String days) {
     return '1日あたり · 今月$days日間の平均';
   }
 
@@ -920,17 +878,17 @@ class AppLocalizationsJa extends AppLocalizations {
   String get insights_incomeVsExpenses => '収入と支出';
 
   @override
-  String insights_incomeAmount(Object amount) {
+  String insights_incomeAmount(String amount) {
     return '収入 $amount';
   }
 
   @override
-  String insights_expensesAmount(Object amount) {
+  String insights_expensesAmount(String amount) {
     return '支出 $amount';
   }
 
   @override
-  String insights_percentSaved(Object percent) {
+  String insights_percentSaved(String percent) {
     return '今月 $percent% を節約しました';
   }
 
@@ -938,7 +896,7 @@ class AppLocalizationsJa extends AppLocalizations {
   String get insights_topSpendingCategories => '支出上位カテゴリ';
 
   @override
-  String insights_percentOfTotal(Object percent) {
+  String insights_percentOfTotal(String percent) {
     return '合計の $percent%';
   }
 
@@ -994,17 +952,12 @@ class AppLocalizationsJa extends AppLocalizations {
   String get statistics_net => 'ネット';
 
   @override
-  String statistics_6MonthOverviewAccount(Object accountName) {
+  String statistics_6MonthOverviewAccount(String accountName) {
     return '6か月推移 · $accountName';
   }
 
   @override
   String get statistics_6MonthOverview => '6 か月の概要';
-
-  @override
-  String statistics_percentOfBudget(Object percent) {
-    return '予算の $percent%';
-  }
 
   @override
   String get add_transaction_editTransaction => 'トランザクションの編集';
@@ -1016,7 +969,7 @@ class AppLocalizationsJa extends AppLocalizations {
   String get add_transaction_amount => '金額';
 
   @override
-  String add_transaction_conversionPreview(Object accountName, Object amount) {
+  String add_transaction_conversionPreview(String amount, String accountName) {
     return '≈ $amount が $accountName から差し引かれます';
   }
 
@@ -1054,7 +1007,7 @@ class AppLocalizationsJa extends AppLocalizations {
   String get more_wishlist => 'ウィッシュリスト';
 
   @override
-  String more_wishlistSub(num count) {
+  String more_wishlistSub(int count) {
     String _temp0 = intl.Intl.pluralLogic(
       count,
       locale: localeName,
@@ -1067,7 +1020,7 @@ class AppLocalizationsJa extends AppLocalizations {
   String get more_lentMoney => '貸したお金';
 
   @override
-  String more_lentMoneySub(Object count) {
+  String more_lentMoneySub(int count) {
     return '$count 件の未処理';
   }
 
@@ -1075,7 +1028,7 @@ class AppLocalizationsJa extends AppLocalizations {
   String get more_assets => '資産';
 
   @override
-  String more_assetsSub(num count) {
+  String more_assetsSub(int count) {
     String _temp0 = intl.Intl.pluralLogic(
       count,
       locale: localeName,
@@ -1088,7 +1041,7 @@ class AppLocalizationsJa extends AppLocalizations {
   String get more_categories => 'カテゴリ';
 
   @override
-  String more_categoriesSub(num count) {
+  String more_categoriesSub(int count) {
     String _temp0 = intl.Intl.pluralLogic(
       count,
       locale: localeName,
@@ -1113,9 +1066,6 @@ class AppLocalizationsJa extends AppLocalizations {
   String get more_settings => '設定';
 
   @override
-  String get more_settingsSub => 'テーマ、通貨、設定';
-
-  @override
   String get more_sectionTools => '金融ツール';
 
   @override
@@ -1125,21 +1075,10 @@ class AppLocalizationsJa extends AppLocalizations {
   String get more_sectionPreferences => '設定＆データ';
 
   @override
-  String home_greeting(Object name) {
-    return 'こんにちは、$name さん 👋';
-  }
-
-  @override
-  String get home_there => 'そこ';
-
-  @override
   String get home_income => '収入';
 
   @override
   String get home_expenses => '経費';
-
-  @override
-  String get home_net => 'ネット';
 
   @override
   String get wishlist_noItems => 'ウィッシュリストの項目はありません';
@@ -1209,9 +1148,6 @@ class AppLocalizationsJa extends AppLocalizations {
   }
 
   @override
-  String get wishlist_viewGoal => '貯蓄目標を表示';
-
-  @override
   String savings_linkedWishlist(String item) {
     return 'ほしい物リストに連携中: $item';
   }
@@ -1244,7 +1180,7 @@ class AppLocalizationsJa extends AppLocalizations {
   String get lended_noActiveRecords => 'アクティブなレコードはありません';
 
   @override
-  String lended_activeRecords(num count) {
+  String lended_activeRecords(int count) {
     String _temp0 = intl.Intl.pluralLogic(
       count,
       locale: localeName,
@@ -1309,32 +1245,32 @@ class AppLocalizationsJa extends AppLocalizations {
   String get currency_converter_rateAgeJustNow => 'たった今';
 
   @override
-  String currency_converter_rateAgeMins(Object minutes) {
+  String currency_converter_rateAgeMins(int minutes) {
     return '$minutes分前';
   }
 
   @override
-  String currency_converter_rateAgeHours(Object hours) {
+  String currency_converter_rateAgeHours(int hours) {
     return '$hours時間前';
   }
 
   @override
-  String currency_converter_rateAgeDays(Object days) {
+  String currency_converter_rateAgeDays(int days) {
     return '$days日前';
   }
 
   @override
-  String currency_converter_commonConversions(Object fromCurrency) {
+  String currency_converter_commonConversions(String fromCurrency) {
     return '$fromCurrency からの一般的な変換';
   }
 
   @override
-  String transfer_fromAcc(Object currency) {
+  String transfer_fromAcc(String currency) {
     return '振替元 ($currency)';
   }
 
   @override
-  String transfer_toAcc(Object currency) {
+  String transfer_toAcc(String currency) {
     return '振替先 ($currency)';
   }
 
@@ -1343,19 +1279,16 @@ class AppLocalizationsJa extends AppLocalizations {
       '為替レートが読み込まれていません - 金額はそのまま送金されます';
 
   @override
-  String get transfer_amount => '金額';
-
-  @override
   String get transfer_noteOptional => '注 (オプション)';
 
   @override
-  String get export_from => '';
+  String get export_from => '開始日';
 
   @override
   String get export_to => 'からに';
 
   @override
-  String export_txCount(num count) {
+  String export_txCount(int count) {
     String _temp0 = intl.Intl.pluralLogic(
       count,
       locale: localeName,
@@ -1365,12 +1298,9 @@ class AppLocalizationsJa extends AppLocalizations {
   }
 
   @override
-  String export_saved(Object path) {
+  String export_saved(String path) {
     return '保存完了: $path';
   }
-
-  @override
-  String get export_complete => 'エクスポートが完了しました';
 
   @override
   String get export_exporting => 'エクスポート中...';
@@ -1379,7 +1309,7 @@ class AppLocalizationsJa extends AppLocalizations {
   String get export_exportAsExcel => 'Excel としてエクスポート';
 
   @override
-  String shared_widgets_deleteConfirm(Object name) {
+  String shared_widgets_deleteConfirm(String name) {
     return '「$name」を削除しますか？元に戻すことはできません。';
   }
 
@@ -1413,12 +1343,6 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get accounts_excludeFromTotalBala => '合計残高から除外する';
-
-  @override
-  String get accounts_dontLinkToCard => 'カードと紐付けない';
-
-  @override
-  String get accounts_dontLinkToCardDesc => 'この口座の残高を手動で管理し、カードとの紐付けを防止します';
 
   @override
   String get accounts_color => '色';
@@ -1616,13 +1540,7 @@ class AppLocalizationsJa extends AppLocalizations {
   String get home_goodEvening => 'こんばんは';
 
   @override
-  String get home_transferAction => '送金';
-
-  @override
   String get home_converterAction => '換算';
-
-  @override
-  String get home_insightsAction => 'インサイト';
 
   @override
   String get home_calendarAction => 'カレンダー';
@@ -1656,12 +1574,6 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get lended_person_deletePerson => '人を削除';
-
-  @override
-  String get lended_person_editPerson => '人を編集';
-
-  @override
-  String get lended_person_color => '色';
 
   @override
   String get lended_person_saveChanges => '変更を保存';
@@ -1898,9 +1810,6 @@ class AppLocalizationsJa extends AppLocalizations {
   }
 
   @override
-  String get recurring_recurringType => '繰り返しタイプ';
-
-  @override
   String get recurring_subscription => 'サブスクリプション';
 
   @override
@@ -1923,24 +1832,6 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get backup_dailyAutoBackup => '毎日の自動バックアップ';
-
-  @override
-  String backup_runsDailyAt(String time) {
-    return '毎日 $time に実行';
-  }
-
-  @override
-  String backup_lastBackup(String time) {
-    return '最終バックアップ: $time';
-  }
-
-  @override
-  String backup_savingTo(String path) {
-    return '保存先: $path';
-  }
-
-  @override
-  String get backup_changeTime => '変更時間';
 
   @override
   String get backup_changeFolder => 'フォルダーを変更する';
@@ -2002,8 +1893,14 @@ class AppLocalizationsJa extends AppLocalizations {
   String get more_loans => 'ローン';
 
   @override
-  String more_loansSub(num count) {
-    return 'アクティブなローン';
+  String more_loansSub(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'アクティブなローン $count 件',
+      one: 'アクティブなローン 1 件',
+    );
+    return '$_temp0';
   }
 
   @override
@@ -2067,8 +1964,14 @@ class AppLocalizationsJa extends AppLocalizations {
   String get loans_settled => '完済済み';
 
   @override
-  String loans_durationMonths(num count) {
-    return 'ヶ月';
+  String loans_durationMonths(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$countヶ月',
+      one: '1ヶ月',
+    );
+    return '$_temp0';
   }
 
   @override
@@ -2082,9 +1985,6 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get loans_monthlyObligation => '月々の返済義務';
-
-  @override
-  String get insights_loans => 'ローン';
 
   @override
   String get backup_loans => 'ローン';
@@ -2159,16 +2059,10 @@ class AppLocalizationsJa extends AppLocalizations {
   String get loans_confirmDeleteLoan => 'このローンとすべての支払い履歴を削除してもよろしいですか？';
 
   @override
-  String get loans_deletePayment => '支払いを削除';
-
-  @override
   String get loans_confirmDeletePayment => 'この支払い記録を削除してもよろしいですか？';
 
   @override
   String get split_transactions_title => 'カテゴリを分割';
-
-  @override
-  String get split_transactions_badge => '分割';
 
   @override
   String get split_transactions_addSplit => '分割を追加';
@@ -2243,9 +2137,6 @@ class AppLocalizationsJa extends AppLocalizations {
   String get netWorth_debtRatio => '負債比率';
 
   @override
-  String get netWorth_quickActions => 'クイックアクション';
-
-  @override
   String get netWorth_history => 'スナップショット履歴';
 
   @override
@@ -2305,24 +2196,6 @@ class AppLocalizationsJa extends AppLocalizations {
   String get onboarding_skipForNow => '今はスキップ';
 
   @override
-  String get onboarding_addCard => 'カードを追加';
-
-  @override
-  String get onboarding_skipCardDesc => '今すぐカードを追加しない場合は、この手順をスキップできます。';
-
-  @override
-  String get onboarding_cardNameLabel => 'カード名 (例: Visa Platinum)';
-
-  @override
-  String get onboarding_debitCard => 'デビットカード';
-
-  @override
-  String get onboarding_creditLimit => '利用限度額';
-
-  @override
-  String get onboarding_amountUsed => '利用金額';
-
-  @override
   String get accounts_cardHolderOptional => 'カード名義人 (任意)';
 
   @override
@@ -2353,12 +2226,6 @@ class AppLocalizationsJa extends AppLocalizations {
   String get accounts_linkedAccountOptional => '紐付け銀行口座 (任意)';
 
   @override
-  String get accounts_excludeCardBalance => '口座残高からカード残高を除外';
-
-  @override
-  String get accounts_excludeCardBalanceDesc => 'このカードの残高は紐付けられた銀行口座には加算されません。';
-
-  @override
   String get accounts_cardHolderHeader => 'カード名義人';
 
   @override
@@ -2374,10 +2241,7 @@ class AppLocalizationsJa extends AppLocalizations {
   String get accounts_remind2DaysBeforeDesc => '支払期日の2日前に事前通知を受け取ります';
 
   @override
-  String get accounts_targetSaved => '目標 / 貯蓄済';
-
-  @override
-  String transactions_selectedCount(num count) {
+  String transactions_selectedCount(int count) {
     String _temp0 = intl.Intl.pluralLogic(
       count,
       locale: localeName,
@@ -2409,9 +2273,6 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get transactions_applyFilters => 'フィルターを適用';
-
-  @override
-  String get presets_new => '新規';
 
   @override
   String get presets_presetName => 'プリセット名 (例: 朝のコーヒー)';
@@ -2515,9 +2376,6 @@ class AppLocalizationsJa extends AppLocalizations {
   String get common_recordDeleted => '記録を削除しました';
 
   @override
-  String get common_paymentDeleted => '支払いを削除しました';
-
-  @override
   String get loans_skippedInstallment => 'ローンの分割払いをスキップしました';
 
   @override
@@ -2617,9 +2475,6 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get certificates_noCertificates => '証書はまだありません';
-
-  @override
-  String get certificates_noCertificatesDesc => '高利回りの定期預金や証書、自動受取利息を記録します。';
 
   @override
   String get certificates_active => '有効';
@@ -2732,15 +2587,13 @@ class AppLocalizationsJa extends AppLocalizations {
   String get categories_noneRoot => 'なし (親カテゴリ)';
 
   @override
-  String get categories_loadDefaults => '標準サブカテゴリを読み込む';
+  String get categories_ignoredBadge => '除外';
 
   @override
-  String categories_defaultsLoaded(int count) {
-    return '$count個の標準サブカテゴリを読み込みました';
-  }
+  String get categories_excludeFromTotals => '合計から除外';
 
   @override
-  String get categories_defaultsAlreadyLoaded => '標準サブカテゴリは既に読み込まれています';
+  String get categories_excludeFromTotalsSub => '予算および日次支出の合計から非表示にします';
 
   @override
   String get statistics_byCategory => 'カテゴリ別';
@@ -3003,9 +2856,6 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get calendar_repayment => '返済';
-
-  @override
-  String get calendar_transfersDue => '予定された定期振替';
 
   @override
   String accounts_subtitleCount(int count) {
@@ -3895,4 +3745,2127 @@ class AppLocalizationsJa extends AppLocalizations {
   String notif_recurringExpenseDueSoonBody(String amount) {
     return '$amountの支払いが2日後に予定されています';
   }
+
+  @override
+  String get currency_USD => '米ドル';
+
+  @override
+  String get currency_EUR => 'ユーロ';
+
+  @override
+  String get currency_GBP => '英ポンド';
+
+  @override
+  String get currency_BRL => 'ブラジルレアル';
+
+  @override
+  String get currency_PEN => 'ペルーソル';
+
+  @override
+  String get currency_MXN => 'メキシコペソ';
+
+  @override
+  String get currency_COP => 'コロンビアペソ';
+
+  @override
+  String get currency_CLP => 'チリペソ';
+
+  @override
+  String get currency_ARS => 'アルゼンチンペソ';
+
+  @override
+  String get currency_CAD => 'カナダドル';
+
+  @override
+  String get currency_AUD => '豪ドル';
+
+  @override
+  String get currency_EGP => 'エジプトポンド';
+
+  @override
+  String get currency_SAR => 'サウジアラビアリヤル';
+
+  @override
+  String get currency_AED => 'UAEディルハム';
+
+  @override
+  String get currency_KWD => 'クウェートディナール';
+
+  @override
+  String get currency_QAR => 'カタールリヤル';
+
+  @override
+  String get currency_BHD => 'バーレーンディナール';
+
+  @override
+  String get currency_OMR => 'オマーンリアル';
+
+  @override
+  String get currency_JOD => 'ヨルダンディナール';
+
+  @override
+  String get currency_MAD => 'モロッコディルハム';
+
+  @override
+  String get currency_TND => 'チュニジアディナール';
+
+  @override
+  String get currency_LYD => 'リビアディナール';
+
+  @override
+  String get currency_DZD => 'アルジェリアディナール';
+
+  @override
+  String get currency_SDG => 'スーダンポンド';
+
+  @override
+  String get currency_NGN => 'ナイジェリアナイラ';
+
+  @override
+  String get currency_GHS => 'ガーナセディ';
+
+  @override
+  String get currency_KES => 'ケニアシリング';
+
+  @override
+  String get currency_ZAR => '南アフリカランド';
+
+  @override
+  String get currency_ETB => 'エチオピアブル';
+
+  @override
+  String get currency_TZS => 'タンザニアシリング';
+
+  @override
+  String get currency_UGX => 'ウガンダシリング';
+
+  @override
+  String get currency_RWF => 'ルワンダフラン';
+
+  @override
+  String get currency_XOF => '西アフリカCFAフラン';
+
+  @override
+  String get currency_XAF => '中央アフリカCFAフラン';
+
+  @override
+  String get currency_MZN => 'モザンビークメティカル';
+
+  @override
+  String get currency_ZMW => 'ザンビアクワチャ';
+
+  @override
+  String get currency_JPY => '日本円';
+
+  @override
+  String get currency_CNY => '中国人民元';
+
+  @override
+  String get currency_INR => 'インドルピー';
+
+  @override
+  String get currency_KRW => '韓国ウォン';
+
+  @override
+  String get currency_IDR => 'インドネシアルピア';
+
+  @override
+  String get currency_MYR => 'マレーシアリンギット';
+
+  @override
+  String get currency_SGD => 'シンガポールドル';
+
+  @override
+  String get currency_THB => 'タイバーツ';
+
+  @override
+  String get currency_VND => 'ベトナムドン';
+
+  @override
+  String get currency_PHP => 'フィリピンペソ';
+
+  @override
+  String get currency_PKR => 'パキスタンルピー';
+
+  @override
+  String get currency_BDT => 'バングラデシュタカ';
+
+  @override
+  String get currency_LKR => 'スリランカルピー';
+
+  @override
+  String get currency_NPR => 'ネパールルピー';
+
+  @override
+  String get currency_MMK => 'ミャンマーチャット';
+
+  @override
+  String get currency_TWD => '台湾ドル';
+
+  @override
+  String get currency_HKD => '香港ドル';
+
+  @override
+  String get currency_ILS => 'イスラエルシェケル';
+
+  @override
+  String get currency_TRY => 'トルコリラ';
+
+  @override
+  String get currency_CHF => 'スイスフラン';
+
+  @override
+  String get currency_SEK => 'スウェーデンクローナ';
+
+  @override
+  String get currency_NOK => 'ノルウェークローネ';
+
+  @override
+  String get currency_DKK => 'デンマーククローネ';
+
+  @override
+  String get currency_PLN => 'ポーランドズロチ';
+
+  @override
+  String get currency_CZK => 'チェココルナ';
+
+  @override
+  String get currency_HUF => 'ハンガリーフォリント';
+
+  @override
+  String get currency_RON => 'ルーマニアレウ';
+
+  @override
+  String get currency_BGN => 'ブルガリアレフ';
+
+  @override
+  String get currency_RUB => 'ロシアルーブル';
+
+  @override
+  String get currency_UAH => 'ウクライナフリヴニャ';
+
+  @override
+  String get currency_GEL => 'ジョージアラリ';
+
+  @override
+  String get currency_AFN => 'アフガニスタンアフガニー';
+
+  @override
+  String get currency_ALL => 'アルバニアレク';
+
+  @override
+  String get currency_AMD => 'アルメニアドラム';
+
+  @override
+  String get currency_AOA => 'アンゴラクワンザ';
+
+  @override
+  String get currency_AWG => 'アルバフロリン';
+
+  @override
+  String get currency_AZN => 'アゼルバイジャンマナト';
+
+  @override
+  String get currency_BAM => 'ボスニア兌換マルク';
+
+  @override
+  String get currency_BBD => 'バルバドスドル';
+
+  @override
+  String get currency_BIF => 'ブルンジフラン';
+
+  @override
+  String get currency_BMD => 'バミューダドル';
+
+  @override
+  String get currency_BND => 'ブルネイドル';
+
+  @override
+  String get currency_BOB => 'ボリビアボリビアーノ';
+
+  @override
+  String get currency_BSD => 'バハマドル';
+
+  @override
+  String get currency_BTN => 'ブータンニュルタム';
+
+  @override
+  String get currency_BWP => 'ボツワナプラ';
+
+  @override
+  String get currency_BYN => 'ベラルーシルーブル';
+
+  @override
+  String get currency_BZD => 'ベリーズドル';
+
+  @override
+  String get currency_CDF => 'コンゴフラン';
+
+  @override
+  String get currency_CRC => 'コスタリカコロン';
+
+  @override
+  String get currency_CUP => 'キューバペソ';
+
+  @override
+  String get currency_CVE => 'カーボベルデエスクード';
+
+  @override
+  String get currency_DJF => 'ジブチフラン';
+
+  @override
+  String get currency_DOP => 'ドミニカペソ';
+
+  @override
+  String get currency_ERN => 'エリトリアナクファ';
+
+  @override
+  String get currency_FJD => 'フィジードル';
+
+  @override
+  String get currency_GIP => 'ジブラルタルポンド';
+
+  @override
+  String get currency_GMD => 'ガンビアダラシ';
+
+  @override
+  String get currency_GNF => 'ギニアフラン';
+
+  @override
+  String get currency_GTQ => 'グアテマラケツァル';
+
+  @override
+  String get currency_GYD => 'ガイアナドル';
+
+  @override
+  String get currency_HNL => 'ホンジュラスレンピラ';
+
+  @override
+  String get currency_HTG => 'ハイチグールド';
+
+  @override
+  String get currency_IQD => 'イラクディナール';
+
+  @override
+  String get currency_IRR => 'イランリアル';
+
+  @override
+  String get currency_ISK => 'アイスランドクローナ';
+
+  @override
+  String get currency_JMD => 'ジャマイカドル';
+
+  @override
+  String get currency_KGS => 'キルギスソム';
+
+  @override
+  String get currency_KHR => 'カンボジアリエル';
+
+  @override
+  String get currency_KMF => 'コモロフラン';
+
+  @override
+  String get currency_KYD => 'ケイマン諸島ドル';
+
+  @override
+  String get currency_KZT => 'カザフスタンテンゲ';
+
+  @override
+  String get currency_LAK => 'ラオスキープ';
+
+  @override
+  String get currency_LBP => 'レバノンポンド';
+
+  @override
+  String get currency_LRD => 'リベリアドル';
+
+  @override
+  String get currency_LSL => 'レソトロティ';
+
+  @override
+  String get currency_MDL => 'モルドバレウ';
+
+  @override
+  String get currency_MGA => 'マダガスカルアリアリ';
+
+  @override
+  String get currency_MKD => 'マケドニアデナル';
+
+  @override
+  String get currency_MNT => 'モンゴルトゥグルグ';
+
+  @override
+  String get currency_MOP => 'マカオパタカ';
+
+  @override
+  String get currency_MRU => 'モーリタニアウギア';
+
+  @override
+  String get currency_MUR => 'モーリシャスルピー';
+
+  @override
+  String get currency_MVR => 'モルディブルフィア';
+
+  @override
+  String get currency_MWK => 'マラウィクワチャ';
+
+  @override
+  String get currency_NAD => 'ナミビアドル';
+
+  @override
+  String get currency_NIO => 'ニカラグアコルドバ';
+
+  @override
+  String get currency_NZD => 'ニュージーランドドル';
+
+  @override
+  String get currency_PAB => 'パナマバルボア';
+
+  @override
+  String get currency_PGK => 'パプアニューギニアキナ';
+
+  @override
+  String get currency_PYG => 'パラグアイグアラニー';
+
+  @override
+  String get currency_RSD => 'セルビアディナール';
+
+  @override
+  String get currency_SBD => 'ソロモン諸島ドル';
+
+  @override
+  String get currency_SCR => 'セーシェルルピー';
+
+  @override
+  String get currency_SHP => 'セントヘレナポンド';
+
+  @override
+  String get currency_SLE => 'シエラレオネレオン';
+
+  @override
+  String get currency_SOS => 'ソマリアシリング';
+
+  @override
+  String get currency_SRD => 'スリナムドル';
+
+  @override
+  String get currency_SSP => '南スーダンポンド';
+
+  @override
+  String get currency_STN => 'サントメ・プリンシペドブラ';
+
+  @override
+  String get currency_SYP => 'シリアポンド';
+
+  @override
+  String get currency_SZL => 'スワジリランゲニ';
+
+  @override
+  String get currency_TJS => 'タジキスタンソモニ';
+
+  @override
+  String get currency_TMT => 'トルクメニスタンマナト';
+
+  @override
+  String get currency_TOP => 'トンガパアンガ';
+
+  @override
+  String get currency_TTD => 'トリニダード・トバゴドル';
+
+  @override
+  String get currency_UYU => 'ウルグアイペソ';
+
+  @override
+  String get currency_UZS => 'ウズベキスタンソム';
+
+  @override
+  String get currency_VES => 'ベネズエラボリバル';
+
+  @override
+  String get currency_VUV => 'バヌアツバツ';
+
+  @override
+  String get currency_WST => 'サモアタラ';
+
+  @override
+  String get currency_XCD => '東カリブドル';
+
+  @override
+  String get currency_XCG => 'カリブギルダー';
+
+  @override
+  String get currency_XPF => 'CFPフラン';
+
+  @override
+  String get currency_YER => 'イエメンリアル';
+
+  @override
+  String get currency_ZWG => 'ジンバブエゴールド';
+
+  @override
+  String get seed_violet => 'バイオレット';
+
+  @override
+  String get seed_blue => 'ブルー';
+
+  @override
+  String get seed_green => 'グリーン';
+
+  @override
+  String get seed_rose => 'ローズ';
+
+  @override
+  String get seed_amber => 'アンバー';
+
+  @override
+  String get seed_teal => 'ティール';
+
+  @override
+  String get seed_orange => 'オレンジ';
+
+  @override
+  String get seed_indigo => 'インディゴ';
+
+  @override
+  String get seed_cyan => 'シアン';
+
+  @override
+  String get seed_pink => 'ピンク';
+
+  @override
+  String get seed_lime => 'ライム';
+
+  @override
+  String get seed_deep_purple => 'ディープパープル';
+
+  @override
+  String get seed_crimson => 'クリムゾン';
+
+  @override
+  String get seed_midnight => 'ミッドナイト';
+
+  @override
+  String get seed_forest => 'フォレスト';
+
+  @override
+  String get seed_mint => 'ミント';
+
+  @override
+  String get seed_olive => 'オリーブ';
+
+  @override
+  String get seed_sage => 'セージ';
+
+  @override
+  String get seed_sky => 'スカイブルー';
+
+  @override
+  String get seed_navy => 'ネイビー';
+
+  @override
+  String get seed_cobalt => 'コバルト';
+
+  @override
+  String get seed_ocean => 'オーシャン';
+
+  @override
+  String get seed_coral => 'コーラル';
+
+  @override
+  String get seed_gold => 'ゴールド';
+
+  @override
+  String get seed_slate => 'スレート';
+
+  @override
+  String get seed_magenta => 'マゼンタ';
+
+  @override
+  String get seed_turquoise => 'ターコイズ';
+
+  @override
+  String get seed_brown => 'ブラウン';
+
+  @override
+  String get seed_lavender => 'ラベンダー';
+
+  @override
+  String get catIcon_bank => '銀行';
+
+  @override
+  String get catIcon_cash => '現金';
+
+  @override
+  String get catIcon_card => 'カード';
+
+  @override
+  String get catIcon_savings => '貯蓄';
+
+  @override
+  String get catIcon_investment => '投資';
+
+  @override
+  String get catIcon_exchange => '両替';
+
+  @override
+  String get catIcon_wallet => '財布';
+
+  @override
+  String get catIcon_money => 'お金';
+
+  @override
+  String get catIcon_receipt => 'レシート';
+
+  @override
+  String get catIcon_bill => '請求書';
+
+  @override
+  String get catIcon_dollar => 'ドル';
+
+  @override
+  String get catIcon_gift => 'ギフト';
+
+  @override
+  String get catIcon_food => '食事';
+
+  @override
+  String get catIcon_coffee => 'コーヒー';
+
+  @override
+  String get catIcon_fastFood => 'ファストフード';
+
+  @override
+  String get catIcon_grocery => '食料品';
+
+  @override
+  String get catIcon_home => 'ホーム';
+
+  @override
+  String get catIcon_house => '家';
+
+  @override
+  String get catIcon_electricity => '電気';
+
+  @override
+  String get catIcon_water => '水道';
+
+  @override
+  String get catIcon_internet => 'インターネット';
+
+  @override
+  String get catIcon_gas => 'ガス';
+
+  @override
+  String get catIcon_car => '車';
+
+  @override
+  String get catIcon_bus => 'バス';
+
+  @override
+  String get catIcon_flight => '飛行機';
+
+  @override
+  String get catIcon_taxi => 'タクシー';
+
+  @override
+  String get catIcon_bike => '自転車';
+
+  @override
+  String get catIcon_train => '電車';
+
+  @override
+  String get catIcon_shopping => 'ショッピング';
+
+  @override
+  String get catIcon_cart => 'カート';
+
+  @override
+  String get catIcon_clothes => '衣類';
+
+  @override
+  String get catIcon_electronics => '電子機器';
+
+  @override
+  String get catIcon_health => '健康';
+
+  @override
+  String get catIcon_medical => '医療';
+
+  @override
+  String get catIcon_hospital => '病院';
+
+  @override
+  String get catIcon_gym => 'ジム';
+
+  @override
+  String get catIcon_spa => 'スパ';
+
+  @override
+  String get catIcon_movie => '映画';
+
+  @override
+  String get catIcon_gaming => 'ゲーム';
+
+  @override
+  String get catIcon_music => '音楽';
+
+  @override
+  String get catIcon_book => '本';
+
+  @override
+  String get catIcon_school => '学校';
+
+  @override
+  String get catIcon_sports => 'スポーツ';
+
+  @override
+  String get catIcon_travel => '旅行';
+
+  @override
+  String get catIcon_work => '仕事';
+
+  @override
+  String get catIcon_business => 'ビジネス';
+
+  @override
+  String get catIcon_laptop => 'ノートPC';
+
+  @override
+  String get catIcon_people => '人々';
+
+  @override
+  String get catIcon_handshake => '取引';
+
+  @override
+  String get catIcon_label => 'ラベル';
+
+  @override
+  String get catIcon_star => '星';
+
+  @override
+  String get catIcon_trophy => 'トロフィー';
+
+  @override
+  String get catIcon_category => 'カテゴリ';
+
+  @override
+  String get catIcon_pets => 'ペット';
+
+  @override
+  String get catIcon_child => '子ども';
+
+  @override
+  String get catIcon_phone => '電話';
+
+  @override
+  String get catIcon_subscription => 'サブスク';
+
+  @override
+  String get catIcon_insurance => '保険';
+
+  @override
+  String get catIcon_tax => '税金';
+
+  @override
+  String get catIcon_rent => '家賃';
+
+  @override
+  String get catIcon_salary => '給与';
+
+  @override
+  String get catIcon_charity => '寄付';
+
+  @override
+  String get catIcon_laundry => 'ランドリー';
+
+  @override
+  String get catIcon_parking => '駐車場';
+
+  @override
+  String get catIcon_ev => 'EV';
+
+  @override
+  String get catIcon_repairs => '修理';
+
+  @override
+  String get catIcon_salon => 'サロン';
+
+  @override
+  String get catIcon_bakery => 'ベーカリー';
+
+  @override
+  String get catIcon_drinks => 'ドリンク';
+
+  @override
+  String get catIcon_pharmacy => '薬局';
+
+  @override
+  String get catIcon_dentist => '歯科';
+
+  @override
+  String get catIcon_streaming => 'ストリーミング';
+
+  @override
+  String get catIcon_camera => 'カメラ';
+
+  @override
+  String get catIcon_cloud => 'クラウド';
+
+  @override
+  String get catIcon_shipping => '配送';
+
+  @override
+  String get catIcon_cleaning => '清掃';
+
+  @override
+  String get catIcon_garden => '園芸';
+
+  @override
+  String get catIcon_furniture => '家具';
+
+  @override
+  String get catIcon_hotel => 'ホテル';
+
+  @override
+  String get catIcon_beach => 'ビーチ';
+
+  @override
+  String get catIcon_security => 'セキュリティ';
+
+  @override
+  String get catIcon_certificate => '証書';
+
+  @override
+  String get catIcon_hobby => '趣味';
+
+  @override
+  String get catIcon_news => 'ニュース';
+
+  @override
+  String get catIcon_family => '家族';
+
+  @override
+  String get catIcon_emergency => '緊急';
+
+  @override
+  String get catIcon_refund => '返金';
+
+  @override
+  String get notifChannel_recurring_name => '定期支払いリマインダー';
+
+  @override
+  String get notifChannel_recurring_desc => '請求や定期支出のリマインダー';
+
+  @override
+  String get notifChannel_lended_name => '貸し借りリマインダー';
+
+  @override
+  String get notifChannel_lended_desc => '貸し借りの返済期限のリマインダー';
+
+  @override
+  String get notifChannel_budget_name => '予算と目標のアラート';
+
+  @override
+  String get notifChannel_budget_desc => '予算超過や目標達成の即時アラート。';
+
+  @override
+  String get notifChannel_daily_name => '毎日の取引リマインダー';
+
+  @override
+  String get notifChannel_daily_desc => '毎日の支出を記録するための夜間の通知。';
+
+  @override
+  String get notifChannel_loans_name => 'ローン支払いリマインダー';
+
+  @override
+  String get notifChannel_loans_desc => 'ローンの返済期日のリマインダー';
+
+  @override
+  String get notifChannel_credit_name => 'クレジットカードリマインダー';
+
+  @override
+  String get notifChannel_credit_desc => 'クレジットカードの支払いリマインダー';
+
+  @override
+  String get notifChannel_certificates_name => '定期預金リマインダー';
+
+  @override
+  String get notifChannel_certificates_desc => '証書や預金の利払い期日のリマインダー';
+
+  @override
+  String get notifChannel_invoices_name => '保証リマインダー';
+
+  @override
+  String get notifChannel_invoices_desc => '購入品の保証期限切れ前のリマインダー';
+
+  @override
+  String get notifChannel_backup_name => '自動バックアップアラート';
+
+  @override
+  String get notifChannel_backup_desc => '自動バックアップの状態とエラー通知';
+
+  @override
+  String notif_budgetWarningTitle(int percent) {
+    return '予算アラート: $percent% 使用済み';
+  }
+
+  @override
+  String notif_budgetWarningBody(
+      int percent, String period, String category, String remaining) {
+    return '$periodの$category予算を$percent%使用しました（残り$remaining）。';
+  }
+
+  @override
+  String notif_warrantyExpiresTodayTitle(String title) {
+    return '本日保証終了: $title';
+  }
+
+  @override
+  String notif_warrantyExpiresTodayVendorBody(String vendor) {
+    return '$vendorの保証は本日で終了します。';
+  }
+
+  @override
+  String get notif_warrantyExpiresTodayBody => '保証期間は本日で終了します。';
+
+  @override
+  String notif_warrantyExpiringSoonTitle(String title) {
+    return '保証終了間近: $title';
+  }
+
+  @override
+  String notif_warrantyExpiringSoonBody(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '保証期間は残り$count日です。',
+      one: '保証期間は残り1日です。',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get common_clear => 'クリア';
+
+  @override
+  String get common_delete => '削除';
+
+  @override
+  String get common_share => '共有';
+
+  @override
+  String common_karatUnit(int karat) {
+    return '${karat}K';
+  }
+
+  @override
+  String common_gramUnit(String grams) {
+    return '$grams g';
+  }
+
+  @override
+  String common_goldSpec(int karat, String grams) {
+    return '${karat}K · $grams g';
+  }
+
+  @override
+  String get common_paused => '一時停止中';
+
+  @override
+  String get common_pausedCaps => '一時停止中';
+
+  @override
+  String get common_completedCaps => '完了';
+
+  @override
+  String get common_pause => '一時停止';
+
+  @override
+  String get common_resume => '再開';
+
+  @override
+  String get common_sort => '並べ替え';
+
+  @override
+  String get keypad_showTooltip => 'キーパッドを表示';
+
+  @override
+  String get keypad_hideTooltip => 'キーパッドを隠す';
+
+  @override
+  String get settings_securityAppLock => 'セキュリティとアプリロック';
+
+  @override
+  String get settings_appLockTitle => 'アプリロック (PIN / 生体認証)';
+
+  @override
+  String get settings_appLockProtectedSub => 'PINで保護されています';
+
+  @override
+  String get settings_appLockProtectedBiometricSub => 'PINと生体認証で保護されています';
+
+  @override
+  String get settings_appLockDisabledSub => 'Expensyを開くときに認証を要求';
+
+  @override
+  String get settings_pinSaveFailed => 'PINを保存できませんでした。4〜6桁の数字を使用してください。';
+
+  @override
+  String get settings_changePin => 'PINを変更';
+
+  @override
+  String get settings_pinUpdated => 'PINを更新しました。';
+
+  @override
+  String get settings_biometricUnlock => '生体認証ロック解除';
+
+  @override
+  String get settings_hideInRecentApps => '最近のアプリで非表示';
+
+  @override
+  String get settings_hideInRecentAppsSub => 'アプリスイッチャーで画面プレビューを空白にします';
+
+  @override
+  String get settings_autoLockTimeout => '自動ロックのタイムアウト';
+
+  @override
+  String get settings_timeoutImmediately => 'すぐ';
+
+  @override
+  String get settings_timeout1Min => '1分';
+
+  @override
+  String get settings_timeout5Min => '5分';
+
+  @override
+  String get settings_timeout15Min => '15分';
+
+  @override
+  String get settings_compactLists => 'コンパクトなリスト表示';
+
+  @override
+  String get settings_compactListsSub => '取引と定期支払いの行間隔を詰める';
+
+  @override
+  String get settings_smartCategorySuggestions => 'スマートカテゴリ提案';
+
+  @override
+  String get settings_smartCategorySuggestionsSub => '説明を入力すると過去のカテゴリを提案';
+
+  @override
+  String get settings_displayFinancialCycle => '表示と会計サイクル';
+
+  @override
+  String get settings_monthlyCycleStartDay => '月次サイクル開始日';
+
+  @override
+  String settings_monthlyCycleStartDaySub(int day) {
+    return '予算を給料日に合わせる（毎月$day日）';
+  }
+
+  @override
+  String settings_dayNumber(int day) {
+    return '$day日';
+  }
+
+  @override
+  String get settings_numberFormatting => '数値の書式';
+
+  @override
+  String get settings_compactFormatExample => '1.3K';
+
+  @override
+  String get settings_defaultStartTab => 'デフォルトの起動タブ';
+
+  @override
+  String get settings_budgetAlertThreshold => '予算アラートしきい値';
+
+  @override
+  String get settings_rateSyncPolicy => '為替レート同期ポリシー';
+
+  @override
+  String get settings_rateSyncAppOpen => 'アプリ起動時';
+
+  @override
+  String get settings_rateSyncWifiOnly => 'Wi-Fiのみ';
+
+  @override
+  String get settings_rateSyncManual => '手動';
+
+  @override
+  String get settings_reminderControls => 'リマインダー設定';
+
+  @override
+  String get settings_recurringBills => '定期的な請求';
+
+  @override
+  String get settings_creditCardDueDates => 'クレジットカード支払期日';
+
+  @override
+  String get settings_loanInstallments => 'ローンの分割払い';
+
+  @override
+  String get settings_certificatePayouts => '定期預金の利払い';
+
+  @override
+  String get settings_lentBorrowedDues => '貸し借りの期限';
+
+  @override
+  String get settings_invoiceWarranties => '請求書の保証';
+
+  @override
+  String get settings_dangerZone => '危険ゾーン';
+
+  @override
+  String get settings_resetAllData => 'すべてのデータをリセット';
+
+  @override
+  String get settings_resetAllDataSub =>
+      'すべての記録と請求書スキャンを消去します（最初にローカルの安全スナップショットを保存）';
+
+  @override
+  String get settings_resetAllDataConfirmTitle => 'すべてのデータをリセットしますか？';
+
+  @override
+  String get settings_resetAllDataConfirmBody =>
+      'すべての口座、取引、予算、ローン、証書、貸し借り記録、請求書、設定が完全に消去されます。最初にローカルのリセット前安全スナップショットが作成されます。';
+
+  @override
+  String get settings_resetEverything => 'すべてリセット';
+
+  @override
+  String get settings_confirmFactoryReset => '初期化の確認';
+
+  @override
+  String get settings_confirmFactoryResetSub => 'すべてのExpensyデータを消去するには認証してください';
+
+  @override
+  String get settings_allDataReset => 'すべてのデータをリセットしました。';
+
+  @override
+  String get settings_enterPinToConfirm => 'PINを入力';
+
+  @override
+  String get settings_enterPinHint => 'PINで確認してください';
+
+  @override
+  String settings_pinCooldown(int seconds) {
+    return '試行回数が多すぎます。$seconds秒お待ちください。';
+  }
+
+  @override
+  String get settings_incorrectPin => 'PINが正しくありません';
+
+  @override
+  String get settings_verify => '確認';
+
+  @override
+  String get appLock_unlockTitle => 'Expensyのロックを解除';
+
+  @override
+  String get appLock_biometricSubtitle => '財務データにアクセスするには生体認証を使用してください';
+
+  @override
+  String get appLock_authContinue => '続行するには認証してください';
+
+  @override
+  String get appLock_usePin => 'PINを使用';
+
+  @override
+  String get auth_revealBalancesTitle => '残高を表示';
+
+  @override
+  String get auth_revealBalancesSub => '非表示の金額を表示するには認証してください';
+
+  @override
+  String get appLock_useBiometrics => '生体認証を使用';
+
+  @override
+  String get appLock_lockedTitle => 'Expensyはロックされています';
+
+  @override
+  String appLock_tooManyAttempts(int seconds) {
+    return '試行回数が多すぎます。$seconds秒後に再試行してください';
+  }
+
+  @override
+  String appLock_incorrectPinAttempts(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'PINが正しくありません（失敗$count回）',
+      one: 'PINが正しくありません（失敗1回）',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get appLock_enterPinToContinue => '続行するにはPINを入力してください';
+
+  @override
+  String get appLock_submitPin => 'PINを送信';
+
+  @override
+  String get appLock_deleteLastDigit => '最後の桁を削除';
+
+  @override
+  String get appLock_setPinTitle => 'アプリロックPINを設定';
+
+  @override
+  String get appLock_newPinLabel => '新しいPIN（4〜6桁）';
+
+  @override
+  String get appLock_confirmPinLabel => 'PINを確認';
+
+  @override
+  String get appLock_pinLengthError => 'PINは4〜6桁である必要があります';
+
+  @override
+  String get appLock_pinMismatchError => 'PINが一致しません';
+
+  @override
+  String get appLock_savePin => 'PINを保存';
+
+  @override
+  String get invoices_title => '請求書保管庫';
+
+  @override
+  String get invoices_navLabel => '請求書';
+
+  @override
+  String invoices_navSub(int count) {
+    return '$count件保存済み';
+  }
+
+  @override
+  String invoices_scanError(String error) {
+    return '請求書をスキャンできませんでした: $error';
+  }
+
+  @override
+  String get invoices_scannerUnavailable =>
+      'カメラスキャナーは利用できません。代わりにギャラリーまたはPDFからインポートできます。';
+
+  @override
+  String get invoices_sortNewest => '新しい順';
+
+  @override
+  String get invoices_sortWarrantyAsc => '保証期限が近い順';
+
+  @override
+  String get invoices_sortAmountDesc => '金額が高い順';
+
+  @override
+  String get invoices_sortBy => '請求書を並べ替え';
+
+  @override
+  String get invoices_searchTooltip => '請求書を検索';
+
+  @override
+  String get invoices_closeSearchTooltip => '検索を閉じる';
+
+  @override
+  String get invoices_sortTooltip => '請求書を並べ替え';
+
+  @override
+  String get invoices_searchHint => 'タイトル、店舗、タグ、メモで検索…';
+
+  @override
+  String get invoices_clearSearchTooltip => '検索をクリア';
+
+  @override
+  String get invoices_warranties => '保証付き';
+
+  @override
+  String get invoices_expiringSoon => '30日以内に期限切れ';
+
+  @override
+  String get invoices_filterExpired => '期限切れ';
+
+  @override
+  String get invoices_emptyTitle => '保存された請求書はまだありません';
+
+  @override
+  String get invoices_noMatches => '一致する請求書がありません';
+
+  @override
+  String get invoices_emptySub =>
+      '+ をタップしてカメラでレシートをスキャンするか、写真 / PDFをインポートしてください。';
+
+  @override
+  String get invoices_noMatchesSub => '別のタイトル、店舗、またはタグを試してください。';
+
+  @override
+  String get invoices_scanInvoice => '請求書をスキャン';
+
+  @override
+  String get invoices_fromGallery => 'ギャラリーから';
+
+  @override
+  String get invoices_importPdf => 'PDFをインポート';
+
+  @override
+  String invoices_warrantyDaysLeft(int days) {
+    return '保証: 残り$days日';
+  }
+
+  @override
+  String get invoices_warrantyExpired => '保証期限切れ';
+
+  @override
+  String get invoices_editInvoice => '請求書を編集';
+
+  @override
+  String get invoices_deleteInvoice => '請求書を削除';
+
+  @override
+  String get invoices_deleteConfirm => 'この請求書と保存されたスキャンを削除しますか？';
+
+  @override
+  String get invoices_pdfDocument => 'PDF請求書ドキュメント';
+
+  @override
+  String get invoices_pdfDocumentAttached => 'PDFドキュメント添付済み';
+
+  @override
+  String get invoices_pdfMissing => 'デバイス上にPDFファイルが見つかりません';
+
+  @override
+  String get invoices_pdfOpenFailed => 'PDF請求書を開けませんでした。';
+
+  @override
+  String get invoices_openPrint => '開く / 印刷';
+
+  @override
+  String get invoices_pdfShareFailed => 'PDF請求書を共有できませんでした。';
+
+  @override
+  String get invoices_vendor => '店舗 / 販売元';
+
+  @override
+  String get invoices_purchaseDate => '購入日';
+
+  @override
+  String invoices_purchaseDateValue(String date) {
+    return '購入日: $date';
+  }
+
+  @override
+  String get invoices_tag => 'タグ';
+
+  @override
+  String get invoices_warrantyStatus => '保証ステータス';
+
+  @override
+  String invoices_daysRemaining(int days) {
+    return '残り$days日';
+  }
+
+  @override
+  String invoices_validUntil(String date) {
+    return '$dateまで有効';
+  }
+
+  @override
+  String get invoices_titleRequiredError => 'この請求書のタイトルを入力してください。';
+
+  @override
+  String get invoices_priceInvalidError => '有効な0以上の価格を入力してください。';
+
+  @override
+  String invoices_saveFailed(String error) {
+    return '請求書の保存に失敗しました: $error';
+  }
+
+  @override
+  String get invoices_saveInvoice => '請求書を保存';
+
+  @override
+  String get invoices_ocrAutoFilled => 'オフラインOCRで自動入力されました — 保存前に確認してください。';
+
+  @override
+  String get invoices_itemTitleLabel => '商品 / 請求書タイトル *';
+
+  @override
+  String get invoices_totalPriceLabel => '合計金額';
+
+  @override
+  String get invoices_warrantyHeader => '保証';
+
+  @override
+  String get invoices_warranty6Months => '6ヶ月';
+
+  @override
+  String get invoices_warranty1Year => '1年';
+
+  @override
+  String get invoices_warranty2Years => '2年';
+
+  @override
+  String get invoices_warranty3Years => '3年';
+
+  @override
+  String get invoices_warrantyReminderTitle => '保証期限リマインダー';
+
+  @override
+  String invoices_warrantyReminderSub(String date) {
+    return '$date終了（7日前と当日に通知）';
+  }
+
+  @override
+  String get invoices_categoryTagLabel => 'カテゴリタグ（任意）';
+
+  @override
+  String get invoices_categoryTagHint => '電子機器、家電、車...';
+
+  @override
+  String get invoices_notesSerialLabel => 'メモ / シリアル番号';
+
+  @override
+  String get invoices_removePage => 'ページを削除';
+
+  @override
+  String get backup_csvNeedsRows => 'CSVファイルにはヘッダー行とデータ行が必要です。';
+
+  @override
+  String backup_csvImported(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'CSVから$count件の取引をインポートしました。',
+      one: 'CSVから1件の取引をインポートしました。',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String backup_csvReadFailed(String error) {
+    return 'CSVの読み込みに失敗しました: $error';
+  }
+
+  @override
+  String get backup_csvTemplateSaved => 'CSVテンプレートを保存しました。';
+
+  @override
+  String backup_csvTemplateFailed(String error) {
+    return 'テンプレートの保存に失敗しました: $error';
+  }
+
+  @override
+  String get backup_lentRepayments => '貸し借り返済';
+
+  @override
+  String get backup_invoicesVault => '請求書保管庫';
+
+  @override
+  String get backup_encryptEnc => 'バックアップを暗号化 (.enc)';
+
+  @override
+  String get backup_importGenericCsv => '汎用CSVをインポート';
+
+  @override
+  String get backup_csvTemplateHeader => 'CSVテンプレート';
+
+  @override
+  String get backup_csvTemplateDesc => '簡単にインポートできるようサンプル行入りのCSVを保存します。';
+
+  @override
+  String get backup_downloadCsvTemplate => 'CSVテンプレートをダウンロード';
+
+  @override
+  String get backup_saveCsvTemplateTitle => 'CSVテンプレートを保存';
+
+  @override
+  String get backup_mapperSkip => '— スキップ —';
+
+  @override
+  String backup_mapperColumn(int index) {
+    return '列 $index';
+  }
+
+  @override
+  String get backup_mapperTab => 'TAB';
+
+  @override
+  String get backup_mapperTitle => 'CSV列のマッピング';
+
+  @override
+  String backup_mapperSubtitle(String fileName, int count, String delimiter) {
+    return '$fileName · $count行（区切り文字: \"$delimiter\"）';
+  }
+
+  @override
+  String get backup_mapperTypeLabel => '種別（収入/支出）';
+
+  @override
+  String get backup_mapperRequiredError => '日付と金額の両方の列をマッピングしてください。';
+
+  @override
+  String backup_mapperImportFailed(String error) {
+    return 'インポートに失敗しました: $error';
+  }
+
+  @override
+  String backup_mapperImportRows(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count行をインポート',
+      one: '1行をインポート',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get backup_zipEncodeFailed => 'バックアップZIPアーカイブのエンコードに失敗しました。';
+
+  @override
+  String get backup_zipMissingJson =>
+      '無効なバックアップアーカイブ: ZIP内にbackup.jsonが見つかりません。';
+
+  @override
+  String get backup_zipReadJsonFailed =>
+      '無効なバックアップアーカイブ: backup.jsonを読み取れませんでした。';
+
+  @override
+  String get backup_encFileTooShort => 'ファイルが破損しているか短すぎます。';
+
+  @override
+  String get backup_encInvalidFormat => '無効または認識されないバックアップ形式です。';
+
+  @override
+  String get backup_encCorrupted => '暗号化されたバックアップが破損しています。';
+
+  @override
+  String get backup_encWrongPassword => 'パスワードが間違っているか、バックアップファイルが破損しています。';
+
+  @override
+  String backup_valNewerVersion(int version, int currentVersion) {
+    return 'バックアップのバージョン $version は現在のアプリバージョン（$currentVersion）より新しいです。';
+  }
+
+  @override
+  String backup_valOrphanPayments(int count) {
+    return '親の貸し借り項目がない一部返済記録が$count件見つかりました。';
+  }
+
+  @override
+  String backup_valOrphanSplits(int count) {
+    return '親の取引がない分割取引が$count件見つかりました。';
+  }
+
+  @override
+  String backup_valOrphanHistory(int count) {
+    return '親の定期支払いがない履歴記録が$count件見つかりました。';
+  }
+
+  @override
+  String backup_valMissingTxAccounts(int count) {
+    return '$count件の取引がこのバックアップに含まれていない口座を参照しています。';
+  }
+
+  @override
+  String backup_valMissingRecAccounts(int count) {
+    return '$count件の定期ルールがこのバックアップに含まれていない口座を参照しています。';
+  }
+
+  @override
+  String backup_valMissingPresetAccounts(int count) {
+    return '$count件のプリセットがこのバックアップに含まれていない口座を参照しています。';
+  }
+
+  @override
+  String backup_valOrphanSubcategories(int count) {
+    return '$count件のサブカテゴリが欠落している親カテゴリを参照しており、復元時に昇格されます。';
+  }
+
+  @override
+  String get export_asCsv => 'CSVとしてエクスポート';
+
+  @override
+  String get export_formatCsv => 'カンマ区切り値 (.csv)';
+
+  @override
+  String get export_formatCsvOption => 'CSV';
+
+  @override
+  String get export_typeHeader => '種別';
+
+  @override
+  String get export_noTransactionsInRange => 'この期間に取引はありません';
+
+  @override
+  String get export_excelEncodeFailed => 'Excelのエンコードに失敗しました';
+
+  @override
+  String get recurring_sortDueAsc => '次回期日（近い順）';
+
+  @override
+  String get recurring_sortDueDesc => '次回期日（遠い順）';
+
+  @override
+  String get recurring_sortAmountDesc => '金額（高い順）';
+
+  @override
+  String get recurring_sortAmountAsc => '金額（低い順）';
+
+  @override
+  String get recurring_sortFrequency => '頻度（毎日 → 毎年）';
+
+  @override
+  String get recurring_sortNameAsc => '名前（昇順）';
+
+  @override
+  String get recurring_sortTitle => '定期支払いを並べ替え';
+
+  @override
+  String get recurring_payCustomAmount => '任意の金額を支払う';
+
+  @override
+  String recurring_amountWithCurrency(String currency) {
+    return '金額 ($currency)';
+  }
+
+  @override
+  String get recurring_invalidPositiveAmount => '有効な正の金額を入力してください';
+
+  @override
+  String get recurring_payNow => '今すぐ支払う';
+
+  @override
+  String recurring_paidAmount(String amount) {
+    return '$amount を支払いました';
+  }
+
+  @override
+  String get recurring_accountRequired => '口座を選択してください。';
+
+  @override
+  String get recurring_frequencyMinError => '頻度は1以上である必要があります。';
+
+  @override
+  String get recurring_categoryRequired => 'カテゴリを選択してください。';
+
+  @override
+  String get recurring_skippedRestored => 'スキップした支払いを復元しました。';
+
+  @override
+  String get recurring_undoPaidTitle => '支払い済みの記録を取り消しますか？';
+
+  @override
+  String get recurring_undoPaidConfirm =>
+      'これにより、関連付けられた取引（ある場合）が削除され、口座残高が復元され、次回の期日が前に戻ります。';
+
+  @override
+  String get recurring_paidRestored => '支払い済みの支払いを元に戻しました。';
+
+  @override
+  String get installment_congratulations => 'おめでとうございます！ 🎉';
+
+  @override
+  String installment_completedMessage(String name) {
+    return '「$name」のすべての分割払いが完了しました。';
+  }
+
+  @override
+  String get installment_totalPaidCaps => '支払総額';
+
+  @override
+  String get installment_paymentsCaps => '支払回数';
+
+  @override
+  String get installment_completedFooter =>
+      'この分割払いはアクティブな定期リストから削除されました。過去の取引はすべて履歴に安全に残ります。';
+
+  @override
+  String get installment_awesome => '素晴らしい！';
+
+  @override
+  String get transactions_sortTooltip => '取引を並べ替え';
+
+  @override
+  String get transactions_sortTitle => '取引を並べ替え';
+
+  @override
+  String get transactions_sortNewest => '新しい順';
+
+  @override
+  String get transactions_sortOldest => '古い順';
+
+  @override
+  String get transactions_sortHighest => '金額が高い順';
+
+  @override
+  String get transactions_sortLowest => '金額が低い順';
+
+  @override
+  String get transactions_presetAllTime => '全期間';
+
+  @override
+  String get transactions_presetThisMonth => '今月';
+
+  @override
+  String get transactions_presetLastMonth => '先月';
+
+  @override
+  String get transactions_presetLast30 => '過去30日間';
+
+  @override
+  String get transactions_presetCustomRange => 'カスタム期間';
+
+  @override
+  String get transactions_certificateProtected => '証書取引は保護されており、ここでは削除できません。';
+
+  @override
+  String transactions_deletedSkippedCerts(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '証書取引$count件をスキップしました',
+      one: '証書取引1件をスキップしました',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get add_transaction_duplicateAction => '複製（再記録）';
+
+  @override
+  String get add_transaction_saveAsPreset => 'プリセットとして保存';
+
+  @override
+  String get add_transaction_makeRecurring => '定期払いにする';
+
+  @override
+  String add_transaction_useSuggestedCategory(String category) {
+    return '$category を使用';
+  }
+
+  @override
+  String get home_showBalancesTooltip => '残高を表示';
+
+  @override
+  String get home_hideBalancesTooltip => '残高を非表示';
+
+  @override
+  String get more_backupNudgeNeverTitle => 'データをバックアップ';
+
+  @override
+  String get more_backupNudgeOldTitle => 'バックアップから30日以上経過';
+
+  @override
+  String get more_backupNudgeBody =>
+      '財務データはこのデバイスにのみ保存されています。安全のためローカルバックアップを保存してください。';
+
+  @override
+  String get more_dismiss => '閉じる';
+
+  @override
+  String get accounts_amountOwedToggle => '未払額';
+
+  @override
+  String get accounts_overpaidToggle => '過払い (+)';
+
+  @override
+  String get accounts_creditOverpaymentBalance => 'クレジット / 過払い残高';
+
+  @override
+  String get accounts_creditOverpaymentHelper => 'このカードのプラスのクレジット残高として保存されます。';
+
+  @override
+  String get budget_refundGoalTitle => '貯蓄残高を返金しますか？';
+
+  @override
+  String budget_refundGoalBody(String amount) {
+    return 'この目標にはまだ $amount があります。返金先の口座を選択してください:';
+  }
+
+  @override
+  String get budget_refundToAccount => '口座に返金';
+
+  @override
+  String get budget_discardFunds => '資金を破棄';
+
+  @override
+  String get budget_refundAndDelete => '返金して削除';
+
+  @override
+  String savings_exceedsBalance(String amount) {
+    return '貯蓄残高を超えています ($amount)';
+  }
+
+  @override
+  String lended_paidAmountLabel(String amount) {
+    return '支払済 $amount';
+  }
+
+  @override
+  String lended_leftAmountLabel(String amount) {
+    return '残り $amount';
+  }
+
+  @override
+  String lended_repaymentsHeader(int count) {
+    return '返済 ($count)';
+  }
+
+  @override
+  String get lended_deleteRepaymentTooltip => '返済を削除';
+
+  @override
+  String get lended_deleteRepaymentConfirm => 'この一部返済を削除しますか？';
+
+  @override
+  String get lended_repaymentDeleted => '返済を削除しました';
+
+  @override
+  String get lended_payPart => '一部返済';
+
+  @override
+  String get lended_settleConfirm => 'この記録を精算済みにしますか？';
+
+  @override
+  String get lended_deleteRecordConfirm => 'この記録を削除しますか？';
+
+  @override
+  String lended_amountBelowPaid(String amount) {
+    return '支払済金額より小さくできません ($amount)';
+  }
+
+  @override
+  String get lended_clearDueDateTooltip => '期日をクリア';
+
+  @override
+  String get lended_recordPartialPayment => '一部返済を記録';
+
+  @override
+  String lended_remainingAmountLabel(String amount) {
+    return '残り: $amount';
+  }
+
+  @override
+  String lended_paymentAmountLabel(String currency) {
+    return '返済金額 ($currency)';
+  }
+
+  @override
+  String get lended_accountOptional => '口座（任意）';
+
+  @override
+  String get lended_noAccountLinked => '連携された口座なし';
+
+  @override
+  String get lended_positiveAmountError => '正の金額を入力してください';
+
+  @override
+  String lended_exceedsRemainingError(String amount) {
+    return '残額 $amount を超えることはできません';
+  }
+
+  @override
+  String lended_paymentRecorded(String amount) {
+    return '$amount の返済を記録しました';
+  }
+
+  @override
+  String get lended_savePayment => '返済を保存';
+
+  @override
+  String get loans_skippedEntry => 'スキップ';
+
+  @override
+  String loans_overpaymentWarning(String amount) {
+    return '金額が残高（$amount）を超えています。';
+  }
+
+  @override
+  String certificates_percentPerAnnum(String rate) {
+    return '年利 $rate%';
+  }
+
+  @override
+  String certificates_earlyRedeemBanner(String date) {
+    return 'この証書は $date に満期を迎えます。早期解約するとペナルティが発生したり残りの利息が失われたりする場合があります。';
+  }
+
+  @override
+  String certificates_earlyRedeemWarning(String date) {
+    return '警告: 満期（$date）前の解約にはペナルティが発生する場合があります。';
+  }
+
+  @override
+  String get wishlist_useLinkedGoalFunds => '連携した目標の資金を使用';
+
+  @override
+  String wishlist_useLinkedGoalFundsSub(String amount, String goalName) {
+    return '二重計上を防ぐ（$goalName に $amount 貯蓄済）';
+  }
+
+  @override
+  String wishlist_convertedPreview(String amount, String accountName) {
+    return '$accountName から ≈ $amount';
+  }
+
+  @override
+  String wishlist_rateUnavailable(String fromCurrency, String toCurrency) {
+    return '$fromCurrency → $toCurrency の為替レートが利用できません';
+  }
+
+  @override
+  String get assets_deleteConfirm => 'この資産を削除しますか？';
+
+  @override
+  String categories_usageSubcategories(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'サブカテゴリ$count件',
+      one: 'サブカテゴリ1件',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String categories_usageBudgets(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '予算$count件',
+      one: '予算1件',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String categories_usageRecurring(int count) {
+    return '定期 $count件';
+  }
+
+  @override
+  String categories_usagePresets(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'プリセット$count件',
+      one: 'プリセット1件',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String categories_usageTransactions(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '取引$count件',
+      one: '取引1件',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String categories_usageSplits(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '分割$count件',
+      one: '分割1件',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get categories_deleteConfirm => 'このカテゴリを削除しますか？';
+
+  @override
+  String categories_deleteUsedConfirm(String details) {
+    return '使用中: $details。このカテゴリの予算は削除されます。';
+  }
+
+  @override
+  String get categories_deleteSubConfirm => 'このサブカテゴリを削除しますか？';
+
+  @override
+  String categories_deleteSubUsedConfirm(String details) {
+    return '使用中: $details。このサブカテゴリの予算は削除されます。';
+  }
+
+  @override
+  String get onboarding_accountNameRequired => '口座名を入力するか、「今はスキップ」をタップしてください。';
+
+  @override
+  String creditCard_crossCurrencyDeduction(String amount, String accountName) {
+    return '$accountName から ≈ $amount が引き落とされます';
+  }
+
+  @override
+  String get netWorth_range7D => '7日';
+
+  @override
+  String get netWorth_range30D => '30日';
+
+  @override
+  String get netWorth_range90D => '90日';
+
+  @override
+  String get netWorth_range1Y => '1年';
+
+  @override
+  String get netWorth_rangeAll => '全期間';
+
+  @override
+  String get calendar_certMaturity => '満期';
+
+  @override
+  String get calendar_certPayout => '利払い';
+
+  @override
+  String get calendar_creditCardsDue => '支払期日のクレジットカード';
+
+  @override
+  String get wrapped_saveReceiptDialogTitle => 'まとめレシートを保存';
+
+  @override
+  String get wrapped_receiptSaved => 'レシート画像を保存しました。';
+
+  @override
+  String wrapped_receiptSaveFailed(String error) {
+    return 'レシートの保存に失敗しました: $error';
+  }
+
+  @override
+  String get wrapped_saveReceiptPng => 'レシートPNGを保存';
+
+  @override
+  String get currency_converter_logExpense => '支出を記録';
+
+  @override
+  String get backup_createEncTitle => 'バックアップを暗号化';
+
+  @override
+  String get backup_createEncDesc =>
+      'このバックアップをAES-GCM-256で保護するパスワードを設定してください。忘れると復元できません。';
+
+  @override
+  String get backup_createEncAction => '暗号化して保存';
+
+  @override
+  String get backup_wrongPasswordRetry => 'パスワードが正しくありません。もう一度お試しください。';
+
+  @override
+  String get backup_mergeRestore => 'マージ復元';
+
+  @override
+  String get backup_mergeRestoreDesc =>
+      '既存のローカルデータと残高を変更せず、バックアップ内の新しい記録のみを追加します。';
+
+  @override
+  String backup_mergeRestoredSummary(int inserted, int skipped) {
+    return 'マージ完了：新規 $inserted 件を追加、既存 $skipped 件をスキップしました。';
+  }
+
+  @override
+  String backup_missingPrereqWarning(String deps) {
+    return 'バックアップに不足しています: $deps。これらなしで復元すると未リンクの記録が残る場合があります。';
+  }
+
+  @override
+  String get backup_emptyBackupMessage => 'このバックアップには復元可能な記録が含まれていません。';
+
+  @override
+  String get backup_undoAvailableBanner => '以前のデータを保存済み — 最後の復元を元に戻せます。';
+
+  @override
+  String get backup_undoRestoreBtn => '復元を元に戻す';
+
+  @override
+  String get backup_confirmDisableAutoTitle => '自動バックアップをオフにしますか？';
+
+  @override
+  String get backup_confirmDisableAutoBody =>
+      '選択したバックアップフォルダを解除し、暗号化パスワードを消去します。再度有効にする場合は再設定が必要です。';
+
+  @override
+  String get backup_confirmDisableEncTitle => '自動バックアップの暗号化を無効にしますか？';
+
+  @override
+  String get backup_confirmDisableEncBody =>
+      '今後の自動バックアップは暗号化されずに保存され、保存済みのパスワードは消去されます。';
+
+  @override
+  String get backup_disableAction => '無効にする';
+
+  @override
+  String get backup_autoPending => '自動バックアップはまだ実行されていません。';
+
+  @override
+  String backup_autoNextRun(String time) {
+    return '次回予定実行: $time';
+  }
+
+  @override
+  String backup_autoSkipped(String reason) {
+    return '自動バックアップをスキップ: $reason';
+  }
+
+  @override
+  String backup_folderSelectFailed(String error) {
+    return 'フォルダを選択できませんでした: $error';
+  }
+
+  @override
+  String get backup_csvDateFormat => '日付形式';
+
+  @override
+  String get backup_csvDateAuto => '自動';
+
+  @override
+  String get backup_csvDateDmy => 'DD/MM/YYYY';
+
+  @override
+  String get backup_csvDateMdy => 'MM/DD/YYYY';
+
+  @override
+  String get backup_csvDateYmd => 'YYYY-MM-DD';
+
+  @override
+  String get backup_csvFallbackAccount => 'デフォルト口座';
+
+  @override
+  String get backup_csvDuplicateColError => '必須フィールドはそれぞれ異なる列に割り当ててください。';
+
+  @override
+  String backup_csvPreviewHeader(int valid, int skipped, int duplicates) {
+    return 'プレビュー · 有効 $valid、スキップ $skipped、重複 $duplicates';
+  }
+
+  @override
+  String backup_csvImportSummary(int imported, int skipped, int duplicates) {
+    return '$imported 件をインポートしました（スキップ $skipped、重複 $duplicates）。';
+  }
+
+  @override
+  String backup_greenStashImportedSummary(int count, int contributions) {
+    return 'GreenStash から $count 個の目標と $contributions 件の積立をインポートしました。';
+  }
+
+  @override
+  String backup_trackWalletImportedSummary(
+      int imported, int skipped, int duplicates) {
+    return 'TrackWallet から $imported 件の取引をインポートしました（スキップ $skipped、重複 $duplicates）。';
+  }
+
+  @override
+  String get backup_csvEncodingHint =>
+      'ファイルの文字コードを読み取れません。CSVをUTF-8で保存して再試行してください。';
+
+  @override
+  String get backup_csvNoAccountError => 'CSV取引をインポートする前に、ゴールド以外の口座を作成してください。';
+
+  @override
+  String get export_csvRoundTripNote =>
+      'CSVは表計算ソフトや簡易的な再インポート向けです。完全なバックアップには (.zip / .enc) をご使用ください。';
+
+  @override
+  String get export_asCsvLabel => 'CSV (.csv) としてエクスポート';
 }

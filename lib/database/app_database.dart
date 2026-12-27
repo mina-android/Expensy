@@ -1,4 +1,5 @@
 // lib/database/app_database.dart
+import 'dart:convert';
 import 'dart:io';
 import 'package:flutter/foundation.dart';
 import 'package:drift/drift.dart';
@@ -12,12 +13,61 @@ import 'tables.dart';
 
 part 'app_database.g.dart';
 
+@visibleForTesting
+void configureSqliteForTesting(Object rawDb) => _configureSqlite(rawDb);
+
+void _configureSqlite(Object rawDb) {
+  final db = rawDb as dynamic;
+  // Set busy_timeout FIRST so concurrent isolates (e.g. main engine +
+  // WorkManager background engine) wait up to 10s instead of failing with
+  // SqliteException(5): database is locked (which Drift permanently caches
+  // as _migrationError for the lifetime of the database instance).
+  try {
+    db.execute('PRAGMA busy_timeout = 10000;');
+  } catch (e) {
+    debugPrint('PRAGMA busy_timeout error: $e');
+  }
+  try {
+    db.execute('PRAGMA journal_mode = WAL;');
+    db.execute('PRAGMA synchronous = NORMAL;');
+  } catch (e) {
+    debugPrint('PRAGMA WAL/synchronous setup error: $e');
+  }
+  try {
+    db.execute('PRAGMA foreign_keys = ON;');
+  } catch (e) {
+    debugPrint('PRAGMA foreign_keys setup error: $e');
+  }
+}
+
 LazyDatabase _openConnection() {
   return LazyDatabase(() async {
     final dbFolder = await sqflite.getDatabasesPath();
     final file = File(p.join(dbFolder, 'expensy.db'));
-    return NativeDatabase.createInBackground(file);
+    return NativeDatabase.createInBackground(
+      file,
+      setup: _configureSqlite,
+    );
   });
+}
+
+class MergeRestoreResult {
+  final Map<String, int> insertedByTable;
+  final Map<String, int> skippedByTable;
+  final List<String> warnings;
+  final Set<String> insertedInvoiceIds;
+
+  const MergeRestoreResult({
+    required this.insertedByTable,
+    required this.skippedByTable,
+    this.warnings = const [],
+    this.insertedInvoiceIds = const {},
+  });
+
+  int get totalInserted =>
+      insertedByTable.values.fold(0, (sum, v) => sum + v);
+  int get totalSkipped =>
+      skippedByTable.values.fold(0, (sum, v) => sum + v);
 }
 
 @DriftDatabase(tables: [
@@ -26,7 +76,6 @@ LazyDatabase _openConnection() {
   Transactions,
   RecurringPayments,
   Wishlist,
-  AssetItems,
   NetWorthSnapshots,
   LendedPeople,
   LendedMoneyTable,
@@ -40,6 +89,8 @@ LazyDatabase _openConnection() {
   TransactionPresets,
   TransactionSplits,
   Certificates,
+  LendedPayments,
+  Invoices,
 ])
 class AppDatabase extends _$AppDatabase {
   AppDatabase([QueryExecutor? e]) : super(e ?? _openConnection());
@@ -47,12 +98,25 @@ class AppDatabase extends _$AppDatabase {
   static AppDatabase? _instance;
   static AppDatabase get instance => _instance ??= AppDatabase();
 
+  /// Closes and discards the singleton instance so a subsequent access opens a
+  /// fresh connection (clearing any permanently cached Drift `_migrationError`
+  /// after a transient `SQLITE_BUSY` lock during startup).
+  static Future<void> resetInstance() async {
+    final prev = _instance;
+    _instance = null;
+    if (prev != null) {
+      try {
+        await prev.close();
+      } catch (_) {}
+    }
+  }
+
   @visibleForTesting
   static void setInstanceForTesting(AppDatabase? db) {
     _instance = db;
   }
 
-  static const int currentSchemaVersion = 32;
+  static const int currentSchemaVersion = 34;
 
   @override
   int get schemaVersion => currentSchemaVersion;
@@ -60,27 +124,31 @@ class AppDatabase extends _$AppDatabase {
   @override
   MigrationStrategy get migration => MigrationStrategy(
         onCreate: (m) async {
-          await m.createAll();
-          await customStatement(
-              'CREATE UNIQUE INDEX IF NOT EXISTS idx_nws_date ON net_worth_snapshots(date);');
-          await customStatement(
-              'CREATE INDEX IF NOT EXISTS idx_rh_recurring_id ON recurring_history(recurring_id);');
-          await customStatement(
-              'CREATE INDEX IF NOT EXISTS idx_lp_loan_id ON loan_payments(loan_id);');
-          await customStatement(
-              'CREATE INDEX IF NOT EXISTS idx_ts_transaction_id ON transaction_splits(transaction_id);');
-          await customStatement(
-              'CREATE INDEX IF NOT EXISTS idx_tp_order_index ON transaction_presets(order_index);');
-          await customStatement(
-              'CREATE INDEX IF NOT EXISTS idx_tx_date ON transactions(date DESC);');
-          await customStatement(
-              'CREATE INDEX IF NOT EXISTS idx_tx_account ON transactions(account_id);');
-          await customStatement(
-              'CREATE INDEX IF NOT EXISTS idx_tx_category ON transactions(category_id);');
-          await customStatement(
-              'CREATE INDEX IF NOT EXISTS idx_cat_parent ON categories(parent_id);');
-          await _createV32Tables();
-          await _insertDefaultCategories();
+          // Run schema creation atomically so a concurrent open/interruption
+          // never leaves half-created tables with user_version = 0.
+          await transaction(() async {
+            await m.createAll();
+            await customStatement(
+                'CREATE UNIQUE INDEX IF NOT EXISTS idx_nws_date ON net_worth_snapshots(date);');
+            await customStatement(
+                'CREATE INDEX IF NOT EXISTS idx_rh_recurring_id ON recurring_history(recurring_id);');
+            await customStatement(
+                'CREATE INDEX IF NOT EXISTS idx_lp_loan_id ON loan_payments(loan_id);');
+            await customStatement(
+                'CREATE INDEX IF NOT EXISTS idx_ts_transaction_id ON transaction_splits(transaction_id);');
+            await customStatement(
+                'CREATE INDEX IF NOT EXISTS idx_tp_order_index ON transaction_presets(order_index);');
+            await customStatement(
+                'CREATE INDEX IF NOT EXISTS idx_tx_date ON transactions(date DESC);');
+            await customStatement(
+                'CREATE INDEX IF NOT EXISTS idx_tx_account ON transactions(account_id);');
+            await customStatement(
+                'CREATE INDEX IF NOT EXISTS idx_tx_category ON transactions(category_id);');
+            await customStatement(
+                'CREATE INDEX IF NOT EXISTS idx_cat_parent ON categories(parent_id);');
+            await _createV32Tables();
+            await _insertDefaultCategories();
+          });
         },
         onUpgrade: (m, from, to) async {
           if (from < 21) {
@@ -122,10 +190,12 @@ class AppDatabase extends _$AppDatabase {
             await m.addColumn(transactions, transactions.paidViaAccountId);
             await m.addColumn(transactions, transactions.certificateId);
             await m.addColumn(lendedMoneyTable, lendedMoneyTable.currency);
-            await runDataMigrationDataFixes();
+            await runDataMigrationDataFixes(fromVersion: from);
           }
           if (from < 29) {
-            await m.addColumn(categories, categories.parentId);
+            if (!await _hasColumn('categories', 'parent_id')) {
+              await m.addColumn(categories, categories.parentId);
+            }
             await customStatement(
                 'CREATE INDEX IF NOT EXISTS idx_cat_parent ON categories(parent_id);');
             await _insertSystemCategories();
@@ -144,12 +214,64 @@ class AppDatabase extends _$AppDatabase {
           if (from < 32) {
             await _createV32Tables();
           }
+          if (from < 33) {
+            if (!await _hasColumn('recurring_payments', 'is_paused')) {
+              await customStatement(
+                  'ALTER TABLE recurring_payments ADD COLUMN is_paused INTEGER NOT NULL DEFAULT 0;');
+            }
+          }
+          if (from < 34) {
+            if (!await _hasColumn('recurring_history', 'transaction_id')) {
+              await customStatement(
+                  'ALTER TABLE recurring_history ADD COLUMN transaction_id TEXT;');
+            }
+            if (!await _hasColumn('categories', 'exclude_from_totals')) {
+              await customStatement(
+                  'ALTER TABLE categories ADD COLUMN exclude_from_totals INTEGER NOT NULL DEFAULT 0;');
+            }
+          }
+          // Ensure all indexes created in onCreate also exist on upgraded DBs.
+          await customStatement('''
+            DELETE FROM net_worth_snapshots
+            WHERE rowid NOT IN (
+              SELECT MAX(rowid) FROM net_worth_snapshots GROUP BY date
+            )
+          ''');
+          await customStatement(
+              'CREATE UNIQUE INDEX IF NOT EXISTS idx_nws_date ON net_worth_snapshots(date);');
+          await customStatement(
+              'CREATE INDEX IF NOT EXISTS idx_rh_recurring_id ON recurring_history(recurring_id);');
+          await customStatement(
+              'CREATE INDEX IF NOT EXISTS idx_lp_loan_id ON loan_payments(loan_id);');
+          await customStatement(
+              'CREATE INDEX IF NOT EXISTS idx_ts_transaction_id ON transaction_splits(transaction_id);');
+          await customStatement(
+              'CREATE INDEX IF NOT EXISTS idx_tp_order_index ON transaction_presets(order_index);');
+          await customStatement(
+              'CREATE INDEX IF NOT EXISTS idx_tx_date ON transactions(date DESC);');
+          await customStatement(
+              'CREATE INDEX IF NOT EXISTS idx_tx_account ON transactions(account_id);');
+          await customStatement(
+              'CREATE INDEX IF NOT EXISTS idx_tx_category ON transactions(category_id);');
+          await customStatement(
+              'CREATE INDEX IF NOT EXISTS idx_cat_parent ON categories(parent_id);');
         },
         beforeOpen: (details) async {
+          try {
+            await customStatement('PRAGMA busy_timeout = 10000;');
+          } catch (e) {
+            debugPrint('PRAGMA busy_timeout enable error: $e');
+          }
           try {
             await customStatement('PRAGMA foreign_keys = ON;');
           } catch (e) {
             debugPrint('PRAGMA foreign_keys enable error: $e');
+          }
+          try {
+            await customStatement('PRAGMA journal_mode = WAL;');
+            await customStatement('PRAGMA synchronous = NORMAL;');
+          } catch (e) {
+            debugPrint('PRAGMA WAL/synchronous enable error: $e');
           }
         },
       );
@@ -240,6 +362,51 @@ class AppDatabase extends _$AppDatabase {
     }
   }
 
+  Future<bool> _hasColumn(String table, String column) async {
+    final cols = await customSelect('PRAGMA table_info($table)').get();
+    return cols.any((r) => r.data['name'] == column);
+  }
+
+  static const Map<String, Set<String>> _intFlagColumns = {
+    'accounts': {
+      'exclude_from_total',
+      'exclude_from_bank_total',
+      'dont_link_to_card',
+      'credit_reminder_enabled',
+      'credit_early_reminder_enabled',
+    },
+    'categories': {'exclude_from_totals'},
+    'recurring_payments': {
+      'reminder_enabled',
+      'early_reminder_enabled',
+      'auto_pay_enabled',
+      'is_paused',
+    },
+    'wishlist': {'is_purchased'},
+    'lended_money': {'is_settled', 'reminder_enabled'},
+    'budgets': {'allow_rollover'},
+    'savings_goals': {'is_completed'},
+    'loans': {'reminder_enabled', 'is_settled'},
+    'certificates': {
+      'reminder_enabled',
+      'reminder_early_enabled',
+      'is_settled',
+    },
+    'invoices': {'warranty_reminder_enabled'},
+  };
+
+  static Object? _coerceSqlValue(String table, String col, dynamic value) {
+    if (value == null) return null;
+    if (value is bool) return value ? 1 : 0;
+    if (table == 'invoices' && col == 'file_paths' && value is List) {
+      return jsonEncode(value.map((e) => e.toString()).toList());
+    }
+    if (value is List || value is Map) {
+      return jsonEncode(value);
+    }
+    return value;
+  }
+
   // ── Generic Map Helpers ───────────────────────────────────────────────────
   Future<void> insertMap(String table, Map<String, dynamic> map) async {
     final tableInfo = allTables.firstWhereOrNull((t) => t.actualTableName == table);
@@ -253,17 +420,24 @@ class AppDatabase extends _$AppDatabase {
     final placeholders = List.filled(keys.length, '?').join(', ');
     final cols = keys.join(', ');
     final sql = 'INSERT OR REPLACE INTO $table ($cols) VALUES ($placeholders)';
-    final values = filteredEntries.map((e) => Variable<Object>(e.value)).toList();
+    final values = filteredEntries
+        .map((e) => Variable<Object>(_coerceSqlValue(table, e.key, e.value)))
+        .toList();
     await customInsert(sql, variables: values);
   }
 
   Future<void> updateMap(
       String table, Map<String, dynamic> map, String idCol, String idVal) async {
-    final keys = map.keys.where((k) => k != idCol).toList();
+    final tableInfo = allTables.firstWhereOrNull((t) => t.actualTableName == table);
+    final validCols = tableInfo?.$columns.map((c) => c.$name).toSet();
+    final keys = map.keys
+        .where((k) => k != idCol && (validCols == null || validCols.contains(k)))
+        .toList();
+    if (keys.isEmpty) return;
     final setClause = keys.map((k) => '$k = ?').join(', ');
     final sql = 'UPDATE $table SET $setClause WHERE $idCol = ?';
     final values = [
-      ...keys.map((k) => Variable<Object>(map[k])),
+      ...keys.map((k) => Variable<Object>(_coerceSqlValue(table, k, map[k]))),
       Variable<String>(idVal)
     ];
     await customUpdate(sql, variables: values);
@@ -308,14 +482,7 @@ class AppDatabase extends _$AppDatabase {
     });
   }
 
-  Future<void> deleteAccount(String id) async {
-    await transaction(() async {
-      await customUpdate('DELETE FROM transactions WHERE account_id = ?',
-          variables: [Variable<String>(id)]);
-      await customUpdate('DELETE FROM accounts WHERE id = ?',
-          variables: [Variable<String>(id)]);
-    });
-  }
+  Future<void> deleteAccount(String id) => deleteAccountCascade(id);
 
   // ── Categories ───────────────────────────────────────────────────────────
   Future<List<AppCategory>> getCategories() async {
@@ -369,6 +536,19 @@ class AppDatabase extends _$AppDatabase {
           if (entry.value != 0) {
             await applyBalanceDelta(entry.key, entry.value);
           }
+        }
+      });
+
+  Future<void> batchImportSavingsGoalsAndContributions({
+    required List<SavingsGoal> goals,
+    required List<SavingsContribution> contributions,
+  }) =>
+      transaction(() async {
+        for (final goal in goals) {
+          await insertMap('savings_goals', goal.toMap());
+        }
+        for (final contribution in contributions) {
+          await insertMap('savings_contributions', contribution.toMap());
         }
       });
 
@@ -467,16 +647,6 @@ class AppDatabase extends _$AppDatabase {
     });
   }
 
-  Future<void> applyUpdateTransactionWithBalance(
-      AppTransaction t, double balanceDelta) async {
-    await transaction(() async {
-      await updateTransaction(t);
-      if (balanceDelta != 0) {
-        await applyBalanceDelta(t.accountId, balanceDelta);
-      }
-    });
-  }
-
   Future<void> applyDeleteTransactionWithBalance(
       String id, String accountId, double balanceDelta) async {
     await transaction(() async {
@@ -560,8 +730,10 @@ class AppDatabase extends _$AppDatabase {
   Future<void> restoreAccountSnapshot(
     Account account,
     List<AppTransaction> transactions,
-    List<TransactionSplit> splits,
-  ) async {
+    List<TransactionSplit> splits, {
+    Map<String, String> counterpartTransferGroupIds = const {},
+    Map<String, String> paidViaParentAccountIds = const {},
+  }) async {
     await transaction(() async {
       await insertAccount(account);
       for (final t in transactions) {
@@ -569,6 +741,18 @@ class AppDatabase extends _$AppDatabase {
       }
       for (final s in splits) {
         await insertMap('transaction_splits', s.toMap());
+      }
+      for (final entry in counterpartTransferGroupIds.entries) {
+        await customUpdate(
+          'UPDATE transactions SET transfer_group_id = ? WHERE id = ?',
+          variables: [Variable<String>(entry.value), Variable<String>(entry.key)],
+        );
+      }
+      for (final entry in paidViaParentAccountIds.entries) {
+        await customUpdate(
+          'UPDATE transactions SET paid_via_account_id = ? WHERE id = ?',
+          variables: [Variable<String>(entry.value), Variable<String>(entry.key)],
+        );
       }
     });
   }
@@ -636,6 +820,10 @@ class AppDatabase extends _$AppDatabase {
 
   Future<void> deleteLendedPerson(String id) async {
     await transaction(() async {
+      await customUpdate(
+        'DELETE FROM lended_payments WHERE lended_id IN (SELECT id FROM lended_money WHERE person_id = ?)',
+        variables: [Variable<String>(id)],
+      );
       await customUpdate('DELETE FROM lended_money WHERE person_id = ?',
           variables: [Variable<String>(id)]);
       await customUpdate('DELETE FROM lended_people WHERE id = ?',
@@ -663,11 +851,22 @@ class AppDatabase extends _$AppDatabase {
   Future<void> updateLended(LendedMoney l) async =>
       updateMap('lended_money', l.toMap(), 'id', l.id);
 
-  Future<void> deleteLended(String id) async =>
-      deleteRow('lended_money', 'id', id);
+  Future<void> deleteLended(String id) async {
+    await transaction(() async {
+      await deleteLendedPaymentsFor(id);
+      await deleteRow('lended_money', 'id', id);
+    });
+  }
 
-  Future<void> deleteLendedForPerson(String personId) async =>
-      deleteRow('lended_money', 'person_id', personId);
+  Future<void> deleteLendedForPerson(String personId) async {
+    await transaction(() async {
+      await customUpdate(
+        'DELETE FROM lended_payments WHERE lended_id IN (SELECT id FROM lended_money WHERE person_id = ?)',
+        variables: [Variable<String>(personId)],
+      );
+      await deleteRow('lended_money', 'person_id', personId);
+    });
+  }
 
   // ── Assets ───────────────────────────────────────────────────────────────
   Future<List<AssetItem>> getAssets() async {
@@ -811,9 +1010,6 @@ class AppDatabase extends _$AppDatabase {
   Future<void> deleteLoanPayment(String id) async =>
       deleteRow('loan_payments', 'id', id);
 
-  Future<void> deleteLoanPaymentsFor(String loanId) async =>
-      deleteRow('loan_payments', 'loan_id', loanId);
-
   // ── Transaction Presets ──────────────────────────────────────────────────
   Future<List<TransactionPreset>> getPresets() async {
     final rows = await customSelect(
@@ -949,105 +1145,219 @@ class AppDatabase extends _$AppDatabase {
     'invoices',
   ];
 
+  static const List<String> dependencyOrderTables = [
+    'accounts',
+    'categories',
+    'lended_people',
+    'savings_goals',
+    'wishlist',
+    'loans',
+    'certificates',
+    'recurring_payments',
+    'lended_money',
+    'transactions',
+    'transaction_splits',
+    'transaction_presets',
+    'budgets',
+    'assets',
+    'net_worth_snapshots',
+    'recurring_history',
+    'savings_contributions',
+    'loan_payments',
+    'lended_payments',
+    'invoices',
+  ];
+
+  static int _parseBackupVersion(Map<String, dynamic> rawData) {
+    final rawVersion = rawData['version'];
+    if (rawVersion is num) return rawVersion.toInt();
+    if (rawVersion is String) {
+      final parsed = int.tryParse(rawVersion.trim());
+      if (parsed != null) return parsed;
+    }
+    // Missing/null version: avoid triggering destructive pre-v28 fixes
+    // (D1/D3/D5) on modern or hand-crafted backup payloads.
+    return currentSchemaVersion;
+  }
+
   /// Executes idempotent data-integrity repairs.
   /// Pre-v28 repairs (D1, D3, D5) only run when [fromVersion] < 28 so that
   /// legitimate v28+ states (e.g. positive credit card overpayments) are never
   /// corrupted. Pre-v30 recurring progress sync only runs when [fromVersion] < 30.
-  /// Structural self-heals (D2, system categories, transfer categories, orphan
-  /// subcategories) always run safely.
-  Future<void> runDataMigrationDataFixes({int? fromVersion}) async {
+  /// When [tablesFilter] is provided (selective restore), repairs only touch
+  /// tables included in [tablesFilter].
+  Future<void> runDataMigrationDataFixes({
+    int? fromVersion,
+    Set<String>? tablesFilter,
+    bool isSelective = false,
+  }) async {
     final effectiveFrom = fromVersion ?? 27;
+    bool touches(String table) =>
+        tablesFilter == null || tablesFilter.contains(table);
 
     if (effectiveFrom < 28) {
-      // 1. D5: Move stray debit card balances into parent bank account and zero the debit card
-      final debitCards = await customSelect(
-        "SELECT id, linked_account_id, balance FROM accounts WHERE type = 'debit' AND balance != 0.0",
-      ).get();
-      for (final card in debitCards) {
-        final cardId = card.data['id'] as String;
-        final parentId = card.data['linked_account_id'] as String?;
-        final bal = (card.data['balance'] as num).toDouble();
-        if (parentId != null && parentId.isNotEmpty && bal != 0) {
-          await customUpdate(
-            "UPDATE accounts SET balance = balance + ? WHERE id = ?",
-            variables: [Variable<double>(bal), Variable<String>(parentId)],
-          );
+      if (touches('accounts')) {
+        // 1. D5: Move stray debit card balances into an existing non-gold parent bank account
+        // and zero the debit card.
+        final debitCards = await customSelect(
+          "SELECT id, linked_account_id, balance FROM accounts WHERE type = 'debit' AND balance != 0.0",
+        ).get();
+        for (final card in debitCards) {
+          final cardId = card.data['id'] as String;
+          final parentId = card.data['linked_account_id'] as String?;
+          final bal = (card.data['balance'] as num).toDouble();
+          if (parentId != null && parentId.isNotEmpty && bal != 0) {
+            final parentRows = await customSelect(
+              "SELECT id, type FROM accounts WHERE id = ?",
+              variables: [Variable<String>(parentId)],
+            ).get();
+            if (parentRows.isNotEmpty &&
+                parentRows.first.data['type'] != 'gold') {
+              await customUpdate(
+                "UPDATE accounts SET balance = balance + ? WHERE id = ? AND type != 'gold'",
+                variables: [Variable<double>(bal), Variable<String>(parentId)],
+              );
+              await customUpdate(
+                "UPDATE accounts SET balance = 0.0 WHERE id = ?",
+                variables: [Variable<String>(cardId)],
+              );
+            }
+          }
         }
-        await customUpdate(
-          "UPDATE accounts SET balance = 0.0 WHERE id = ?",
-          variables: [Variable<String>(cardId)],
-        );
       }
 
-      // 2. D5: Redirect legacy debit card transactions to parent bank account, preserving card id in paid_via_account_id
-      await customUpdate('''
-        UPDATE transactions
-        SET paid_via_account_id = account_id,
-            account_id = (SELECT linked_account_id FROM accounts WHERE accounts.id = transactions.account_id)
-        WHERE account_id IN (SELECT id FROM accounts WHERE type = 'debit' AND linked_account_id IS NOT NULL AND linked_account_id != '')
-      ''');
-
-      // 3. D1: Pair legacy "Transfer out" and "Transfer in" transactions that have an actual counterpart
-      await customUpdate('''
-        UPDATE transactions
-        SET transfer_group_id = 'tr_migrated_' || substr(date, 1, 16) || '_' || CAST(amount AS TEXT),
-            category_id = 'sys_transfer'
-        WHERE (transfer_group_id IS NULL OR transfer_group_id = '')
-          AND (
-            (description LIKE '%Transfer out%' AND EXISTS (
-              SELECT 1 FROM transactions in_tx
-              WHERE in_tx.id != transactions.id
-                AND in_tx.description LIKE '%Transfer in%'
-                AND in_tx.amount = transactions.amount
-                AND in_tx.account_id != transactions.account_id
-                AND substr(in_tx.date, 1, 16) = substr(transactions.date, 1, 16)
-            ))
-            OR
-            (description LIKE '%Transfer in%' AND EXISTS (
-              SELECT 1 FROM transactions out_tx
-              WHERE out_tx.id != transactions.id
-                AND out_tx.description LIKE '%Transfer out%'
-                AND out_tx.amount = transactions.amount
-                AND out_tx.account_id != transactions.account_id
-                AND substr(out_tx.date, 1, 16) = substr(transactions.date, 1, 16)
-            ))
+      if (touches('transactions')) {
+        // 2. D5: Redirect legacy debit card transactions to existing parent bank account,
+        // preserving card id in paid_via_account_id.
+        await customUpdate('''
+          UPDATE transactions
+          SET paid_via_account_id = account_id,
+              account_id = (SELECT linked_account_id FROM accounts WHERE accounts.id = transactions.account_id)
+          WHERE account_id IN (
+            SELECT d.id FROM accounts d
+            WHERE d.type = 'debit'
+              AND d.linked_account_id IS NOT NULL
+              AND d.linked_account_id != ''
+              AND EXISTS (SELECT 1 FROM accounts p WHERE p.id = d.linked_account_id)
           )
-      ''');
+        ''');
 
-      // Also tag any remaining single-leg legacy transfer rows so they are excluded from expense/income stats
-      await customUpdate('''
-        UPDATE transactions
-        SET transfer_group_id = 'tr_migrated_single_' || id,
-            category_id = 'sys_transfer'
-        WHERE (transfer_group_id IS NULL OR transfer_group_id = '')
-          AND (description LIKE '%Transfer out%' OR description LIKE '%Transfer in%')
-      ''');
+        // 3. D1: Pair legacy transfer transactions 1-to-1 with collision-free group IDs.
+        final outRows = await customSelect('''
+          SELECT id, account_id, amount, date FROM transactions
+          WHERE (transfer_group_id IS NULL OR transfer_group_id = '')
+            AND (description = 'Transfer out' OR description LIKE '%(Transfer out)')
+          ORDER BY date ASC, id ASC
+        ''').get();
+        final inRows = await customSelect('''
+          SELECT id, account_id, amount, date FROM transactions
+          WHERE (transfer_group_id IS NULL OR transfer_group_id = '')
+            AND (description = 'Transfer in' OR description LIKE '%(Transfer in)')
+          ORDER BY date ASC, id ASC
+        ''').get();
 
-      // 5. D3: Flip positive credit card balances to negative debt representation
+        final usedInIds = <String>{};
+        String minuteKey(Object? rawDate) {
+          final s = rawDate?.toString() ?? '';
+          return s.length >= 16 ? s.substring(0, 16) : s;
+        }
+
+        for (final outRow in outRows) {
+          final outId = outRow.data['id'] as String;
+          final outAcc = outRow.data['account_id'] as String?;
+          final outAmt = (outRow.data['amount'] as num?)?.toDouble();
+          final outMin = minuteKey(outRow.data['date']);
+
+          final match = inRows.firstWhereOrNull((inRow) {
+            final inId = inRow.data['id'] as String;
+            if (usedInIds.contains(inId)) return false;
+            final inAcc = inRow.data['account_id'] as String?;
+            final inAmt = (inRow.data['amount'] as num?)?.toDouble();
+            final inMin = minuteKey(inRow.data['date']);
+            return inId != outId &&
+                inAcc != outAcc &&
+                inAmt == outAmt &&
+                inMin == outMin;
+          });
+
+          if (match != null) {
+            final inId = match.data['id'] as String;
+            usedInIds.add(inId);
+            final groupId = 'tr_migrated_${outId}_$inId';
+            await customUpdate(
+              "UPDATE transactions SET transfer_group_id = ?, category_id = 'sys_transfer' WHERE id IN (?, ?)",
+              variables: [
+                Variable<String>(groupId),
+                Variable<String>(outId),
+                Variable<String>(inId),
+              ],
+            );
+          } else {
+            await customUpdate(
+              "UPDATE transactions SET transfer_group_id = ?, category_id = 'sys_transfer' WHERE id = ?",
+              variables: [
+                Variable<String>('tr_migrated_single_$outId'),
+                Variable<String>(outId),
+              ],
+            );
+          }
+        }
+
+        for (final inRow in inRows) {
+          final inId = inRow.data['id'] as String;
+          if (usedInIds.contains(inId)) continue;
+          await customUpdate(
+            "UPDATE transactions SET transfer_group_id = ?, category_id = 'sys_transfer' WHERE id = ?",
+            variables: [
+              Variable<String>('tr_migrated_single_$inId'),
+              Variable<String>(inId),
+            ],
+          );
+        }
+      }
+
+      if (touches('accounts')) {
+        // 5. D3: Flip positive credit card balances to negative debt representation
+        await customUpdate('''
+          UPDATE accounts
+          SET balance = -balance
+          WHERE type = 'credit' AND balance > 0.0
+        ''');
+      }
+    }
+
+    // 4. D2: Remove orphan recurring_history rows whose parent recurring_payment was deleted.
+    // In selective mode, only run when BOTH tables were included in the restore payload so
+    // restoring recurring_payments alone never wipes existing history rows.
+    final shouldCleanRecurringOrphans = isSelective
+        ? (touches('recurring_history') && touches('recurring_payments'))
+        : (touches('recurring_history') || touches('recurring_payments'));
+    if (shouldCleanRecurringOrphans) {
       await customUpdate('''
-        UPDATE accounts
-        SET balance = -balance
-        WHERE type = 'credit' AND balance > 0.0
+        DELETE FROM recurring_history
+        WHERE recurring_id NOT IN (SELECT id FROM recurring_payments)
       ''');
     }
 
-    // 4. D2: Remove orphan recurring_history rows whose parent recurring_payment was deleted
-    await customUpdate('''
-      DELETE FROM recurring_history
-      WHERE recurring_id NOT IN (SELECT id FROM recurring_payments)
-    ''');
-
     // 6. Ensure system categories exist
-    await _insertSystemCategories();
+    if (touches('categories')) {
+      await _insertSystemCategories();
+    }
 
     // 7. Repair any transfer rows whose category_id was overwritten
-    await _repairTransferCategories();
+    if (touches('transactions')) {
+      await _repairTransferCategories();
+    }
 
     // 8. Promote any orphan subcategories whose parent category is missing
-    await _repairOrphanSubcategories();
+    // (guard behind column existence because < v28 onUpgrade runs before parent_id is added).
+    if (touches('categories') && await _hasColumn('categories', 'parent_id')) {
+      await _repairOrphanSubcategories();
+    }
 
     // 9. Sync recurring paid_payments from paid + skipped payment history (pre-v30 backups only)
-    if (effectiveFrom < 30) {
+    if (effectiveFrom < 30 &&
+        (touches('recurring_payments') || touches('recurring_history'))) {
       await _syncRecurringProgressFromHistory();
     }
   }
@@ -1143,19 +1453,17 @@ class AppDatabase extends _$AppDatabase {
       });
 
   Future<void> importAll(Map<String, dynamic> rawData) async {
-    final backupVersion = (rawData['version'] as num?)?.toInt() ?? 1;
+    final backupVersion = _parseBackupVersion(rawData);
     final data = _normaliseBackup(rawData);
     await transaction(() async {
-      // Clear net_worth_snapshots, lended_payments, and invoices unconditionally
-      // on full restore so legacy backups without these tables do not mix with
-      // pre-restore data (B8).
-      await customStatement('DELETE FROM net_worth_snapshots');
-      await customStatement('DELETE FROM lended_payments');
-      await customStatement('DELETE FROM invoices');
+      // Unconditionally clear every table in backupTables on full restore so
+      // legacy backups missing newer tables never leak pre-restore rows.
+      for (final table in backupTables) {
+        await customStatement('DELETE FROM $table');
+      }
 
       for (final table in backupTables) {
         if (!data.containsKey(table)) continue;
-        await customStatement('DELETE FROM $table');
         final rows = _rows(data, table);
         for (final row in rows) {
           await insertMap(table, row);
@@ -1173,11 +1481,11 @@ class AppDatabase extends _$AppDatabase {
 
   Future<void> importSelective(
       Map<String, dynamic> rawData, Set<String> tables) async {
-    final backupVersion = (rawData['version'] as num?)?.toInt() ?? 1;
+    final backupVersion = _parseBackupVersion(rawData);
     final data = _normaliseBackup(rawData);
+    final presentTables = tables.where(data.containsKey).toSet();
     await transaction(() async {
-      for (final table in tables) {
-        if (!data.containsKey(table)) continue;
+      for (final table in presentTables) {
         await customStatement('DELETE FROM $table');
         final rows = _rows(data, table);
         for (final row in rows) {
@@ -1185,7 +1493,8 @@ class AppDatabase extends _$AppDatabase {
         }
       }
       // Always guarantee system categories survive selective category restores (B7)
-      if (tables.contains('categories')) {
+      // without resurrecting defaults when the backup omitted the categories table.
+      if (presentTables.contains('categories')) {
         if (_rows(data, 'categories').isEmpty) {
           await _insertDefaultCategories();
         } else {
@@ -1193,7 +1502,179 @@ class AppDatabase extends _$AppDatabase {
           await _repairOrphanSubcategories();
         }
       }
-      await runDataMigrationDataFixes(fromVersion: backupVersion);
+      await runDataMigrationDataFixes(
+        fromVersion: backupVersion,
+        tablesFilter: presentTables,
+        isSelective: true,
+      );
+    });
+  }
+
+  /// Merges rows from [rawData] into the current database inside a single
+  /// transaction. Conflict policy: existing rows (matched by primary key `id`,
+  /// and `date` for `net_worth_snapshots`) are kept untouched and skipped; only
+  /// truly new rows are inserted. Existing account balances are adjusted via
+  /// atomic SQL deltas ONLY for newly inserted transactions targeting accounts
+  /// that already existed prior to the merge (newly inserted accounts already
+  /// carry their exported balance).
+  Future<MergeRestoreResult> mergeBackup(
+    Map<String, dynamic> rawData, {
+    double Function(AppTransaction tx, Account balanceAccount)?
+        resolveBalanceAmount,
+  }) async {
+    final data = _normaliseBackup(rawData);
+    return transaction(() async {
+      final insertedByTable = <String, int>{};
+      final skippedByTable = <String, int>{};
+      final warnings = <String>[];
+      final insertedInvoiceIds = <String>{};
+
+      final preExistingAccountRows =
+          await customSelect('SELECT * FROM accounts').get();
+      final preExistingAccounts = <String, Account>{};
+      final allAccounts = <String, Account>{};
+      for (final r in preExistingAccountRows) {
+        final acc = Account.fromMap(r.data);
+        preExistingAccounts[acc.id] = acc;
+        allAccounts[acc.id] = acc;
+      }
+
+      final existingIds = <String, Set<String>>{};
+      for (final table in dependencyOrderTables) {
+        final idRows = await customSelect('SELECT id FROM $table').get();
+        existingIds[table] = idRows
+            .map((r) => r.data['id']?.toString())
+            .whereType<String>()
+            .toSet();
+      }
+
+      final existingSnapshotDates = (await customSelect(
+        'SELECT date FROM net_worth_snapshots',
+      ).get())
+          .map((r) => r.data['date']?.toString())
+          .whereType<String>()
+          .toSet();
+
+      final newlyInsertedTxs = <AppTransaction>[];
+      bool insertedCategories = false;
+
+      for (final table in dependencyOrderTables) {
+        if (!data.containsKey(table)) continue;
+        final rows = _rows(data, table);
+        int inserted = 0;
+        int skipped = 0;
+        final seenIds = existingIds[table]!;
+
+        for (final row in rows) {
+          final id = row['id']?.toString();
+          if (id == null || id.isEmpty) {
+            skipped++;
+            warnings.add('Skipped row in $table with missing id.');
+            continue;
+          }
+          if (seenIds.contains(id)) {
+            skipped++;
+            continue;
+          }
+          if (table == 'net_worth_snapshots') {
+            final snapDate = row['date']?.toString();
+            if (snapDate != null &&
+                snapDate.isNotEmpty &&
+                existingSnapshotDates.contains(snapDate)) {
+              skipped++;
+              continue;
+            }
+            if (snapDate != null && snapDate.isNotEmpty) {
+              existingSnapshotDates.add(snapDate);
+            }
+          }
+
+          await insertMap(table, row);
+          seenIds.add(id);
+          inserted++;
+
+          if (table == 'accounts') {
+            final acc = Account.fromMap(row);
+            allAccounts[acc.id] = acc;
+          } else if (table == 'categories') {
+            insertedCategories = true;
+          } else if (table == 'invoices') {
+            insertedInvoiceIds.add(id);
+          } else if (table == 'transactions') {
+            newlyInsertedTxs.add(AppTransaction.fromMap(row));
+          }
+        }
+
+        if (inserted > 0) insertedByTable[table] = inserted;
+        if (skipped > 0) skippedByTable[table] = skipped;
+      }
+
+      // Ensure system categories exist and promote any orphan subcategories.
+      await _insertSystemCategories();
+      if (insertedCategories) {
+        await _repairOrphanSubcategories();
+      }
+
+      // Apply atomic balance deltas ONLY for newly inserted transactions whose
+      // balance-holding account already existed before this merge.
+      for (final tx in newlyInsertedTxs) {
+        final rawAcc = allAccounts[tx.accountId];
+        if (rawAcc == null) {
+          warnings.add(
+            'Merged transaction ${tx.id} references missing account ${tx.accountId}.',
+          );
+          continue;
+        }
+        Account targetAcc = rawAcc;
+        if (rawAcc.isDebit &&
+            rawAcc.linkedAccountId != null &&
+            rawAcc.linkedAccountId!.isNotEmpty) {
+          final parent = allAccounts[rawAcc.linkedAccountId!];
+          if (parent != null) {
+            targetAcc = parent;
+          }
+        }
+
+        if (!preExistingAccounts.containsKey(targetAcc.id)) {
+          continue; // Brand-new account already carries its exported balance.
+        }
+        if (targetAcc.isGold) {
+          continue;
+        }
+
+        if (tx.type != 'income' && tx.type != 'expense') {
+          warnings.add(
+            'Skipped balance delta for transaction ${tx.id} with unsupported type "${tx.type}".',
+          );
+          continue;
+        }
+
+        double magnitude;
+        if (resolveBalanceAmount != null) {
+          magnitude = resolveBalanceAmount(tx, targetAcc);
+        } else {
+          final effTxCurrency =
+              tx.currency.isNotEmpty ? tx.currency : rawAcc.currency;
+          if (effTxCurrency.isNotEmpty &&
+              effTxCurrency != targetAcc.currency) {
+            warnings.add(
+              'Cross-currency transaction ${tx.id} ($effTxCurrency -> ${targetAcc.currency}) merged using raw amount ${tx.amount}.',
+            );
+          }
+          magnitude = tx.amount;
+        }
+        if (!magnitude.isFinite || magnitude == 0) continue;
+
+        final delta = tx.type == 'income' ? magnitude : -magnitude;
+        await applyBalanceDelta(targetAcc.id, delta);
+      }
+
+      return MergeRestoreResult(
+        insertedByTable: insertedByTable,
+        skippedByTable: skippedByTable,
+        warnings: warnings,
+        insertedInvoiceIds: insertedInvoiceIds,
+      );
     });
   }
 
@@ -1228,6 +1709,11 @@ class AppDatabase extends _$AppDatabase {
       _ensureDefault(row, 'icon_code_point', 0);
       _ensureDefault(row, 'order_index', 0);
       row.putIfAbsent('parent_id', () => null);
+      _ensureDefault(row, 'exclude_from_totals', 0);
+    }
+
+    for (final row in _rows(data, 'recurring_history')) {
+      row.putIfAbsent('transaction_id', () => null);
     }
 
     for (final row in _rows(data, 'transaction_presets')) {
@@ -1294,6 +1780,7 @@ class AppDatabase extends _$AppDatabase {
       _ensureDefault(row, 'recurring_type', 'subscription');
       _ensureDefault(row, 'auto_pay_enabled', 0);
       _ensureDefault(row, 'auto_pay_time', '09:00');
+      _ensureDefault(row, 'is_paused', 0);
       row.putIfAbsent('to_account_id', () => null);
       row.putIfAbsent('to_amount', () => null);
       if (row.containsKey('freq_unit') && row['freq_unit'] is String) {
@@ -1386,10 +1873,11 @@ class AppDatabase extends _$AppDatabase {
     };
 
     for (final row in _rows(data, 'lended_money')) {
-      if (!row.containsKey('currency') ||
-          row['currency'] == null ||
-          (row['currency'] as String).isEmpty) {
-        final accId = row['account_id'] as String?;
+      final rawCur = row['currency'];
+      if (rawCur is! String || rawCur.isEmpty) {
+        final accId = row['account_id'] is String
+            ? row['account_id'] as String
+            : null;
         row['currency'] = (accId != null ? accCurrencyById[accId] : null) ??
             fallbackCurrency;
       }
@@ -1453,9 +1941,27 @@ class AppDatabase extends _$AppDatabase {
       _ensureDefault(row, 'warranty_reminder_enabled', 0);
       _ensureDefault(row, 'category_tag', '');
       _ensureDefault(row, 'notes', '');
-      _ensureDefault(row, 'file_paths', '[]');
+      if (row['file_paths'] is List) {
+        row['file_paths'] = jsonEncode(
+          (row['file_paths'] as List).map((e) => e.toString()).toList(),
+        );
+      } else {
+        _ensureDefault(row, 'file_paths', '[]');
+      }
       _ensureDefault(row, 'mime_type', 'image/jpeg');
       _ensureDefault(row, 'created_at', nowIso);
+    }
+
+    // Coerce JSON booleans (true/false) to SQLite integer flags (1/0).
+    for (final entry in _intFlagColumns.entries) {
+      for (final row in _rows(data, entry.key)) {
+        for (final col in entry.value) {
+          final v = row[col];
+          if (v is bool) {
+            row[col] = v ? 1 : 0;
+          }
+        }
+      }
     }
     return data;
   }

@@ -34,6 +34,11 @@
 -keep class com.google.android.gms.mlkit.** { *; }
 -dontwarn com.google.mlkit.**
 
+# Tesseract4Android (offline Arabic OCR)
+-keep class com.googlecode.tesseract.** { *; }
+-keep class com.googlecode.leptonica.** { *; }
+-dontwarn com.googlecode.tesseract.**
+
 # Workmanager & SAF local plugins
 -keep class dev.fluttercommunity.workmanager.** { *; }
 -keep class com.ma.expensy.saf.** { *; }

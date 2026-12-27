@@ -7,6 +7,7 @@ import 'package:dynamic_color/dynamic_color.dart';
 import 'providers/app_provider.dart';
 import 'l10n/app_localizations.dart';
 import 'theme/app_theme.dart';
+import 'screens/app_lock_screen.dart';
 import 'screens/main_shell.dart';
 import 'screens/onboarding_screen.dart';
 import 'screens/add_transaction_screen.dart';
@@ -74,6 +75,7 @@ class _ExpensyAppState extends State<ExpensyApp> {
     // Cold start: were we launched directly from a widget, shortcut, or quick tile?
     WidgetsBinding.instance.addPostFrameCallback((_) async {
       final initialRoute = await QuickAddService.instance.getInitialRoute();
+      if (!mounted) return;
       if (initialRoute != null) {
         _handleRoute(initialRoute);
       }
@@ -81,6 +83,7 @@ class _ExpensyAppState extends State<ExpensyApp> {
 
     // Warm start: app already alive in the background, shortcut/widget tapped again.
     _quickAddSub = QuickAddService.instance.routeStream.listen((route) {
+      if (!mounted) return;
       if (route != null) {
         _handleRoute(route);
       }
@@ -88,43 +91,46 @@ class _ExpensyAppState extends State<ExpensyApp> {
   }
 
   void _handleRoute(String route) {
-    final app = context.read<AppProvider>();
-    if (!app.settings.onboarded) return;
+    AppLockGate.runWhenUnlocked(() {
+      if (!mounted) return;
+      final app = context.read<AppProvider>();
+      if (!app.settings.onboarded) return;
 
-    final nav = rootNavigatorKey.currentState;
-    if (nav == null) return;
+      final nav = rootNavigatorKey.currentState;
+      if (nav == null) return;
 
-    switch (route) {
-      case QuickAddService.routeQuickAdd:
-      case QuickAddService.routeExpense:
-        nav.push(
-          ExpensySlideUpRoute(
-            builder: (_) => const AddTransactionScreen(initialType: 'expense'),
-          ),
-        );
-        break;
-      case QuickAddService.routeIncome:
-        nav.push(
-          ExpensySlideUpRoute(
-            builder: (_) => const AddTransactionScreen(initialType: 'income'),
-          ),
-        );
-        break;
-      case QuickAddService.routeTransfer:
-        nav.push(
-          ExpensySlideUpRoute(
-            builder: (_) =>
-                const AddTransactionScreen(initialType: 'transfer'),
-          ),
-        );
-        break;
-      case QuickAddService.routePresets:
-        final navContext = rootNavigatorKey.currentContext;
-        if (navContext != null) {
-          PresetSheet.show(navContext);
-        }
-        break;
-    }
+      switch (route) {
+        case QuickAddService.routeQuickAdd:
+        case QuickAddService.routeExpense:
+          nav.push(
+            ExpensySlideUpRoute(
+              builder: (_) => const AddTransactionScreen(initialType: 'expense'),
+            ),
+          );
+          break;
+        case QuickAddService.routeIncome:
+          nav.push(
+            ExpensySlideUpRoute(
+              builder: (_) => const AddTransactionScreen(initialType: 'income'),
+            ),
+          );
+          break;
+        case QuickAddService.routeTransfer:
+          nav.push(
+            ExpensySlideUpRoute(
+              builder: (_) =>
+                  const AddTransactionScreen(initialType: 'transfer'),
+            ),
+          );
+          break;
+        case QuickAddService.routePresets:
+          final navContext = rootNavigatorKey.currentContext;
+          if (navContext != null) {
+            PresetSheet.show(navContext);
+          }
+          break;
+      }
+    });
   }
 
   @override
@@ -184,6 +190,10 @@ class _ExpensyAppState extends State<ExpensyApp> {
             dynamicScheme: usesDynamic ? darkDynamic : null,
           ),
           home: onboarded ? const MainShell() : const OnboardingScreen(),
+          builder: (context, child) {
+            if (child == null) return const SizedBox.shrink();
+            return AppLockGate(child: child);
+          },
         );
       },
     );

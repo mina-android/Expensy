@@ -5,7 +5,7 @@
 import 'package:material_ui/material_ui.dart';
 import '../l10n/app_localizations.dart';
 import 'package:provider/provider.dart';
-import 'package:intl/intl.dart';
+import 'package:intl/intl.dart' hide TextDirection;
 import '../providers/app_provider.dart';
 import '../providers/aggregations.dart';
 import '../models/models.dart';
@@ -19,6 +19,7 @@ import 'loan_detail_screen.dart';
 import '../widgets/split_transaction_sheet.dart';
 import '../widgets/app_numeric_keypad.dart';
 import '../utils/haptics.dart';
+import '../utils/nav_metrics.dart';
 import '../utils/snackbar.dart';
 
 // ── class TransactionsScreen ──────────────────────────────────────────────────────────
@@ -32,10 +33,14 @@ class TransactionsScreen extends StatefulWidget {
 // ── class _TransactionsScreenState ──────────────────────────────────────────────────────────
 // Encapsulates UI state and rendering logic for _TransactionsScreenState.
 class _TransactionsScreenState extends State<TransactionsScreen> {
+  static final DateFormat _keyFmt = DateFormat('yyyy-MM-dd');
+
   final TextEditingController _searchCtrl = TextEditingController();
   String  _search    = '';
-  String  _filter    = 'all';   // all|income|expense
+  String  _filter    = 'all';   // all|income|expense|transfer|lent|borrowed
   String? _accFilter;
+  String  _datePreset = 'all';  // all|this_month|last_month|last_30|custom
+  DateTimeRange? _customDateRange;
 
   @override
   void dispose() {
@@ -64,16 +69,95 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
     }
   }
 
-  // Memoization cache for filtered items
+  // Memoization cache for filtered & grouped items
   List<_TxItem>? _cachedItems;
+  Map<String, List<_TxItem>>? _cachedGroups;
+  List<String>? _cachedKeys;
+  Map<String, double>? _cachedDayTotals;
   Object? _lastFilterSignature;
 
-  // Helper method `_getFilteredItems`: handles user action or computes derived UI state.
-  List<_TxItem> _getFilteredItems(AppProvider app) {
+  (DateTime?, DateTime?) _activeDateBounds() {
+    final now = DateTime.now();
+    switch (_datePreset) {
+      case 'this_month':
+        return (
+          DateTime(now.year, now.month, 1),
+          DateTime(now.year, now.month + 1, 1),
+        );
+      case 'last_month':
+        return (
+          DateTime(now.year, now.month - 1, 1),
+          DateTime(now.year, now.month, 1),
+        );
+      case 'last_30':
+        final todayStart = DateTime(now.year, now.month, now.day);
+        return (
+          todayStart.subtract(const Duration(days: 29)),
+          todayStart.add(const Duration(days: 1)),
+        );
+      case 'custom':
+        if (_customDateRange == null) return (null, null);
+        return (
+          DateTime(
+            _customDateRange!.start.year,
+            _customDateRange!.start.month,
+            _customDateRange!.start.day,
+          ),
+          DateTime(
+            _customDateRange!.end.year,
+            _customDateRange!.end.month,
+            _customDateRange!.end.day + 1,
+          ),
+        );
+      default:
+        return (null, null);
+    }
+  }
+
+  bool _inDateBounds(DateTime d, DateTime? start, DateTime? end) {
+    if (start != null && d.isBefore(start)) return false;
+    if (end != null && !d.isBefore(end)) return false;
+    return true;
+  }
+
+  double _itemMainAmount(_TxItem item, AppProvider app) {
+    if (item.isTx) {
+      return app.convertToMain(item.tx!.amount, app.txCurrency(item.tx!));
+    } else if (item.isLended) {
+      return app.convertToMain(
+        item.lended!.amount,
+        app.lendedCurrency(item.lended!),
+      );
+    } else if (item.isContribution) {
+      final goal = app.savingsGoals
+          .where((g) => g.id == item.contribution!.goalId)
+          .firstOrNull;
+      return app.convertToMain(
+        item.contribution!.amount,
+        goal?.currency ?? app.settings.currency,
+      );
+    } else if (item.isLoanPayment) {
+      final loan = app.loans
+          .where((l) => l.id == item.loanPayment!.loanId)
+          .firstOrNull;
+      return app.convertToMain(
+        item.loanPayment!.amount,
+        loan?.currency ?? app.settings.currency,
+      );
+    }
+    return 0;
+  }
+
+  void _ensureFilteredAndGrouped(AppProvider app) {
+    final sortBy = app.settings.transactionsSortBy;
     final currentSignature = (
       _search,
       _filter,
       _accFilter,
+      _datePreset,
+      _customDateRange?.start.millisecondsSinceEpoch,
+      _customDateRange?.end.millisecondsSinceEpoch,
+      sortBy,
       _minAmount,
       _maxAmount,
       _advCategoryFilter,
@@ -88,12 +172,19 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
       app.settings.currency,
       app.categories,
       app.accounts,
+      app.savingsGoals,
+      app.loans,
     );
 
-    if (_cachedItems != null && _lastFilterSignature == currentSignature) {
-      return _cachedItems!;
+    if (_cachedItems != null &&
+        _cachedGroups != null &&
+        _cachedKeys != null &&
+        _cachedDayTotals != null &&
+        _lastFilterSignature == currentSignature) {
+      return;
     }
 
+    final (dateStart, dateEnd) = _activeDateBounds();
     final List<_TxItem> allItems = [];
 
     // 1. Add matching regular transactions
@@ -102,6 +193,7 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
         _filter == 'expense' ||
         _filter == 'transfer') {
       for (final t in app.transactions) {
+        if (!_inDateBounds(t.date, dateStart, dateEnd)) continue;
         if (_filter == 'transfer') {
           if (!t.isTransfer) continue;
         } else if (_filter != 'all') {
@@ -151,6 +243,7 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
     // 2. Add matching lent & borrowed records
     if (_filter == 'all' || _filter == 'lent' || _filter == 'borrowed') {
       for (final l in app.lended) {
+        if (!_inDateBounds(l.date, dateStart, dateEnd)) continue;
         if (_filter != 'all' && l.type != _filter) continue;
         if (_accFilter != null && l.accountId != _accFilter) continue;
         if (_minAmount != null && l.amount < _minAmount!) continue;
@@ -177,6 +270,7 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
     // 3. Add savings contributions
     if (_filter == 'all' || _filter == 'expense' || _filter == 'income') {
       for (final c in app.savingsContributions) {
+        if (!_inDateBounds(c.date, dateStart, dateEnd)) continue;
         if (_filter == 'expense' && c.type != 'contribution') continue;
         if (_filter == 'income' && c.type != 'withdrawal') continue;
         if (_accFilter != null && c.accountId != _accFilter) continue;
@@ -196,6 +290,7 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
     // 4. Add loan payments
     if (_filter == 'all' || _filter == 'expense') {
       for (final p in app.loanPayments) {
+        if (!_inDateBounds(p.date, dateStart, dateEnd)) continue;
         if (_accFilter != null && p.accountId != _accFilter) continue;
         if (_minAmount != null && p.amount < _minAmount!) continue;
         if (_maxAmount != null && p.amount > _maxAmount!) continue;
@@ -212,12 +307,87 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
       }
     }
 
-    // Sort by date descending
-    allItems.sort((a, b) => b.date.compareTo(a.date));
+    // Sort according to user preference
+    switch (sortBy) {
+      case 'date_asc':
+        allItems.sort((a, b) => a.date.compareTo(b.date));
+        break;
+      case 'amount_desc':
+        allItems.sort(
+          (a, b) => _itemMainAmount(b, app).compareTo(_itemMainAmount(a, app)),
+        );
+        break;
+      case 'amount_asc':
+        allItems.sort(
+          (a, b) => _itemMainAmount(a, app).compareTo(_itemMainAmount(b, app)),
+        );
+        break;
+      case 'date_desc':
+      default:
+        allItems.sort((a, b) => b.date.compareTo(a.date));
+        break;
+    }
+
+    // Group by date & precompute day totals once per signature
+    final excludedIds = app.excludedCategoryIds;
+    final groups = <String, List<_TxItem>>{};
+    final dayTotals = <String, double>{};
+    for (final item in allItems) {
+      final key = _keyFmt.format(item.date);
+      (groups[key] ??= []).add(item);
+      double delta = 0.0;
+      if (item.isTx) {
+        final tx = item.tx!;
+        if (!FinancialAggregations.isExcludedFromTotals(tx)) {
+          final cur = app.txCurrency(tx);
+          double amt = 0.0;
+          if (excludedIds.isEmpty) {
+            amt = app.convertToMain(tx.amount, cur);
+          } else if (app.isTransactionSplit(tx.id)) {
+            final includedSum = app
+                .getSplits(tx.id)
+                .where((s) => !excludedIds.contains(s.categoryId))
+                .fold(0.0, (s, item) => s + item.amount);
+            amt = includedSum > 0 ? app.convertToMain(includedSum, cur) : 0.0;
+          } else if (!excludedIds.contains(tx.categoryId)) {
+            amt = app.convertToMain(tx.amount, cur);
+          }
+          if (amt > 0) {
+            delta = tx.type == 'income' ? amt : -amt;
+          }
+        }
+      } else if (item.isLended) {
+        final amt = app.convertToMain(item.lended!.amount, app.lendedCurrency(item.lended!));
+        delta = item.lended!.type == 'borrowed' ? amt : -amt;
+      } else if (item.isContribution) {
+        final goal = app.savingsGoals
+            .where((g) => g.id == item.contribution!.goalId)
+            .firstOrNull;
+        final cCur = goal?.currency ?? app.settings.currency;
+        final amt = app.convertToMain(item.contribution!.amount, cCur);
+        delta = item.contribution!.type == 'withdrawal' ? amt : -amt;
+      } else if (item.isLoanPayment) {
+        final loan = app.loans
+            .where((l) => l.id == item.loanPayment!.loanId)
+            .firstOrNull;
+        final lCur = loan?.currency ?? app.settings.currency;
+        final amt = app.convertToMain(item.loanPayment!.amount, lCur);
+        delta = -amt;
+      }
+      dayTotals[key] = (dayTotals[key] ?? 0.0) + delta;
+    }
+    final keys = groups.keys.toList();
+    if (sortBy == 'date_asc') {
+      keys.sort((a, b) => a.compareTo(b));
+    } else if (sortBy == 'date_desc') {
+      keys.sort((a, b) => b.compareTo(a));
+    }
 
     _lastFilterSignature = currentSignature;
     _cachedItems = allItems;
-    return allItems;
+    _cachedGroups = groups;
+    _cachedKeys = keys;
+    _cachedDayTotals = dayTotals;
   }
 
   // Helper method `_clearSelection`: handles user action or computes derived UI state.
@@ -234,20 +404,24 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
     final l10n = AppLocalizations.of(context)!;
     final app = context.watch<AppProvider>();
     final cs  = Theme.of(context).colorScheme;
+    final brightness = Theme.of(context).brightness;
+    final isDark = brightness == Brightness.dark;
+    final hide = app.settings.hideBalance;
+    final sortBy = app.settings.transactionsSortBy;
 
-    // ── Memoized filtered item list ─────────────────────────────────────
-    final allItems = _getFilteredItems(app);
+    // ── Memoized filtered & grouped items ───────────────────────────────
+    _ensureFilteredAndGrouped(app);
+    final allItems = _cachedItems!;
+    final groups = _cachedGroups!;
+    final keys = _cachedKeys!;
+    final dayTotals = _cachedDayTotals!;
 
-    // Group by date
-    final groups = <String, List<_TxItem>>{};
-    for (final item in allItems) {
-      final key = DateFormat('yyyy-MM-dd').format(item.date);
-      (groups[key] ??= []).add(item);
-    }
-    final keys = groups.keys.toList()..sort((a, b) => b.compareTo(a));
-
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    final tabGreen = kSuccessColor;
+    final tabGreen = tabAccentColor(1, brightness);
+    final success = successColor(brightness);
+    final danger = dangerColor(brightness);
+    final assets = assetsColor(brightness);
+    final lended = lendedAccentColor(brightness);
+    final isAmountSort = sortBy == 'amount_desc' || sortBy == 'amount_asc';
 
     return PopScope(
       canPop: _selectedIds.isEmpty,
@@ -284,8 +458,8 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
                   FintechCircleButton(
                     icon: Icons.delete_outline_rounded,
                     tooltip: l10n.transactions_deleteSelected,
-                    color: cs.error.withValues(alpha: isDark ? 0.25 : 0.15),
-                    iconColor: cs.error,
+                    color: danger.withValues(alpha: isDark ? 0.25 : 0.15),
+                    iconColor: danger,
                     onTap: () => _bulkDelete(context, app),
                   ),
                 ],
@@ -296,12 +470,28 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
                 subtitle: l10n.transactions_entriesCount(allItems.length),
                 actions: [
                   FintechCircleButton(
-                    icon: Icons.filter_alt_outlined,
-                    tooltip: l10n.transactions_advancedFilters,
-                    color: (_minAmount != null || _maxAmount != null || _advCategoryFilter != null)
+                    icon: Icons.sort_rounded,
+                    tooltip: l10n.transactions_sortTooltip,
+                    color: sortBy != 'date_desc'
                         ? tabGreen.withValues(alpha: isDark ? 0.25 : 0.15)
                         : null,
-                    iconColor: (_minAmount != null || _maxAmount != null || _advCategoryFilter != null)
+                    iconColor: sortBy != 'date_desc' ? tabGreen : null,
+                    onPressed: () => _openSortSheet(context, app),
+                  ),
+                  const SizedBox(width: 8),
+                  FintechCircleButton(
+                    icon: Icons.filter_alt_outlined,
+                    tooltip: l10n.transactions_advancedFilters,
+                    color: (_minAmount != null ||
+                            _maxAmount != null ||
+                            _advCategoryFilter != null ||
+                            _datePreset != 'all')
+                        ? tabGreen.withValues(alpha: isDark ? 0.25 : 0.15)
+                        : null,
+                    iconColor: (_minAmount != null ||
+                            _maxAmount != null ||
+                            _advCategoryFilter != null ||
+                            _datePreset != 'all')
                         ? tabGreen
                         : null,
                     onPressed: () => _openAdvancedFilter(context, app),
@@ -311,63 +501,22 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
                     icon: Icons.add_rounded,
                     tooltip: l10n.home_add,
                     color: tabGreen,
-                    iconColor: Colors.white,
+                    iconColor: onColorFor(tabGreen),
                     onPressed: () => _showAddActionSheet(context),
                   ),
                 ],
               ),
 
             // ── Modern Search Bar ───────────────────────────────────────
-            Padding(
-              padding: const EdgeInsets.fromLTRB(16, 2, 16, 6),
-              child: Container(
-                height: 44,
-                decoration: BoxDecoration(
-                  color: isDark
-                      ? cs.surfaceContainerHighest.withValues(alpha: 0.35)
-                      : cs.surfaceContainerHighest.withValues(alpha: 0.5),
-                  borderRadius: BorderRadius.circular(22),
-                  border: Border.all(
-                    color: isDark
-                        ? Colors.white.withValues(alpha: 0.06)
-                        : Colors.black.withValues(alpha: 0.05),
-                  ),
-                ),
-                child: TextField(
-                  controller: _searchCtrl,
-                  decoration: InputDecoration(
-                    hintText: l10n.transactions_searchTransactions,
-                    hintStyle: TextStyle(
-                      fontSize: 13.5,
-                      color: cs.onSurface.withValues(alpha: 0.5),
-                    ),
-                    prefixIcon: Icon(
-                      Icons.search_rounded,
-                      size: 20,
-                      color: cs.onSurface.withValues(alpha: 0.55),
-                    ),
-                    suffixIcon: _search.isNotEmpty
-                        ? IconButton(
-                            icon: const Icon(Icons.close_rounded, size: 18),
-                            onPressed: () {
-                              _searchCtrl.clear();
-                              setState(() => _search = '');
-                            },
-                          )
-                        : null,
-                    isDense: true,
-                    filled: false,
-                    border: InputBorder.none,
-                    enabledBorder: InputBorder.none,
-                    focusedBorder: InputBorder.none,
-                    contentPadding: const EdgeInsets.symmetric(vertical: 12),
-                  ),
-                  onChanged: (v) => setState(() => _search = v),
-                ),
-              ),
+            FintechSearchBar(
+              controller: _searchCtrl,
+              hintText: l10n.transactions_searchTransactions,
+              margin: const EdgeInsetsDirectional.fromSTEB(16, 2, 16, 6),
+              onChanged: (v) => setState(() => _search = v),
+              onClear: () => setState(() => _search = ''),
             ),
 
-            // ── Modern Filter Pills ─────────────────────────────────────
+            // ── Modern Filter Pills (Types + Accounts) ──────────────────
             SizedBox(
               height: 42,
               child: ListView(
@@ -375,18 +524,18 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
                 padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
                 children: [
                   for (final f in [
-                    ('all',      l10n.transactions_all,              kSuccessColorValue),
-                    ('income',   l10n.transactions_income,           kSuccessColorValue),
-                    ('expense',  l10n.transactions_expenses,         kDangerColorValue),
-                    ('transfer', l10n.transactions_transfers,        cs.primary.toARGB32()),
-                    ('lent',     l10n.transactions_lent,             kAssetsColorValue),
-                    ('borrowed', l10n.transactions_borrowed,         0xFFE65140),
+                    ('all',      l10n.transactions_all,              success),
+                    ('income',   l10n.transactions_income,           success),
+                    ('expense',  l10n.transactions_expenses,         danger),
+                    ('transfer', l10n.transactions_transfers,        cs.primary),
+                    ('lent',     l10n.transactions_lent,             assets),
+                    ('borrowed', l10n.transactions_borrowed,         lended),
                   ])
                     Padding(
-                      padding: const EdgeInsets.only(right: 8),
-                      child: _FilterPill(
+                      padding: const EdgeInsetsDirectional.only(end: 8),
+                      child: FilterPill(
                         label: f.$2,
-                        color: Color(f.$3),
+                        color: f.$3,
                         selected: _filter == f.$1,
                         onTap: () => setState(() => _filter = f.$1),
                       ),
@@ -394,8 +543,8 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
                   if (app.accounts.isNotEmpty)
                     for (final acc in app.accounts)
                       Padding(
-                        padding: const EdgeInsets.only(right: 8),
-                        child: _FilterPill(
+                        padding: const EdgeInsetsDirectional.only(end: 8),
+                        child: FilterPill(
                           label: acc.name,
                           color: Color(acc.colorValue),
                           selected: _accFilter == acc.id,
@@ -407,7 +556,47 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
               ),
             ),
 
-            // ── Contained Day Ledgers ───────────────────────────────────
+            // ── Date-Range Preset Pills ─────────────────────────────────
+            SizedBox(
+              height: 38,
+              child: ListView(
+                scrollDirection: Axis.horizontal,
+                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 3),
+                children: [
+                  for (final d in [
+                    ('all', l10n.transactions_presetAllTime),
+                    ('this_month', l10n.transactions_presetThisMonth),
+                    ('last_month', l10n.transactions_presetLastMonth),
+                    ('last_30', l10n.transactions_presetLast30),
+                  ])
+                    Padding(
+                      padding: const EdgeInsetsDirectional.only(end: 8),
+                      child: FilterPill(
+                        height: 30,
+                        label: d.$2,
+                        color: tabGreen,
+                        selected: _datePreset == d.$1,
+                        onTap: () => setState(() => _datePreset = d.$1),
+                      ),
+                    ),
+                  Padding(
+                    padding: const EdgeInsetsDirectional.only(end: 8),
+                    child: FilterPill(
+                      height: 30,
+                      icon: Icons.date_range_rounded,
+                      label: _datePreset == 'custom' && _customDateRange != null
+                          ? '${formatAppDate(_customDateRange!.start)} – ${formatAppDate(_customDateRange!.end)}'
+                          : l10n.transactions_presetCustomRange,
+                      color: tabGreen,
+                      selected: _datePreset == 'custom',
+                      onTap: () => _pickCustomDateRange(context),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+
+            // ── Contained Day Ledgers (or Flat Amount-Sorted Ledger) ────
             Expanded(
               child: allItems.isEmpty
                   ? EmptyState(
@@ -415,98 +604,178 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
                       message: l10n.transactions_noTransactions,
                       subMessage: l10n.transactions_tapPlusToAddOne,
                     )
-                  : ListView.builder(
-                      padding: const EdgeInsets.fromLTRB(0, 6, 0, 140),
-                      itemCount: keys.length,
-                      itemBuilder: (_, i) {
-                        final key   = keys[i];
-                        final items = groups[key]!;
-                        final date  = DateFormat('yyyy-MM-dd').parse(key);
-                        final now   = DateTime.now();
-                        String label;
-                        if (DateFormat('yyyy-MM-dd').format(now) == key) {
-                          label = l10n.transactions_today;
-                        } else if (DateFormat('yyyy-MM-dd').format(
-                            now.subtract(const Duration(days: 1))) == key) {
-                          label = l10n.transactions_yesterday;
-                        } else {
-                          label = DateFormat('d MMMM yyyy').format(date);
-                        }
-
-                        double dayTotal = 0.0;
-                        for (final item in items) {
-                          if (item.isTx) {
-                            if (FinancialAggregations.isExcludedFromTotals(item.tx!)) continue;
-                            final amt = app.convertToMain(
-                              item.tx!.amount,
-                              app.txCurrency(item.tx!),
-                            );
-                            dayTotal += item.tx!.type == 'income' ? amt : -amt;
-                          } else if (item.isLended) {
-                            final amt = app.convertToMain(
-                              item.lended!.amount,
-                              app.lendedCurrency(item.lended!),
-                            );
-                            dayTotal += item.lended!.type == 'borrowed' ? amt : -amt;
-                          } else if (item.isContribution) {
-                            final goal = app.savingsGoals
-                                .where((g) => g.id == item.contribution!.goalId)
-                                .firstOrNull;
-                            final cCur = goal?.currency ?? app.settings.currency;
-                            final amt = app.convertToMain(item.contribution!.amount, cCur);
-                            dayTotal += item.contribution!.type == 'withdrawal' ? amt : -amt;
-                          } else if (item.isLoanPayment) {
-                            final loan = app.loans
-                                .where((l) => l.id == item.loanPayment!.loanId)
-                                .firstOrNull;
-                            final lCur = loan?.currency ?? app.settings.currency;
-                            final amt = app.convertToMain(item.loanPayment!.amount, lCur);
-                            dayTotal -= amt;
-                          }
-                        }
-
-                        return FintechContainedLedger(
-                          margin: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
-                          dividerIndent: 66,
-                          header: Padding(
-                            padding: const EdgeInsets.fromLTRB(16, 12, 16, 6),
-                            child: Row(
-                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                              children: [
-                                Text(
-                                  label,
-                                  style: TextStyle(
-                                    fontSize: 12.5,
-                                    fontWeight: FontWeight.w800,
-                                    letterSpacing: 0.2,
-                                    color: tabGreen,
-                                  ),
-                                ),
-                                Text(
-                                  '${dayTotal >= 0 ? '+' : '-'}${formatAmount(dayTotal.abs(), app.settings.currency)}',
-                                  style: TextStyle(
-                                    fontSize: 12,
-                                    fontWeight: FontWeight.w700,
-                                    color: dayTotal > 0
-                                        ? kSuccessColor
-                                        : (dayTotal < 0
-                                            ? kDangerColor
-                                            : cs.onSurface.withValues(alpha: 0.5)),
-                                  ),
-                                ),
-                              ],
-                            ),
+                  : isAmountSort
+                      ? ListView(
+                          padding: EdgeInsets.fromLTRB(
+                            0,
+                            6,
+                            0,
+                            NavMetrics.scrollBottomPadding(context),
                           ),
                           children: [
-                            for (int idx = 0; idx < items.length; idx++)
-                              _buildItemTile(context, items[idx], app),
+                            FintechContainedLedger(
+                              margin: const EdgeInsets.symmetric(
+                                horizontal: 14,
+                                vertical: 6,
+                              ),
+                              dividerIndent: 66,
+                              children: [
+                                for (final item in allItems)
+                                  _buildItemTile(context, item, app),
+                              ],
+                            ),
                           ],
-                        );
-                      },
-                    ),
+                        )
+                      : ListView.builder(
+                          padding: EdgeInsets.fromLTRB(
+                            0,
+                            6,
+                            0,
+                            NavMetrics.scrollBottomPadding(context),
+                          ),
+                          itemCount: keys.length,
+                          itemBuilder: (_, i) {
+                            final key = keys[i];
+                            final items = groups[key]!;
+                            final date = _keyFmt.parse(key);
+                            final now = DateTime.now();
+                            String label;
+                            if (_keyFmt.format(now) == key) {
+                              label = l10n.transactions_today;
+                            } else if (_keyFmt.format(
+                                    now.subtract(const Duration(days: 1))) ==
+                                key) {
+                              label = l10n.transactions_yesterday;
+                            } else {
+                              label = formatAppDate(date);
+                            }
+
+                            final dayTotal = dayTotals[key] ?? 0.0;
+
+                            return FintechContainedLedger(
+                              margin: const EdgeInsets.symmetric(
+                                horizontal: 14,
+                                vertical: 6,
+                              ),
+                              dividerIndent: 66,
+                              header: Padding(
+                                padding: const EdgeInsets.fromLTRB(16, 12, 16, 6),
+                                child: Row(
+                                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                  children: [
+                                    Text(
+                                      label,
+                                      style: TextStyle(
+                                        fontSize: 12.5,
+                                        fontWeight: FontWeight.w800,
+                                        letterSpacing: 0.2,
+                                        color: tabGreen,
+                                      ),
+                                    ),
+                                    Text(
+                                      formatAmountMasked(
+                                        dayTotal,
+                                        app.settings.currency,
+                                        hide,
+                                        showSign: true,
+                                      ),
+                                      style: TextStyle(
+                                        fontSize: 12,
+                                        fontWeight: FontWeight.w700,
+                                        color: dayTotal > 0
+                                            ? success
+                                            : (dayTotal < 0
+                                                ? danger
+                                                : cs.onSurface
+                                                    .withValues(alpha: 0.5)),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                              children: [
+                                for (int idx = 0; idx < items.length; idx++)
+                                  _buildItemTile(context, items[idx], app),
+                              ],
+                            );
+                          },
+                        ),
             ),
           ],
         ),
+      ),
+    );
+  }
+
+  Future<void> _pickCustomDateRange(BuildContext context) async {
+    final now = DateTime.now();
+    final initial = _customDateRange ??
+        DateTimeRange(
+          start: now.subtract(const Duration(days: 29)),
+          end: now,
+        );
+    final picked = await showDateRangePicker(
+      context: context,
+      firstDate: DateTime(2000),
+      lastDate: DateTime(now.year + 5, 12, 31),
+      initialDateRange: initial,
+    );
+    if (picked != null && mounted) {
+      setState(() {
+        _customDateRange = picked;
+        _datePreset = 'custom';
+      });
+    }
+  }
+
+  void _openSortSheet(BuildContext context, AppProvider app) {
+    final cs = Theme.of(context).colorScheme;
+    final tabGreen = tabAccentColor(1, Theme.of(context).brightness);
+    final l10n = AppLocalizations.of(context)!;
+    final current = app.settings.transactionsSortBy;
+    final options = [
+      ('date_desc', l10n.transactions_sortNewest, Icons.arrow_downward_rounded),
+      ('date_asc', l10n.transactions_sortOldest, Icons.arrow_upward_rounded),
+      ('amount_desc', l10n.transactions_sortHighest, Icons.trending_up_rounded),
+      ('amount_asc', l10n.transactions_sortLowest, Icons.trending_down_rounded),
+    ];
+
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      builder: (ctx) => SheetShell(
+        showHandle: true,
+        title: l10n.transactions_sortTitle,
+        children: [
+          for (final opt in options)
+            ListTile(
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(14),
+              ),
+              leading: Icon(
+                opt.$3,
+                color: current == opt.$1
+                    ? tabGreen
+                    : cs.onSurface.withValues(alpha: 0.65),
+              ),
+              title: Text(
+                opt.$2,
+                style: TextStyle(
+                  fontWeight:
+                      current == opt.$1 ? FontWeight.w800 : FontWeight.w600,
+                  color: current == opt.$1 ? tabGreen : cs.onSurface,
+                ),
+              ),
+              trailing: current == opt.$1
+                  ? Icon(Icons.check_rounded, color: tabGreen)
+                  : null,
+              onTap: () {
+                AppHaptics.tap(ctx, HapticStrength.selection);
+                app.updateSetting('transactionsSortBy', opt.$1);
+                Navigator.pop(ctx);
+              },
+            ),
+        ],
       ),
     );
   }
@@ -537,7 +806,11 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
               l10n.add_transaction_expense,
               style: const TextStyle(fontWeight: FontWeight.w700),
             ),
-            trailing: const Icon(Icons.chevron_right_rounded),
+            trailing: Icon(
+              Directionality.of(context) == TextDirection.rtl
+                  ? Icons.chevron_left_rounded
+                  : Icons.chevron_right_rounded,
+            ),
             shape:
                 RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
             onTap: () {
@@ -567,7 +840,11 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
               l10n.add_transaction_income,
               style: const TextStyle(fontWeight: FontWeight.w700),
             ),
-            trailing: const Icon(Icons.chevron_right_rounded),
+            trailing: Icon(
+              Directionality.of(context) == TextDirection.rtl
+                  ? Icons.chevron_left_rounded
+                  : Icons.chevron_right_rounded,
+            ),
             shape:
                 RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
             onTap: () {
@@ -596,7 +873,11 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
               l10n.presets_transfer,
               style: const TextStyle(fontWeight: FontWeight.w700),
             ),
-            trailing: const Icon(Icons.chevron_right_rounded),
+            trailing: Icon(
+              Directionality.of(context) == TextDirection.rtl
+                  ? Icons.chevron_left_rounded
+                  : Icons.chevron_right_rounded,
+            ),
             shape:
                 RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
             onTap: () {
@@ -710,27 +991,49 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
     final idsToDelete = _selectedIds.toList();
     _clearSelection();
 
+    int skippedInvestments = 0;
+    int deletedCount = 0;
     final undoActions = <VoidCallback>[];
     for (final id in idsToDelete) {
-      if (app.transactions.any((t) => t.id == id)) {
+      final tx = app.transactions.where((t) => t.id == id).firstOrNull;
+      if (tx != null) {
+        if (tx.isInvestment) {
+          skippedInvestments++;
+          continue;
+        }
         undoActions.add(await app.deleteTransactionWithUndo(id));
+        deletedCount++;
       } else if (app.lended.any((l) => l.id == id)) {
         undoActions.add(await app.deleteLendedWithUndo(id));
+        deletedCount++;
       } else if (app.loanPayments.any((p) => p.id == id)) {
         undoActions.add(await app.deleteLoanPaymentWithUndo(id));
+        deletedCount++;
       }
     }
 
     if (context.mounted) {
       final l10n = AppLocalizations.of(context)!;
+      if (deletedCount == 0 && skippedInvestments > 0) {
+        showAppSnackbar(
+          context,
+          l10n.transactions_certificateProtected,
+        );
+        return;
+      }
+      final msg = skippedInvestments > 0
+          ? '${l10n.transactions_deletedCount(deletedCount)} (${l10n.transactions_deletedSkippedCerts(skippedInvestments)})'
+          : l10n.transactions_deletedCount(deletedCount);
       showAppSnackbar(
-        context, 
-        l10n.transactions_deletedCount(idsToDelete.length),
-        onUndo: () {
-          for (final undo in undoActions.reversed) {
-            undo();
-          }
-        },
+        context,
+        msg,
+        onUndo: undoActions.isEmpty
+            ? null
+            : () {
+                for (final undo in undoActions.reversed) {
+                  undo();
+                }
+              },
       );
     }
   }
@@ -850,6 +1153,10 @@ class _TxTile extends StatelessWidget {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
     final cs    = Theme.of(context).colorScheme;
+    final brightness = Theme.of(context).brightness;
+    final success = successColor(brightness);
+    final danger = dangerColor(brightness);
+    final hide = app.settings.hideBalance;
     final cat   = app.categoryById(t.categoryId);
     final isInc = t.type == 'income';
     final acc   = app.accountById(t.paidViaAccountId ?? t.accountId);
@@ -859,7 +1166,7 @@ class _TxTile extends StatelessWidget {
     final isSplit = app.isTransactionSplit(t.id);
     final splits = isSplit ? app.getSplits(t.id) : const <TransactionSplit>[];
 
-    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final isDark = brightness == Brightness.dark;
 
     return Material(
       color: isSelected
@@ -878,29 +1185,31 @@ class _TxTile extends StatelessWidget {
                     width: 40,
                     height: 40,
                     decoration: BoxDecoration(
-                      color: isDark
-                          ? const Color(0xFF81C784).withValues(alpha: 0.2)
-                          : kSuccessColor.withValues(alpha: 0.12),
+                      color: success.withValues(alpha: isDark ? 0.2 : 0.12),
                       borderRadius: BorderRadius.circular(14),
                     ),
                     child: Icon(Icons.call_split_rounded,
-                        color: isDark
-                            ? const Color(0xFF81C784)
-                            : kSuccessColor,
+                        color: success,
                         size: 20),
                   )
                 : CategoryDot(category: cat, size: 40)),
         title: Text(
           t.description.isNotEmpty ? t.description : (cat?.name ?? t.type),
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
           style:
               const TextStyle(fontWeight: FontWeight.w600, fontSize: 14)),
         subtitle: isSplit
             ? Row(
                 children: [
-                  Text('${acc?.name ?? ''}  ·  ',
-                      style: TextStyle(
-                          fontSize: 11,
-                          color: cs.onSurface.withValues(alpha: 0.5))),
+                  Flexible(
+                    child: Text('${acc?.name ?? ''}  ·  ',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                            fontSize: 11,
+                            color: cs.onSurface.withValues(alpha: 0.5))),
+                  ),
                   Container(
                     padding:
                         const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
@@ -929,6 +1238,8 @@ class _TxTile extends StatelessWidget {
               )
             : Text(
                 '${acc?.name ?? ''}  ·  ${app.categoryDisplayName(t.categoryId, fallback: cat?.name ?? '')}',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
                 style: TextStyle(
                     fontSize: 11,
                     color: cs.onSurface.withValues(alpha: 0.5))),
@@ -937,19 +1248,17 @@ class _TxTile extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.end,
             children: [
           Text(
-            t.isTransfer
-                ? '↔ ${formatAmount(t.amount, displayCurrency)}'
-                : '${isInc ? '+' : '-'}${formatAmount(t.amount, displayCurrency)}',
+            hide
+                ? kMaskedBalance
+                : (t.isTransfer
+                    ? '↔ ${formatAmount(t.amount, displayCurrency)}'
+                    : '${isInc ? '+' : '-'}${formatAmount(t.amount, displayCurrency)}'),
             style: TextStyle(
                 fontSize: 13.5,
                 fontWeight: FontWeight.w800,
                 color: t.isTransfer
                     ? cs.primary
-                    : (isInc
-                        ? kSuccessColor
-                        : (isDark
-                            ? const Color(0xFFE57373)
-                            : kDangerColor))),
+                    : (isInc ? success : danger)),
           ),
           if (t.note.isNotEmpty)
             Icon(Icons.sticky_note_2_outlined,
@@ -961,74 +1270,6 @@ class _TxTile extends StatelessWidget {
         visualDensity: app.settings.compactLists
             ? const VisualDensity(vertical: -2)
             : VisualDensity.standard,
-      ),
-    );
-  }
-}
-
-// ── Colored filter pill ───────────────────────────────────────────────────────
-class _FilterPill extends StatelessWidget {
-  final String label;
-  final Color color;
-  final bool selected;
-  final VoidCallback onTap;
-
-  const _FilterPill({
-    required this.label,
-    required this.color,
-    required this.selected,
-    required this.onTap,
-  });
-
-  @override
-  // Builds the widget subtree using theme-adaptive colors and localization.
-  Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    return GestureDetector(
-      onTap: () {
-        AppHaptics.tap(context, HapticStrength.light);
-        onTap();
-      },
-      child: AnimatedContainer(
-        duration: const Duration(milliseconds: 160),
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
-        decoration: BoxDecoration(
-          color: selected
-              ? (isDark ? color.withValues(alpha: 0.3) : color)
-              : (isDark
-                  ? color.withValues(alpha: 0.08)
-                  : color.withValues(alpha: 0.08)),
-          borderRadius: BorderRadius.circular(20),
-          border: Border.all(
-            color: selected
-                ? (isDark ? color.withValues(alpha: 0.5) : Colors.transparent)
-                : (isDark
-                    ? Colors.white.withValues(alpha: 0.06)
-                    : color.withValues(alpha: 0.18)),
-            width: 1,
-          ),
-          boxShadow: selected && !isDark
-              ? [
-                  BoxShadow(
-                    color: color.withValues(alpha: 0.25),
-                    blurRadius: 6,
-                    offset: const Offset(0, 2),
-                  ),
-                ]
-              : null,
-        ),
-        child: Center(
-          child: Text(
-            label,
-            style: TextStyle(
-              fontSize: 12,
-              fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
-              color: selected
-                  ? (isDark ? color : Colors.white)
-                  : (isDark ? Colors.white.withValues(alpha: 0.8) : color),
-            ),
-          ),
-        ),
       ),
     );
   }
@@ -1057,14 +1298,18 @@ class _LendedTile extends StatelessWidget {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
     final cs = Theme.of(context).colorScheme;
+    final brightness = Theme.of(context).brightness;
+    final hide = app.settings.hideBalance;
     final person = app.personById(l.personId);
     final acc = l.accountId != null ? app.accountById(l.accountId!) : null;
     final isLent = l.type == 'lent';
     final displayCurrency = app.lendedCurrency(l);
 
+    final lentColor = assetsColor(brightness);
+    final borrowColor = lendedAccentColor(brightness);
     final personColor = Color(
-        person?.colorValue ?? (isLent ? kAssetsColorValue : 0xFFE65140));
-    final amountColor = isLent ? kAssetsColor : const Color(0xFFE65140);
+        person?.colorValue ?? (isLent ? lentColor.toARGB32() : borrowColor.toARGB32()));
+    final amountColor = isLent ? lentColor : borrowColor;
 
     return Material(
       color: isSelected
@@ -1095,6 +1340,8 @@ class _LendedTile extends StatelessWidget {
           l.notes.isNotEmpty
               ? l.notes
               : (isLent ? l10n.transactions_lentTo(person?.name ?? l10n.transactions_unknown) : l10n.transactions_borrowedFrom(person?.name ?? l10n.transactions_unknown)),
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
           style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 14),
         ),
         subtitle: Text(
@@ -1106,9 +1353,11 @@ class _LendedTile extends StatelessWidget {
             l.isSettled
                 ? l10n.transactions_settled
                 : (l.dueDate != null
-                    ? l10n.transactions_due(DateFormat('d MMM yyyy').format(l.dueDate!))
+                    ? l10n.transactions_due(formatAppDate(l.dueDate!))
                     : l10n.transactions_unsettled),
           ].join('  ·  '),
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
           style: TextStyle(
             fontSize: 11,
             color: cs.onSurface.withValues(alpha: 0.5),
@@ -1119,7 +1368,9 @@ class _LendedTile extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.end,
           children: [
             Text(
-              '${isLent ? '-' : '+'}${formatAmount(l.amount, displayCurrency)}',
+              hide
+                  ? kMaskedBalance
+                  : '${isLent ? '-' : '+'}${formatAmount(l.amount, displayCurrency)}',
               style: TextStyle(
                 fontSize: 13,
                 fontWeight: FontWeight.w700,
@@ -1228,8 +1479,11 @@ class _LoanPaymentTile extends StatelessWidget {
           [if (acc != null) acc.name, l10n.transactions_loanPayment].join('  ·  '),
           style: TextStyle(fontSize: 11, color: cs.onSurface.withValues(alpha: 0.5)),
         ),
-        trailing: Text('-${formatAmount(p.amount, displayCurrency)}',
-            style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w800, color: loanColor)),
+        trailing: Text(
+          app.settings.hideBalance
+              ? kMaskedBalance
+              : '-${formatAmount(p.amount, displayCurrency)}',
+          style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w800, color: loanColor)),
         onTap: onTap,
         onLongPress: onLongPress,
         dense: app.settings.compactLists,
@@ -1258,7 +1512,9 @@ class _ContributionTile extends StatelessWidget {
     final acc = app.accountById(c.accountId);
     
     final color = goal != null ? Color(goal.colorValue) : cs.primary;
-    final amountColor = isContrib ? cs.error : kSuccessColor; // Contrib is money OUT of account
+    final amountColor = isContrib
+        ? dangerColor(Theme.of(context).brightness)
+        : successColor(Theme.of(context).brightness); // Contrib is money OUT of account
     
     return Material(
       color: Colors.transparent,
@@ -1295,7 +1551,9 @@ class _ContributionTile extends StatelessWidget {
           ),
         ),
         trailing: Text(
-          '${isContrib ? '-' : '+'}${formatAmount(c.amount, goal?.currency ?? app.settings.currency)}',
+          app.settings.hideBalance
+              ? kMaskedBalance
+              : '${isContrib ? '-' : '+'}${formatAmount(c.amount, goal?.currency ?? app.settings.currency)}',
           style: TextStyle(
             fontSize: 13,
             fontWeight: FontWeight.w700,
@@ -1310,6 +1568,10 @@ class _ContributionTile extends StatelessWidget {
             );
           }
         },
+        dense: app.settings.compactLists,
+        visualDensity: app.settings.compactLists
+            ? const VisualDensity(vertical: -2)
+            : VisualDensity.standard,
       ),
     );
   }

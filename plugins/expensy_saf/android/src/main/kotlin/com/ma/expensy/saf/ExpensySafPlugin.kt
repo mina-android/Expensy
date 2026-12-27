@@ -13,15 +13,17 @@ import io.flutter.embedding.engine.plugins.activity.ActivityPluginBinding
 import io.flutter.plugin.common.MethodCall
 import io.flutter.plugin.common.MethodChannel
 import io.flutter.plugin.common.PluginRegistry
-import java.io.OutputStream
 import java.util.concurrent.Executors
 
 class ExpensySafPlugin : FlutterPlugin, MethodChannel.MethodCallHandler, ActivityAware, PluginRegistry.ActivityResultListener {
     private lateinit var channel: MethodChannel
     private lateinit var context: Context
     private var activity: Activity? = null
+    private var activityBinding: ActivityPluginBinding? = null
     private var pendingResult: MethodChannel.Result? = null
-    private val executor = Executors.newSingleThreadExecutor()
+    private val executor = Executors.newSingleThreadExecutor { runnable ->
+        Thread(runnable, "expensy-saf-io").apply { isDaemon = true }
+    }
     private val mainHandler = Handler(Looper.getMainLooper())
     private lateinit var secretStore: SecretStore
 
@@ -39,23 +41,30 @@ class ExpensySafPlugin : FlutterPlugin, MethodChannel.MethodCallHandler, Activit
 
     override fun onDetachedFromEngine(binding: FlutterPlugin.FlutterPluginBinding) {
         channel.setMethodCallHandler(null)
+        executor.shutdown()
     }
 
     override fun onAttachedToActivity(binding: ActivityPluginBinding) {
         activity = binding.activity
+        activityBinding = binding
         binding.addActivityResultListener(this)
     }
 
     override fun onDetachedFromActivityForConfigChanges() {
+        activityBinding?.removeActivityResultListener(this)
+        activityBinding = null
         activity = null
     }
 
     override fun onReattachedToActivityForConfigChanges(binding: ActivityPluginBinding) {
         activity = binding.activity
+        activityBinding = binding
         binding.addActivityResultListener(this)
     }
 
     override fun onDetachedFromActivity() {
+        activityBinding?.removeActivityResultListener(this)
+        activityBinding = null
         activity = null
     }
 
@@ -68,13 +77,57 @@ class ExpensySafPlugin : FlutterPlugin, MethodChannel.MethodCallHandler, Activit
             if (resultCode == Activity.RESULT_OK && data?.data != null) {
                 val uri = data.data!!
                 val takeFlags = Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION
-                try {
-                    context.contentResolver.takePersistableUriPermission(uri, takeFlags)
-                } catch (_: Exception) {}
+                executor.execute {
+                    try {
+                        context.contentResolver.takePersistableUriPermission(uri, takeFlags)
+                    } catch (e: SecurityException) {
+                        postResult(result) {
+                            result.error(
+                                "PERSIST_PERMISSION_DENIED",
+                                e.localizedMessage ?: "Folder provider does not support persistent access",
+                                null
+                            )
+                        }
+                        return@execute
+                    } catch (e: Exception) {
+                        postResult(result) {
+                            result.error(
+                                "PERSIST_PERMISSION_FAILED",
+                                e.localizedMessage ?: "Could not persist folder permission",
+                                null
+                            )
+                        }
+                        return@execute
+                    }
 
-                val docFile = DocumentFile.fromTreeUri(context, uri)
-                val displayName = docFile?.name ?: uri.lastPathSegment ?: "Selected Folder"
-                result.success(mapOf("uri" to uri.toString(), "name" to displayName))
+                    val hasGrant = try {
+                        context.contentResolver.persistedUriPermissions.any {
+                            it.uri == uri && it.isReadPermission && it.isWritePermission
+                        }
+                    } catch (_: Exception) {
+                        false
+                    }
+                    if (!hasGrant) {
+                        postResult(result) {
+                            result.error(
+                                "PERSIST_PERMISSION_DENIED",
+                                "Persistent read/write permission was not granted for the selected folder",
+                                null
+                            )
+                        }
+                        return@execute
+                    }
+
+                    val displayName = try {
+                        DocumentFile.fromTreeUri(context, uri)?.name
+                    } catch (_: Exception) {
+                        null
+                    } ?: uri.lastPathSegment ?: "Selected Folder"
+
+                    postResult(result) {
+                        result.success(mapOf("uri" to uri.toString(), "name" to displayName))
+                    }
+                }
             } else {
                 result.success(null)
             }
@@ -103,7 +156,15 @@ class ExpensySafPlugin : FlutterPlugin, MethodChannel.MethodCallHandler, Activit
                         Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION
                     )
                 }
-                act.startActivityForResult(intent, REQUEST_CODE_PICK_DIRECTORY)
+                try {
+                    act.startActivityForResult(intent, REQUEST_CODE_PICK_DIRECTORY)
+                } catch (e: android.content.ActivityNotFoundException) {
+                    pendingResult = null
+                    result.error("NO_PICKER", "No folder picker available on this device", null)
+                } catch (e: Exception) {
+                    pendingResult = null
+                    result.error("PICKER_FAILED", e.localizedMessage ?: "Failed to open folder picker", null)
+                }
             }
 
             "checkAccess" -> {
@@ -112,8 +173,10 @@ class ExpensySafPlugin : FlutterPlugin, MethodChannel.MethodCallHandler, Activit
                     result.success(mapOf("ok" to false, "reason" to "invalid_uri"))
                     return
                 }
-                val check = checkDirectoryAccess(uriStr)
-                result.success(check)
+                executor.execute {
+                    val check = checkDirectoryAccess(uriStr)
+                    postResult(result) { result.success(check) }
+                }
             }
 
             "writeFile" -> {
@@ -146,55 +209,154 @@ class ExpensySafPlugin : FlutterPlugin, MethodChannel.MethodCallHandler, Activit
                             return@execute
                         }
 
-                        // Write to .part file first using the target MIME type so providers
-                        // do not append unexpected extensions such as `.bin`.
+                        // Write to a temporary .part file using a neutral MIME type so providers
+                        // like ExternalStorageProvider do not append `.zip` (creating `.zip.part.zip`).
                         val partName = "$name.part"
-                        val existingPart = folder.findFile(partName)
-                        existingPart?.delete()
+                        var partFile: DocumentFile? = null
+                        var finalDoc: DocumentFile? = null
+                        try {
+                            try {
+                                folder.findFile(partName)?.delete()
+                            } catch (_: Exception) {}
 
-                        val partFile = folder.createFile(mime, partName)
-                            ?: throw IllegalStateException("Failed to create temporary part file")
+                            partFile = folder.createFile("application/octet-stream", partName)
+                                ?: throw IllegalStateException("Failed to create temporary part file")
 
-                        context.contentResolver.openOutputStream(partFile.uri, "wt")?.use { os ->
-                            os.write(bytes)
-                            os.flush()
-                        } ?: throw IllegalStateException("Failed to open output stream for part file")
-
-                        // Some SAF providers report 0L lazily before closing/flushing metadata;
-                        // only treat a positive mismatched size as a write failure.
-                        val writtenSize = partFile.length()
-                        if (writtenSize > 0L && writtenSize != bytes.size.toLong()) {
-                            partFile.delete()
-                            throw IllegalStateException("Size mismatch: expected ${bytes.size}, got $writtenSize")
-                        }
-
-                        // Delete existing destination file if present
-                        val existingFinal = folder.findFile(name)
-                        existingFinal?.delete()
-
-                        var finalDoc = partFile
-                        val renamed = try {
-                            partFile.renameTo(name) && partFile.name == name
-                        } catch (_: Exception) {
-                            false
-                        }
-                        if (!renamed) {
-                            // Fallback if provider doesn't support rename or altered the filename
-                            val directFinal = folder.createFile(mime, name)
-                                ?: throw IllegalStateException("Failed to create final file during rename fallback")
-                            context.contentResolver.openOutputStream(directFinal.uri, "wt")?.use { os ->
+                            // Use "w" (not "wt") for broad compatibility with cloud SAF providers.
+                            context.contentResolver.openOutputStream(partFile.uri, "w")?.use { os ->
                                 os.write(bytes)
                                 os.flush()
-                            } ?: throw IllegalStateException("Failed to write final file during fallback")
-                            try {
-                                partFile.delete()
-                            } catch (_: Exception) {}
-                            finalDoc = directFinal
+                            } ?: throw IllegalStateException("Failed to open output stream for part file")
+
+                            // Some SAF providers report 0L lazily before syncing metadata;
+                            // only treat a positive mismatched size as a write failure.
+                            val writtenSize = partFile.length()
+                            if (writtenSize > 0L && writtenSize != bytes.size.toLong()) {
+                                throw IllegalStateException("Size mismatch: expected ${bytes.size}, got $writtenSize")
+                            }
+
+                            val existingFinal = try {
+                                folder.findFile(name)
+                            } catch (_: Exception) {
+                                null
+                            }
+
+                            // Keep existing final backup intact until the replacement is safely written.
+                            val targetSameNameAbsent = existingFinal == null
+                            val renamed = if (targetSameNameAbsent) {
+                                try {
+                                    partFile.renameTo(name) && partFile.name == name
+                                } catch (_: Exception) {
+                                    false
+                                }
+                            } else {
+                                false
+                            }
+
+                            if (renamed) {
+                                finalDoc = partFile
+                                partFile = null
+                            } else {
+                                // Fallback: create a fresh final file (before deleting existingFinal if
+                                // the name differs), write + verify size, and only then remove old copies.
+                                val backupExistingUri = existingFinal?.uri
+                                val stagingName = if (existingFinal != null) {
+                                    // Write directly into existingFinal only after verifying partFile succeeded;
+                                    // better: try creating a new file first? Providers deduplicate same-name files.
+                                    name
+                                } else {
+                                    name
+                                }
+                                if (existingFinal != null) {
+                                    // Overwrite existing file stream in place ONLY after temp part verified OK.
+                                    // Wait: if overwrite fails, partFile still exists as backup recovery source.
+                                    val overwritten = try {
+                                        context.contentResolver.openOutputStream(existingFinal.uri, "rwt")?.use { os ->
+                                            os.write(bytes)
+                                            os.flush()
+                                        } != null
+                                    } catch (_: Exception) {
+                                        try {
+                                            context.contentResolver.openOutputStream(existingFinal.uri, "w")?.use { os ->
+                                                os.write(bytes)
+                                                os.flush()
+                                            } != null
+                                        } catch (_: Exception) {
+                                            false
+                                        }
+                                    }
+                                    if (overwritten) {
+                                        val finalSize = existingFinal.length()
+                                        if (finalSize > 0L && finalSize != bytes.size.toLong()) {
+                                            throw IllegalStateException("Size mismatch on overwrite: expected ${bytes.size}, got $finalSize")
+                                        }
+                                        finalDoc = existingFinal
+                                        try {
+                                            partFile.delete()
+                                        } catch (_: Exception) {}
+                                        partFile = null
+                                    } else {
+                                        // Provider wouldn't overwrite existingFinal: create a new final copy
+                                        // before removing the old one (if provider supports distinct URI).
+                                        val created = folder.createFile(mime, stagingName)
+                                            ?: throw IllegalStateException("Failed to create final file during fallback")
+                                        context.contentResolver.openOutputStream(created.uri, "w")?.use { os ->
+                                            os.write(bytes)
+                                            os.flush()
+                                        } ?: run {
+                                            try { created.delete() } catch (_: Exception) {}
+                                            throw IllegalStateException("Failed to write final file during fallback")
+                                        }
+                                        val createdSize = created.length()
+                                        if (createdSize > 0L && createdSize != bytes.size.toLong()) {
+                                            try { created.delete() } catch (_: Exception) {}
+                                            throw IllegalStateException("Size mismatch on fallback create: expected ${bytes.size}, got $createdSize")
+                                        }
+                                        finalDoc = created
+                                        if (backupExistingUri != null && backupExistingUri != created.uri) {
+                                            try { existingFinal.delete() } catch (_: Exception) {}
+                                        }
+                                        try { partFile.delete() } catch (_: Exception) {}
+                                        partFile = null
+                                    }
+                                } else {
+                                    val directFinal = folder.createFile(mime, stagingName)
+                                        ?: throw IllegalStateException("Failed to create final file during rename fallback")
+                                    try {
+                                        context.contentResolver.openOutputStream(directFinal.uri, "w")?.use { os ->
+                                            os.write(bytes)
+                                            os.flush()
+                                        } ?: throw IllegalStateException("Failed to write final file during fallback")
+                                        val finalSize = directFinal.length()
+                                        if (finalSize > 0L && finalSize != bytes.size.toLong()) {
+                                            throw IllegalStateException("Size mismatch during fallback: expected ${bytes.size}, got $finalSize")
+                                        }
+                                    } catch (fallbackErr: Exception) {
+                                        try { directFinal.delete() } catch (_: Exception) {}
+                                        throw fallbackErr
+                                    }
+                                    finalDoc = directFinal
+                                    try {
+                                        partFile.delete()
+                                    } catch (_: Exception) {}
+                                    partFile = null
+                                }
+                            }
+                        } catch (writeErr: Exception) {
+                            // Remove orphaned temp file on failure (unless caller needs it preserved).
+                            if (partFile != null) {
+                                try { partFile.delete() } catch (_: Exception) {}
+                            }
+                            throw writeErr
                         }
+
+                        val committedDoc = finalDoc
+                            ?: throw IllegalStateException("Failed to finalize backup file")
 
                         postResult(result) {
                             result.success(mapOf(
-                                "uri" to finalDoc.uri.toString(),
+                                "uri" to committedDoc.uri.toString(),
+                                "name" to (committedDoc.name ?: name),
                                 "size" to bytes.size
                             ))
                         }
@@ -264,14 +426,16 @@ class ExpensySafPlugin : FlutterPlugin, MethodChannel.MethodCallHandler, Activit
 
             "releaseDirectory" -> {
                 val uriStr = call.argument<String>("uri")
-                if (uriStr != null) {
-                    try {
-                        val uri = Uri.parse(uriStr)
-                        val flags = Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION
-                        context.contentResolver.releasePersistableUriPermission(uri, flags)
-                    } catch (_: Exception) {}
+                executor.execute {
+                    if (!uriStr.isNullOrEmpty()) {
+                        try {
+                            val uri = Uri.parse(uriStr)
+                            val flags = Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION
+                            context.contentResolver.releasePersistableUriPermission(uri, flags)
+                        } catch (_: Exception) {}
+                    }
+                    postResult(result) { result.success(null) }
                 }
-                result.success(null)
             }
 
             "isSecretStoreAvailable" -> {
@@ -281,18 +445,26 @@ class ExpensySafPlugin : FlutterPlugin, MethodChannel.MethodCallHandler, Activit
             "setSecret" -> {
                 val key = call.argument<String>("key") ?: ""
                 val value = call.argument<String>("value") ?: ""
-                result.success(secretStore.setSecret(key, value))
+                executor.execute {
+                    val saved = secretStore.setSecret(key, value)
+                    postResult(result) { result.success(saved) }
+                }
             }
 
             "getSecret" -> {
                 val key = call.argument<String>("key") ?: ""
-                result.success(secretStore.getSecret(key))
+                executor.execute {
+                    val value = secretStore.getSecret(key)
+                    postResult(result) { result.success(value) }
+                }
             }
 
             "clearSecret" -> {
                 val key = call.argument<String>("key") ?: ""
-                secretStore.clearSecret(key)
-                result.success(null)
+                executor.execute {
+                    secretStore.clearSecret(key)
+                    postResult(result) { result.success(null) }
+                }
             }
 
             else -> result.notImplemented()
@@ -300,23 +472,29 @@ class ExpensySafPlugin : FlutterPlugin, MethodChannel.MethodCallHandler, Activit
     }
 
     private fun checkDirectoryAccess(uriStr: String): Map<String, Any> {
-        val uri = Uri.parse(uriStr)
-        val hasPersisted = context.contentResolver.persistedUriPermissions.any {
-            it.uri == uri && it.isWritePermission
-        }
-        if (!hasPersisted) {
-            return mapOf("ok" to false, "reason" to "permission_lost")
-        }
+        return try {
+            val uri = Uri.parse(uriStr)
+            val hasPersisted = context.contentResolver.persistedUriPermissions.any {
+                it.uri == uri && it.isReadPermission && it.isWritePermission
+            }
+            if (!hasPersisted) {
+                return mapOf("ok" to false, "reason" to "permission_lost")
+            }
 
-        val folder = DocumentFile.fromTreeUri(context, uri)
-        if (folder == null || !folder.exists()) {
-            return mapOf("ok" to false, "reason" to "folder_missing")
-        }
-        if (!folder.canWrite()) {
-            return mapOf("ok" to false, "reason" to "not_writable")
-        }
+            val folder = DocumentFile.fromTreeUri(context, uri)
+            if (folder == null || !folder.exists()) {
+                return mapOf("ok" to false, "reason" to "folder_missing")
+            }
+            if (!folder.canWrite()) {
+                return mapOf("ok" to false, "reason" to "not_writable")
+            }
 
-        return mapOf("ok" to true, "reason" to "")
+            mapOf("ok" to true, "reason" to "")
+        } catch (_: SecurityException) {
+            mapOf("ok" to false, "reason" to "permission_lost")
+        } catch (_: Exception) {
+            mapOf("ok" to false, "reason" to "folder_missing")
+        }
     }
 
     private fun postResult(result: MethodChannel.Result, block: () -> Unit) {

@@ -32,6 +32,8 @@ import '../services/backup_validator.dart';
 import '../services/app_lock_service.dart';
 import '../services/invoice_storage_service.dart';
 import '../services/invoice_warranty_reminder_service.dart';
+import '../services/notification_bootstrap.dart';
+import '../services/notification_core.dart';
 import 'package:sqflite/sqflite.dart' as sqflite show getDatabasesPath;
 import 'package:path/path.dart' as p;
 import 'package:expensy_saf/expensy_saf.dart';
@@ -49,10 +51,34 @@ class RatesUnavailableException implements Exception {
   String toString() => 'RatesUnavailableException: $message';
 }
 
+class ImportResult {
+  final String source;
+  final int imported;
+  final int skipped;
+  final int duplicates;
+  final int contributions;
+  final List<String> warnings;
+
+  const ImportResult({
+    required this.source,
+    required this.imported,
+    this.skipped = 0,
+    this.duplicates = 0,
+    this.contributions = 0,
+    this.warnings = const [],
+  });
+}
+
 class SkipRecurringResult {
   final CompletedInstallmentCelebration? celebration;
   final Future<void> Function()? undo;
   const SkipRecurringResult({this.celebration, this.undo});
+}
+
+class MarkPaidResult {
+  final CompletedInstallmentCelebration? celebration;
+  final Future<void> Function()? undo;
+  const MarkPaidResult({this.celebration, this.undo});
 }
 
 class AppSettings {
@@ -77,13 +103,12 @@ class AppSettings {
   int    appLockTimeoutSeconds; // 0 = immediately, 60 = 1m, 300 = 5m, 900 = 15m
   bool   privacyScreenEnabled;
   // v1.3.0 Must-have settings & preferences
-  int    monthStartDay;         // 1..28
+  int    monthStartDay;         // 1..30
   String numberFormat;          // 'standard' | 'whole' | 'compact'
   String dateFormat;            // 'system' | 'dd/MM/yyyy' | 'MM/dd/yyyy' | 'yyyy-MM-dd'
   int    budgetAlertThreshold;  // 75 | 80 | 90 | 100
   int    defaultStartTab;       // 0..4 (Home, Transactions, Recurring, Accounts, Budget)
   String rateSyncPolicy;        // 'app_open' | 'daily' | 'wifi_only' | 'manual'
-  bool   autoMaskOnLaunch;
   bool   smartCategorySuggestions;
   bool   compactLists;
   String recurringSortBy;       // due_asc | due_desc | amount_desc | amount_asc | frequency | name_asc
@@ -95,6 +120,11 @@ class AppSettings {
   bool   invoiceRemindersEnabled;
   int    reminderLeadDays;      // 0 | 1 | 2 | 3 | 7
   String defaultReminderTime;
+  // v1.4.0 backup nudge & sort preferences
+  int    lastManualBackupMs;
+  int    backupNudgeDismissedUntilMs;
+  String transactionsSortBy;
+  String invoicesSortBy;
 
   AppSettings({
     this.currency      = 'EGP',
@@ -123,7 +153,6 @@ class AppSettings {
     this.budgetAlertThreshold = 100,
     this.defaultStartTab = 0,
     this.rateSyncPolicy = 'daily',
-    this.autoMaskOnLaunch = false,
     this.smartCategorySuggestions = true,
     this.compactLists = false,
     this.recurringSortBy = 'due_asc',
@@ -135,6 +164,10 @@ class AppSettings {
     this.invoiceRemindersEnabled = true,
     this.reminderLeadDays = 2,
     this.defaultReminderTime = '09:00',
+    this.lastManualBackupMs = 0,
+    this.backupNudgeDismissedUntilMs = 0,
+    this.transactionsSortBy = 'date_desc',
+    this.invoicesSortBy = 'newest',
   });
 
   Map<String, dynamic> toJson() => {
@@ -158,7 +191,6 @@ class AppSettings {
     'budgetAlertThreshold': budgetAlertThreshold,
     'defaultStartTab': defaultStartTab,
     'rateSyncPolicy': rateSyncPolicy,
-    'autoMaskOnLaunch': autoMaskOnLaunch,
     'smartCategorySuggestions': smartCategorySuggestions,
     'compactLists': compactLists,
     'recurringSortBy': recurringSortBy,
@@ -170,6 +202,10 @@ class AppSettings {
     'invoiceRemindersEnabled': invoiceRemindersEnabled,
     'reminderLeadDays': reminderLeadDays,
     'defaultReminderTime': defaultReminderTime,
+    'lastManualBackupMs': lastManualBackupMs,
+    'backupNudgeDismissedUntilMs': backupNudgeDismissedUntilMs,
+    'transactionsSortBy': transactionsSortBy,
+    'invoicesSortBy': invoicesSortBy,
   };
 
   static const _validThemeModes = {'system', 'light', 'dark'};
@@ -241,7 +277,7 @@ class AppSettings {
       biometricUnlockEnabled: (j['biometricUnlockEnabled'] as bool?) ?? true,
       appLockTimeoutSeconds: (j['appLockTimeoutSeconds'] as int?) ?? 0,
       privacyScreenEnabled: (j['privacyScreenEnabled'] as bool?) ?? true,
-      monthStartDay: ((j['monthStartDay'] as num?)?.toInt() ?? 1).clamp(1, 28),
+      monthStartDay: ((j['monthStartDay'] as num?)?.toInt() ?? 1).clamp(1, 30),
       numberFormat: const {'standard', 'whole', 'compact'}
               .contains(j['numberFormat'])
           ? j['numberFormat'] as String
@@ -260,7 +296,6 @@ class AppSettings {
               .contains(j['rateSyncPolicy'])
           ? j['rateSyncPolicy'] as String
           : 'daily',
-      autoMaskOnLaunch: (j['autoMaskOnLaunch'] as bool?) ?? false,
       smartCategorySuggestions:
           (j['smartCategorySuggestions'] as bool?) ?? true,
       compactLists: (j['compactLists'] as bool?) ?? false,
@@ -287,6 +322,26 @@ class AppSettings {
           ? (j['reminderLeadDays'] as num).toInt()
           : 2,
       defaultReminderTime: (j['defaultReminderTime'] as String?) ?? '09:00',
+      lastManualBackupMs: (j['lastManualBackupMs'] as num?)?.toInt() ?? 0,
+      backupNudgeDismissedUntilMs:
+          (j['backupNudgeDismissedUntilMs'] as num?)?.toInt() ?? 0,
+      transactionsSortBy: const {
+        'date_desc',
+        'date_asc',
+        'amount_desc',
+        'amount_asc',
+      }.contains(j['transactionsSortBy'])
+          ? j['transactionsSortBy'] as String
+          : 'date_desc',
+      invoicesSortBy: const {
+        'newest',
+        'oldest',
+        'amount_desc',
+        'amount_asc',
+        'warranty_soon',
+      }.contains(j['invoicesSortBy'])
+          ? j['invoicesSortBy'] as String
+          : 'newest',
     );
   }
 }
@@ -329,6 +384,7 @@ class AppProvider extends ChangeNotifier {
       map.putIfAbsent(s.transactionId, () => []).add(s);
     }
     _splitsByTxId = map;
+    _bumpDataRevision();
   }
 
   /// Total row count in `recurring_history` — kept for display purposes
@@ -346,11 +402,105 @@ class AppProvider extends ChangeNotifier {
   // ── Recurring history (lazy cache) ────────────────────────────────────
   final Map<String, List<RecurringHistoryEntry>> _historyCache = {};
 
+  // ── O(1) indexed payment maps & memoization caches ────────────────────
   List<Loan> loans = [];
-  List<LoanPayment> loanPayments = [];
+  List<LoanPayment> _loanPayments = [];
+  Map<String, List<LoanPayment>> _loanPaymentsByLoanId = {};
+  List<LoanPayment> get loanPayments => _loanPayments;
+  set loanPayments(List<LoanPayment> value) {
+    _loanPayments = value;
+    final map = <String, List<LoanPayment>>{};
+    for (final p in value) {
+      map.putIfAbsent(p.loanId, () => []).add(p);
+    }
+    for (final list in map.values) {
+      list.sort((a, b) => b.date.compareTo(a.date));
+    }
+    _loanPaymentsByLoanId = map;
+    _bumpDataRevision();
+  }
+
   List<Certificate> certificates = [];
-  List<LendedPayment> lendedPayments = [];
+  List<LendedPayment> _lendedPayments = [];
+  Map<String, List<LendedPayment>> _lendedPaymentsByEntryId = {};
+  List<LendedPayment> get lendedPayments => _lendedPayments;
+  set lendedPayments(List<LendedPayment> value) {
+    _lendedPayments = value;
+    final map = <String, List<LendedPayment>>{};
+    for (final p in value) {
+      map.putIfAbsent(p.lendedId, () => []).add(p);
+    }
+    for (final list in map.values) {
+      list.sort((a, b) => b.date.compareTo(a.date));
+    }
+    _lendedPaymentsByEntryId = map;
+    _bumpDataRevision();
+  }
+
   List<Invoice> invoices = [];
+
+  int _dataRevision = 0;
+  String _cacheSignature = '';
+  Object? _cachedTxRef;
+  Object? _cachedAccRef;
+  Object? _cachedCatRef;
+  Object? _cachedBudgetsRef;
+  Object? _cachedSplitsRef;
+  Object? _cachedRatesRef;
+  final Map<String, AccountStats> _accountStatsCache = {};
+  final Map<String, BudgetStats> _budgetStatsCache = {};
+  final Map<String, CalendarMonthData> _calendarMonthCache = {};
+  final Map<String, ExpensyWrappedData> _wrappedCache = {};
+  final Set<String> _pendingDeleteInvoiceIds = {};
+  final Map<String, Timer> _invoiceDeleteTimers = {};
+
+  static final _tokenSplitRe = RegExp(r'[^\p{L}\p{N}]+', unicode: true);
+
+  void _bumpDataRevision() {
+    _dataRevision++;
+    _accountStatsCache.clear();
+    _budgetStatsCache.clear();
+    _calendarMonthCache.clear();
+    _wrappedCache.clear();
+  }
+
+  void _ensureCachesFresh() {
+    final sig = '$_dataRevision|${settings.currency}|${settings.monthStartDay}|${settings.weekStart}';
+    if (sig != _cacheSignature ||
+        !identical(_cachedTxRef, transactions) ||
+        !identical(_cachedAccRef, _accounts) ||
+        !identical(_cachedCatRef, _categories) ||
+        !identical(_cachedBudgetsRef, budgets) ||
+        !identical(_cachedSplitsRef, splits) ||
+        !identical(_cachedRatesRef, exchangeRates)) {
+      _cacheSignature = sig;
+      _cachedTxRef = transactions;
+      _cachedAccRef = _accounts;
+      _cachedCatRef = _categories;
+      _cachedBudgetsRef = budgets;
+      _cachedSplitsRef = splits;
+      _cachedRatesRef = exchangeRates;
+      _accountStatsCache.clear();
+      _budgetStatsCache.clear();
+      _calendarMonthCache.clear();
+      _wrappedCache.clear();
+    }
+  }
+
+  int get _leadDays => settings.reminderLeadDays.clamp(0, 30);
+
+  /// True when the user has >= 20 transactions, auto-backup is off, no manual
+  /// or auto backup completed within 30 days, and the nudge isn't snoozed.
+  bool get shouldShowBackupNudge {
+    if (transactions.length < 20) return false;
+    if (autoBackup.enabled) return false;
+    final nowMs = DateTime.now().millisecondsSinceEpoch;
+    if (nowMs < settings.backupNudgeDismissedUntilMs) return false;
+    final lastMs = math.max(settings.lastManualBackupMs, autoBackup.lastSuccessMs);
+    if (lastMs == 0) return true;
+    const thirtyDaysMs = 30 * 24 * 60 * 60 * 1000;
+    return (nowMs - lastMs) >= thirtyDaysMs;
+  }
 
   final _erService = ExchangeRateService();
   final _notif       = NotificationService();
@@ -430,8 +580,53 @@ class AppProvider extends ChangeNotifier {
     return completer.future;
   }
 
+  Future<List<dynamic>> _fetchBootTables() => Future.wait<dynamic>([
+        DBHelper.getAccounts(),
+        DBHelper.getCategories(),
+        DBHelper.getTransactions(),
+        DBHelper.getRecurring(),
+        DBHelper.getWishlist(),
+        DBHelper.getLendedPeople(),
+        DBHelper.getLended(),
+        DBHelper.getAssets(),
+        DBHelper.getBudgets(),
+        DBHelper.getSavingsGoals(),
+        DBHelper.getAllSavingsContributions(),
+        DBHelper.getLoans(),
+        DBHelper.getAllLoanPayments(),
+        DBHelper.getNetWorthSnapshots(),
+        DBHelper.getRecurringHistoryCount(),
+        DBHelper.getPresets(),
+        DBHelper.getAllSplits(),
+        DBHelper.getCertificates(),
+        DBHelper.getAllLendedPayments(),
+        DBHelper.getInvoices(),
+      ]);
+
+  static bool _isDbLockError(Object e) {
+    final msg = e.toString().toLowerCase();
+    return msg.contains('database is locked') ||
+        msg.contains('database table is locked') ||
+        msg.contains('sqliteexception(5)') ||
+        msg.contains('sqliteexception(6)');
+  }
+
+  /// Runs [op] and retries once on a fresh database connection if SQLite throws
+  /// `SQLITE_BUSY` / `SQLITE_LOCKED` (which Drift caches permanently on a
+  /// connection instance when it occurs during `onCreate`/`onUpgrade`).
+  Future<T> _retryOnDbLock<T>(Future<T> Function() op) async {
+    try {
+      return await op();
+    } catch (e) {
+      if (!_isDbLockError(e)) rethrow;
+      await DBHelper.resetInstance();
+      await Future<void>.delayed(const Duration(milliseconds: 250));
+      return op();
+    }
+  }
+
   // ── Boot ─────────────────────────────────────────────────────────────
-  Future<void> load() async {
+  Future<void> load({bool skipSideEffects = false}) async {
     final prefs = await SharedPreferences.getInstance();
     final raw = prefs.getString('settings');
     if (raw != null) {
@@ -440,31 +635,7 @@ class AppProvider extends ChangeNotifier {
     ServiceLocalizations.setLanguageCode(settings.languageCode);
     setNumberFormatConfig(settings.numberFormat);
     setDateFormatConfig(settings.dateFormat);
-    if (settings.autoMaskOnLaunch && !_loaded) {
-      settings.hideBalance = true;
-    }
-    final results = await Future.wait<dynamic>([
-      DBHelper.getAccounts(),
-      DBHelper.getCategories(),
-      DBHelper.getTransactions(),
-      DBHelper.getRecurring(),
-      DBHelper.getWishlist(),
-      DBHelper.getLendedPeople(),
-      DBHelper.getLended(),
-      DBHelper.getAssets(),
-      DBHelper.getBudgets(),
-      DBHelper.getSavingsGoals(),
-      DBHelper.getAllSavingsContributions(),
-      DBHelper.getLoans(),
-      DBHelper.getAllLoanPayments(),
-      DBHelper.getNetWorthSnapshots(),
-      DBHelper.getRecurringHistoryCount(),
-      DBHelper.getPresets(),
-      DBHelper.getAllSplits(),
-      DBHelper.getCertificates(),
-      DBHelper.getAllLendedPayments(),
-      DBHelper.getInvoices(),
-    ]);
+    final results = await _retryOnDbLock(_fetchBootTables);
     accounts             = results[0] as List<Account>;
     categories           = results[1] as List<AppCategory>;
     transactions         = results[2] as List<AppTransaction>;
@@ -486,8 +657,14 @@ class AppProvider extends ChangeNotifier {
     lendedPayments       = results[18] as List<LendedPayment>;
     invoices             = results[19] as List<Invoice>;
     _rebuildSplitsCache();
+    await _restorePersistedSafetySnapshotPath(prefs);
     _loaded = true;
     notifyListeners();
+
+    if (skipSideEffects) {
+      await refreshAutoBackupState();
+      return;
+    }
 
     try {
       if (settings.dailyReminderEnabled) {
@@ -528,6 +705,7 @@ class AppProvider extends ChangeNotifier {
     final autoPayItems = recurring
         .where((r) =>
             r.autoPayEnabled &&
+            !r.isPaused &&
             !r.isEnded &&
             !r.isInstallmentEnded &&
             !_blockedAutoPayIds.containsKey(r.id))
@@ -594,6 +772,14 @@ class AppProvider extends ChangeNotifier {
     pauseAutoPayTimer();
     _homeWidgetDebounceTimer?.cancel();
     _netWorthDebounceTimer?.cancel();
+    for (final timer in _invoiceDeleteTimers.values) {
+      timer.cancel();
+    }
+    _invoiceDeleteTimers.clear();
+    _pendingDeleteInvoiceIds.clear();
+    pendingInstallmentCelebrations.dispose();
+    tabIndexNotifier.dispose();
+    accountsTabNotifier.dispose();
     super.dispose();
   }
 
@@ -684,6 +870,7 @@ class AppProvider extends ChangeNotifier {
   Future<void> _recordNetWorthSnapshot() => _executeRecordNetWorthSnapshot();
 
   Future<void> _loadRates({bool forceNetwork = false}) async {
+    final hadRatesBefore = exchangeRates.isNotEmpty;
     ratesFetching = true;
     notifyListeners();
 
@@ -692,7 +879,7 @@ class AppProvider extends ChangeNotifier {
       final fresh = await _erService.forceRefresh();
       Map<String, double> rates = fresh ?? exchangeRates;
       final hasXau = rates.containsKey('XAU') && (rates['XAU'] ?? 0) > 0;
-      if (!hasXau) {
+      if (fresh != null && !hasXau && !_erService.lastRefreshAttemptedGold) {
         final xauRate = await _erService.fetchGoldRate();
         if (xauRate != null) {
           rates = Map.from(rates)..['XAU'] = xauRate;
@@ -703,8 +890,12 @@ class AppProvider extends ChangeNotifier {
       ratesLoaded      = true;
       ratesFetching    = false;
       ratesLastFetched = await _erService.lastFetchedAt();
+      _bumpDataRevision();
       notifyListeners();
       await _refreshGoldBalances();
+      if (!hadRatesBefore && exchangeRates.isNotEmpty) {
+        await _recordNetWorthSnapshot();
+      }
     } else {
       // 1. Serve cached rates immediately so the UI is not blocked.
       final policy = settings.rateSyncPolicy;
@@ -712,6 +903,7 @@ class AppProvider extends ChangeNotifier {
           policy == 'daily' ||
           (policy == 'wifi_only' && await AppLockService().isOnWifi());
 
+      bool refreshedSnapshotOnArrival = false;
       final cached = await _erService.getCached();
       if (cached != null && cached.isNotEmpty) {
         var rates = cached;
@@ -727,8 +919,13 @@ class AppProvider extends ChangeNotifier {
         ratesLoaded      = true;
         ratesFetching    = false;
         ratesLastFetched = await _erService.lastFetchedAt();
+        _bumpDataRevision();
         notifyListeners();
         await _refreshGoldBalances();
+        if (!hadRatesBefore && exchangeRates.isNotEmpty) {
+          refreshedSnapshotOnArrival = true;
+          await _recordNetWorthSnapshot();
+        }
       }
 
       // 2. Respect rateSyncPolicy before fetching fresh rates in the background.
@@ -748,7 +945,7 @@ class AppProvider extends ChangeNotifier {
         if (fresh != null && fresh.isNotEmpty) {
           var rates = fresh;
           final hasXau = rates.containsKey('XAU') && (rates['XAU'] ?? 0) > 0;
-          if (!hasXau) {
+          if (!hasXau && !_erService.lastRefreshAttemptedGold) {
             final xauRate = await _erService.fetchGoldRate();
             if (xauRate != null) {
               rates = Map.from(rates)..['XAU'] = xauRate;
@@ -758,10 +955,16 @@ class AppProvider extends ChangeNotifier {
           exchangeRates    = rates;
           ratesLoaded      = true;
           ratesLastFetched = await _erService.lastFetchedAt();
+          _bumpDataRevision();
         }
         ratesFetching = false;
         notifyListeners();
         await _refreshGoldBalances();
+        if (!hadRatesBefore &&
+            !refreshedSnapshotOnArrival &&
+            exchangeRates.isNotEmpty) {
+          await _recordNetWorthSnapshot();
+        }
       } else {
         ratesFetching = false;
         notifyListeners();
@@ -775,50 +978,60 @@ class AppProvider extends ChangeNotifier {
     if (exchangeRates.isEmpty) return;
     if (!exchangeRates.containsKey('XAU')) return;
 
-    bool changed = false;
-    final nextAccounts = List<Account>.from(accounts);
-    for (int i = 0; i < nextAccounts.length; i++) {
-      final acc = nextAccounts[i];
-      if (!acc.isGold) continue;
-      final grams = acc.goldGrams;
-      final karat = acc.goldKarat;
-      if (grams == null || grams <= 0 || karat == null) continue;
+    await _serializeMutation(() async {
+      bool changed = false;
+      final nextAccounts = List<Account>.from(accounts);
+      for (int i = 0; i < nextAccounts.length; i++) {
+        final acc = nextAccounts[i];
+        if (!acc.isGold) continue;
+        final grams = acc.goldGrams;
+        final karat = acc.goldKarat;
+        if (grams == null || grams <= 0 || karat == null) continue;
 
-      final xauAmount = grams * (karat / 24) / 31.1035;
-      final newBalance =
-          _erService.convert(xauAmount, 'XAU', acc.currency, exchangeRates)
-          ?? acc.balance;
+        final xauAmount = grams * (karat / 24) / 31.1035;
+        final newBalance =
+            _erService.convert(xauAmount, 'XAU', acc.currency, exchangeRates)
+            ?? acc.balance;
 
-      if ((newBalance - acc.balance).abs() < 0.001) continue;
+        if ((newBalance - acc.balance).abs() < 0.001) continue;
 
-      final updated = acc.copyWith(balance: newBalance);
-      await DBHelper.updateAccount(updated);
-      nextAccounts[i] = updated;
-      changed = true;
-    }
-    if (changed) {
-      accounts = nextAccounts;
-      notifyListeners();
-      await recordNetWorthSnapshot();
-    }
+        final updated = acc.copyWith(balance: newBalance);
+        await DBHelper.updateAccount(updated);
+        nextAccounts[i] = updated;
+        changed = true;
+      }
+      if (changed) {
+        accounts = nextAccounts;
+        _bumpDataRevision();
+        notifyListeners();
+        await recordNetWorthSnapshot();
+      }
+    });
   }
 
-  Future<void> _saveSettings() async {
+  Future<void> _saveSettings({bool notify = true}) async {
     final prefs = await SharedPreferences.getInstance();
     await prefs.setString('settings', jsonEncode(settings.toJson()));
-    notifyListeners();
+    if (notify) notifyListeners();
   }
 
   void updateSetting(String key, dynamic value) async {
     final oldDailyEnabled = settings.dailyReminderEnabled;
     final oldDailyTime = settings.dailyReminderTime;
     final oldLang = settings.languageCode;
+    bool dataRelevantChanged = false;
 
     switch (key) {
-      case 'currency':       settings.currency       = value as String; break;
+      case 'currency':
+        settings.currency = value as String;
+        dataRelevantChanged = true;
+        break;
       case 'themeSeed':      settings.themeSeed      = value as String; break;
       case 'themeMode':      settings.themeMode      = value as String; break;
-      case 'weekStart':      settings.weekStart      = value as String; break;
+      case 'weekStart':
+        settings.weekStart = value as String;
+        dataRelevantChanged = true;
+        break;
       case 'hideBalance':    settings.hideBalance    = value as bool;   break;
       case 'userName':       settings.userName       = value as String; break;
       case 'appFont':        settings.appFont        = value as String; break;
@@ -827,23 +1040,21 @@ class AppProvider extends ChangeNotifier {
       case 'languageCode':
         settings.languageCode = value as String;
         ServiceLocalizations.setLanguageCode(settings.languageCode);
-    setNumberFormatConfig(settings.numberFormat);
-    setDateFormatConfig(settings.dateFormat);
-    if (settings.autoMaskOnLaunch && !_loaded) {
-      settings.hideBalance = true;
-    }
         break;
       case 'budgetAlertsEnabled':  settings.budgetAlertsEnabled  = value as bool;   break;
       case 'dailyReminderEnabled': settings.dailyReminderEnabled = value as bool;   break;
       case 'dailyReminderTime':    settings.dailyReminderTime    = value as String; break;
       case 'hapticsEnabled': settings.hapticsEnabled = value as bool;   break;
-      case 'pinnedWidgetAccountIds': settings.pinnedWidgetAccountIds = value as List<String>; break;
+      case 'pinnedWidgetAccountIds':
+        settings.pinnedWidgetAccountIds = List<String>.from(value as List<String>);
+        break;
       case 'appLockEnabled': settings.appLockEnabled = value as bool; break;
       case 'biometricUnlockEnabled': settings.biometricUnlockEnabled = value as bool; break;
       case 'appLockTimeoutSeconds': settings.appLockTimeoutSeconds = value as int; break;
       case 'privacyScreenEnabled': settings.privacyScreenEnabled = value as bool; break;
       case 'monthStartDay':
-        settings.monthStartDay = (value as int).clamp(1, 28);
+        settings.monthStartDay = (value as int).clamp(1, 30);
+        dataRelevantChanged = true;
         break;
       case 'numberFormat':
         settings.numberFormat = value as String;
@@ -861,9 +1072,6 @@ class AppProvider extends ChangeNotifier {
         break;
       case 'rateSyncPolicy':
         settings.rateSyncPolicy = value as String;
-        break;
-      case 'autoMaskOnLaunch':
-        settings.autoMaskOnLaunch = value as bool;
         break;
       case 'smartCategorySuggestions':
         settings.smartCategorySuggestions = value as bool;
@@ -898,6 +1106,22 @@ class AppProvider extends ChangeNotifier {
       case 'defaultReminderTime':
         settings.defaultReminderTime = value as String;
         break;
+      case 'lastManualBackupMs':
+        settings.lastManualBackupMs = value as int;
+        break;
+      case 'backupNudgeDismissedUntilMs':
+        settings.backupNudgeDismissedUntilMs = value as int;
+        break;
+      case 'transactionsSortBy':
+        settings.transactionsSortBy = value as String;
+        break;
+      case 'invoicesSortBy':
+        settings.invoicesSortBy = value as String;
+        break;
+    }
+
+    if (dataRelevantChanged) {
+      _bumpDataRevision();
     }
 
     if (key == 'appLockEnabled' || key == 'privacyScreenEnabled') {
@@ -906,28 +1130,82 @@ class AppProvider extends ChangeNotifier {
       );
     }
 
-    if (const {
-      'recurringRemindersEnabled',
-      'creditRemindersEnabled',
-      'loanRemindersEnabled',
-      'certificateRemindersEnabled',
-      'lendedRemindersEnabled',
-      'invoiceRemindersEnabled',
-      'reminderLeadDays',
-      'defaultReminderTime',
-    }.contains(key)) {
-      await rescheduleAllConfiguredReminders();
-    }
-
-    _saveSettings();
-    notifyListeners();
-    updateHomeWidgets();
-
     if (oldLang != settings.languageCode) {
-      // Handled in main by restarting or notifying.
+      unawaited(NotificationBootstrap.refreshChannelsForLocale());
     }
 
-    if (oldDailyEnabled != settings.dailyReminderEnabled || oldDailyTime != settings.dailyReminderTime) {
+    unawaited(_saveSettings(notify: false));
+    notifyListeners();
+
+    const widgetKeys = {
+      'currency',
+      'hideBalance',
+      'pinnedWidgetAccountIds',
+      'numberFormat',
+      'monthStartDay',
+      'weekStart',
+      'languageCode',
+    };
+    if (widgetKeys.contains(key)) {
+      updateHomeWidgets();
+    }
+
+    // Reschedule only the toggled reminder domain (or all when shared timing changes).
+    try {
+      final lead = _leadDays;
+      switch (key) {
+        case 'recurringRemindersEnabled':
+          if (settings.recurringRemindersEnabled) {
+            await _notif.rescheduleAll(
+              recurring,
+              settings.currency,
+              currencyOf: _recurringCurrency,
+              leadDays: lead,
+            );
+          } else {
+            await _notif.cancelAll();
+          }
+          break;
+        case 'creditRemindersEnabled':
+          await CreditReminderService().rescheduleAll(
+            settings.creditRemindersEnabled ? accounts : const [],
+            leadDays: lead,
+          );
+          break;
+        case 'loanRemindersEnabled':
+          await _loanNotif.rescheduleAllLoans(
+            settings.loanRemindersEnabled ? loans : const [],
+          );
+          break;
+        case 'certificateRemindersEnabled':
+          await CertificateReminderService().rescheduleAllCertificates(
+            settings.certificateRemindersEnabled ? certificates : const [],
+            leadDays: lead,
+          );
+          break;
+        case 'lendedRemindersEnabled':
+          await _lendedNotif.rescheduleAllLended(
+            settings.lendedRemindersEnabled ? lended : const [],
+            settings.currency,
+            personNameOf: (id) => personById(id)?.name ?? '',
+            currencyOf: lendedCurrency,
+          );
+          break;
+        case 'invoiceRemindersEnabled':
+          await InvoiceWarrantyReminderService().rescheduleAll(
+            settings.invoiceRemindersEnabled ? invoices : const [],
+            leadDays: lead,
+          );
+          break;
+        case 'reminderLeadDays':
+        case 'defaultReminderTime':
+          await rescheduleAllConfiguredReminders();
+          break;
+      }
+    } catch (_) {}
+
+    if (oldDailyEnabled != settings.dailyReminderEnabled ||
+        oldDailyTime != settings.dailyReminderTime) {
       if (settings.dailyReminderEnabled) {
         await _dailyNotif.scheduleDailyReminder(settings.dailyReminderTime);
       } else {
@@ -1003,14 +1281,20 @@ class AppProvider extends ChangeNotifier {
   }
 
   /// Suggests the best-matching user category ID for a typed merchant or
-  /// description using bidirectional substring, note fallback, and word overlap
-  /// scoring weighted by frequency and recency.
-  String? suggestCategoryForDescription(String query, String type) {
+  /// description using bidirectional substring, note fallback, and Unicode
+  /// word overlap scoring weighted by frequency and recency. When transaction
+  /// history yields no match, falls back to matching category names (raw and
+  /// localized via [l10n] / active locale).
+  String? suggestCategoryForDescription(
+    String query,
+    String type, {
+    AppLocalizations? l10n,
+  }) {
     if (!settings.smartCategorySuggestions) return null;
     final q = query.trim().toLowerCase();
     if (q.length < 2) return null;
     final qTokens = q
-        .split(RegExp(r'[^a-z0-9\u0600-\u06FF]+'))
+        .split(_tokenSplitRe)
         .where((w) => w.length >= 2)
         .toSet();
     final scores = <String, int>{};
@@ -1030,7 +1314,7 @@ class AppProvider extends ChangeNotifier {
         matchScore = 3;
       } else if (qTokens.isNotEmpty && desc.isNotEmpty) {
         final dTokens = desc
-            .split(RegExp(r'[^a-z0-9\u0600-\u06FF]+'))
+            .split(_tokenSplitRe)
             .where((w) => w.length >= 2)
             .toSet();
         final overlap = qTokens.intersection(dTokens).length;
@@ -1043,9 +1327,43 @@ class AppProvider extends ChangeNotifier {
             (scores[t.categoryId] ?? 0) + matchScore + recencyBonus;
       }
     }
-    if (scores.isEmpty) return null;
-    final best = scores.entries.reduce((a, b) => a.value >= b.value ? a : b);
-    return best.key;
+    if (scores.isNotEmpty) {
+      final best = scores.entries.reduce((a, b) => a.value >= b.value ? a : b);
+      return best.key;
+    }
+
+    // Fallback: match query against raw and localized user category names.
+    final loc = l10n ?? ServiceLocalizations.current;
+    String? fallbackId;
+    int fallbackScore = 0;
+    for (final c in userCategories) {
+      if (c.type != type) continue;
+      final names = <String>{
+        c.name.trim().toLowerCase(),
+        localizeCategoryName(c, loc).trim().toLowerCase(),
+      }..removeWhere((n) => n.isEmpty);
+      int bestCatScore = 0;
+      for (final name in names) {
+        if (name == q) {
+          if (10 > bestCatScore) bestCatScore = 10;
+        } else if (name.contains(q) || (name.length >= 2 && q.contains(name))) {
+          if (6 > bestCatScore) bestCatScore = 6;
+        } else if (qTokens.isNotEmpty) {
+          final nTokens = name
+              .split(_tokenSplitRe)
+              .where((w) => w.length >= 2)
+              .toSet();
+          final overlap = qTokens.intersection(nTokens).length;
+          final tokScore = 2 * overlap;
+          if (tokScore > bestCatScore) bestCatScore = tokScore;
+        }
+      }
+      if (bestCatScore > fallbackScore) {
+        fallbackScore = bestCatScore;
+        fallbackId = c.id;
+      }
+    }
+    return fallbackId;
   }
 
   // ── Helpers ───────────────────────────────────────────────────────────
@@ -1096,16 +1414,69 @@ class AppProvider extends ChangeNotifier {
 
   // ── Wealth Management & Net Worth Helpers ──────────────────────────────
 
-  /// Liquid Cash and Bank accounts with positive balances converted to main currency,
-  /// honoring excludeFromTotal and excluding credit/debit cards.
-  double get totalLiquidAccountsValue => accounts
-      .where((a) => a.balance > 0 && !a.isGold && !a.isDebit && !a.isCredit && !a.excludeFromTotal && !a.excludeFromBankTotal)
-      .fold(0.0, (sum, a) => sum + convertToMain(a.balance, a.currency));
+  /// Computes all wealth assets, liabilities, and net worth in a single pass.
+  WealthSummary get wealthSummary {
+    double liquid = 0.0;
+    double gold = 0.0;
+    double creditDebt = 0.0;
+
+    for (final a in accounts) {
+      if (a.isDebit || a.excludeFromTotal || a.excludeFromBankTotal) continue;
+      if (a.balance > 0) {
+        final val = convertToMain(a.balance, a.currency);
+        if (a.isGold) {
+          gold += val;
+        } else {
+          // Includes positive credit-card overpayments in liquid assets.
+          liquid += val;
+        }
+      } else if (a.balance < 0) {
+        creditDebt += convertToMain(-a.balance, a.currency);
+      }
+    }
+
+    final fixed = totalAssetsValue;
+    final certs = totalCertificatesValue;
+    final saved = totalSaved;
+
+    double lent = 0.0;
+    double borrowed = 0.0;
+    for (final l in lended) {
+      if (l.isSettled) continue;
+      final val = convertToMain(lendedRemainingAmount(l), lendedCurrency(l));
+      if (l.type == 'lent') {
+        lent += val;
+      } else if (l.type == 'borrowed') {
+        borrowed += val;
+      }
+    }
+
+    final loanDebt = totalOutstandingLoanDebt;
+    final totalAssets = liquid + gold + fixed + certs + saved + lent;
+    final totalLiabilities = creditDebt + loanDebt + borrowed;
+
+    return WealthSummary(
+      totalAssets: totalAssets,
+      totalLiabilities: totalLiabilities,
+      netWorth: totalAssets - totalLiabilities,
+      liquidAssets: liquid,
+      goldAssets: gold,
+      fixedAssets: fixed,
+      certificates: certs,
+      savingsGoals: saved,
+      lentReceivables: lent,
+      creditDebt: creditDebt,
+      loanDebt: loanDebt,
+      borrowedPayables: borrowed,
+    );
+  }
+
+  /// Liquid accounts (including positive credit-card overpayments) converted to main currency,
+  /// honoring excludeFromTotal / excludeFromBankTotal and excluding debit cards & gold.
+  double get totalLiquidAccountsValue => wealthSummary.liquidAssets;
 
   /// Physical Gold holding value converted to main currency.
-  double get totalGoldValue => accounts
-      .where((a) => a.balance > 0 && a.isGold)
-      .fold(0.0, (sum, a) => sum + convertToMain(a.balance, a.currency));
+  double get totalGoldValue => wealthSummary.goldAssets;
 
   /// Active Time Deposits & Certificates value converted to main currency.
   double get totalCertificatesValue => certificates
@@ -1122,35 +1493,22 @@ class AppProvider extends ChangeNotifier {
   }
 
   /// Unsettled money lent to others (remaining receivables) converted to main currency.
-  double get totalLentMoneyValue => lended
-      .where((l) => !l.isSettled && l.type == 'lent')
-      .fold(0.0, (sum, l) => sum + convertToMain(lendedRemainingAmount(l), lendedCurrency(l)));
+  double get totalLentMoneyValue => wealthSummary.lentReceivables;
 
   /// Total combined assets: liquid accounts + gold + fixed/investment assets + certificates + savings goals + lent money.
-  double get totalWealthAssets =>
-      totalLiquidAccountsValue +
-      totalGoldValue +
-      totalAssetsValue +
-      totalCertificatesValue +
-      totalSaved +
-      totalLentMoneyValue;
+  double get totalWealthAssets => wealthSummary.totalAssets;
 
   /// Credit card debt and overdraft accounts (accounts with negative balances) converted to main currency.
-  double get totalDebtAccounts => accounts
-      .where((a) => a.balance < 0)
-      .fold(0.0, (sum, a) => sum + convertToMain(-a.balance, a.currency));
+  double get totalDebtAccounts => wealthSummary.creditDebt;
 
   /// Unsettled money borrowed from others (remaining payables) converted to main currency.
-  double get totalBorrowedMoneyValue => lended
-      .where((l) => !l.isSettled && l.type == 'borrowed')
-      .fold(0.0, (sum, l) => sum + convertToMain(lendedRemainingAmount(l), lendedCurrency(l)));
+  double get totalBorrowedMoneyValue => wealthSummary.borrowedPayables;
 
   /// Total combined liabilities: credit/overdraft debt + outstanding loan debt + borrowed money.
-  double get totalWealthLiabilities =>
-      totalDebtAccounts + totalOutstandingLoanDebt + totalBorrowedMoneyValue;
+  double get totalWealthLiabilities => wealthSummary.totalLiabilities;
 
   /// Real net worth = Total Assets - Total Liabilities.
-  double get liveNetWorth => totalWealthAssets - totalWealthLiabilities;
+  double get liveNetWorth => wealthSummary.netWorth;
 
   double convertToMain(double amount, String fromCurrency) {
     if (fromCurrency == settings.currency || exchangeRates.isEmpty) {
@@ -1243,6 +1601,33 @@ class AppProvider extends ChangeNotifier {
     }
     return ids;
   }
+
+  /// IDs of categories marked `excludeFromTotals`, plus any child subcategories
+  /// whose parent category is excluded. Used strictly for Budgets and Daily
+  /// Spendings.
+  Set<String> get excludedCategoryIds {
+    final excludedRoots = <String>{};
+    final excluded = <String>{};
+    for (final c in categories) {
+      if (c.excludeFromTotals) {
+        excluded.add(c.id);
+        if (!c.isSubcategory) excludedRoots.add(c.id);
+      }
+    }
+    if (excludedRoots.isNotEmpty) {
+      for (final c in categories) {
+        if (c.parentId != null && excludedRoots.contains(c.parentId)) {
+          excluded.add(c.id);
+        }
+      }
+    }
+    return excluded;
+  }
+
+  /// Returns true if [catId] (or its parent category) is excluded from Budgets
+  /// and Daily Spendings.
+  bool isCategoryExcluded(String catId) =>
+      excludedCategoryIds.contains(catId);
 
   /// Localizes a seeded default category or subcategory when its name still
   /// matches the original English default; preserves custom user-renamed names.
@@ -1418,7 +1803,7 @@ class AppProvider extends ChangeNotifier {
       if (a.type == 'credit' &&
           a.creditReminderEnabled &&
           settings.creditRemindersEnabled) {
-        await CreditReminderService().scheduleReminder(a);
+        await CreditReminderService().scheduleReminder(a, leadDays: _leadDays);
       }
       notifyListeners();
       updateHomeWidgets();
@@ -1448,7 +1833,7 @@ class AppProvider extends ChangeNotifier {
       if (a.type == 'credit') {
         await CreditReminderService().cancelReminder(a.id);
         if (a.creditReminderEnabled && settings.creditRemindersEnabled) {
-          await CreditReminderService().scheduleReminder(a);
+          await CreditReminderService().scheduleReminder(a, leadDays: _leadDays);
         }
       }
       notifyListeners();
@@ -1521,6 +1906,28 @@ class AppProvider extends ChangeNotifier {
     final txIds = txs.map((t) => t.id).toSet();
     final attachedSplits =
         splits.where((s) => txIds.contains(s.transactionId)).toList();
+    final orphanedGroupIds = txs
+        .map((t) => t.transferGroupId)
+        .whereType<String>()
+        .where((g) => g.isNotEmpty)
+        .toSet();
+    final counterpartTransferGroupIds = <String, String>{};
+    final paidViaParentAccountIds = <String, String>{};
+    for (final t in transactions) {
+      if (t.accountId == id) continue;
+      if (t.transferGroupId != null &&
+          orphanedGroupIds.contains(t.transferGroupId)) {
+        counterpartTransferGroupIds[t.id] = t.transferGroupId!;
+      }
+      if (t.paidViaAccountId == id) {
+        paidViaParentAccountIds[t.id] = id;
+      }
+    }
+    final wasPinnedInWidget = settings.pinnedWidgetAccountIds.contains(id);
+    final shouldRescheduleCreditReminder = a.isCredit &&
+        a.creditReminderEnabled &&
+        a.dueDay != null &&
+        a.balance < 0;
 
     await deleteAccount(id);
 
@@ -1530,13 +1937,38 @@ class AppProvider extends ChangeNotifier {
           a,
           txs,
           attachedSplits,
+          counterpartTransferGroupIds: counterpartTransferGroupIds,
+          paidViaParentAccountIds: paidViaParentAccountIds,
         );
         accounts = [...accounts, a];
-        final nextTxs = [...transactions, ...txs]
+        final restoredExistingTxs = transactions.map((t) {
+          final restoredGroup = counterpartTransferGroupIds[t.id];
+          final restoredPaidVia = paidViaParentAccountIds[t.id];
+          if (restoredGroup == null && restoredPaidVia == null) return t;
+          return t.copyWith(
+            transferGroupId: restoredGroup ?? t.transferGroupId,
+            paidViaAccountId: restoredPaidVia ?? t.paidViaAccountId,
+          );
+        });
+        final nextTxs = [...restoredExistingTxs, ...txs]
           ..sort((x, y) => y.date.compareTo(x.date));
         transactions = nextTxs;
         splits = [...splits, ...attachedSplits];
         _rebuildSplitsCache();
+        if (wasPinnedInWidget && !settings.pinnedWidgetAccountIds.contains(id)) {
+          settings.pinnedWidgetAccountIds = [
+            ...settings.pinnedWidgetAccountIds,
+            id,
+          ];
+          await _saveSettings(notify: false);
+        }
+        if (shouldRescheduleCreditReminder &&
+            settings.creditRemindersEnabled) {
+          try {
+            await CreditReminderService()
+                .scheduleReminder(a, leadDays: settings.reminderLeadDays);
+          } catch (_) {}
+        }
         notifyListeners();
         updateHomeWidgets();
         recordNetWorthSnapshot();
@@ -1549,17 +1981,43 @@ class AppProvider extends ChangeNotifier {
       await CreditReminderService().cancelReminder(id);
       await DBHelper.deleteAccountCascade(id);
       accounts = accounts.where((a) => a.id != id).toList();
-      final txIds = transactions
-          .where((t) => t.accountId == id)
-          .map((t) => t.id)
+      final removedTxs = transactions.where((t) => t.accountId == id).toList();
+      final txIds = removedTxs.map((t) => t.id).toSet();
+      final orphanedGroupIds = removedTxs
+          .map((t) => t.transferGroupId)
+          .whereType<String>()
+          .where((g) => g.isNotEmpty)
           .toSet();
-      transactions = transactions.where((t) => t.accountId != id).toList();
+      transactions = transactions
+          .where((t) => t.accountId != id)
+          .map((t) {
+            final clearTransfer = t.transferGroupId != null &&
+                orphanedGroupIds.contains(t.transferGroupId);
+            final clearPaidVia = t.paidViaAccountId == id;
+            if (!clearTransfer && !clearPaidVia) return t;
+            return AppTransaction(
+              id: t.id,
+              type: t.type,
+              amount: t.amount,
+              description: t.description,
+              accountId: t.accountId,
+              categoryId: t.categoryId,
+              date: t.date,
+              note: t.note,
+              currency: t.currency,
+              transferGroupId: clearTransfer ? null : t.transferGroupId,
+              paidViaAccountId: clearPaidVia ? null : t.paidViaAccountId,
+              certificateId: t.certificateId,
+            );
+          })
+          .toList();
       splits = splits.where((s) => !txIds.contains(s.transactionId)).toList();
       _rebuildSplitsCache();
 
       if (settings.pinnedWidgetAccountIds.contains(id)) {
-        settings.pinnedWidgetAccountIds.remove(id);
-        _saveSettings();
+        settings.pinnedWidgetAccountIds =
+            List<String>.from(settings.pinnedWidgetAccountIds)..remove(id);
+        await _saveSettings(notify: false);
       }
 
       notifyListeners();
@@ -1764,7 +2222,10 @@ class AppProvider extends ChangeNotifier {
     if (refreshedCard != null && refreshedCard.creditReminderEnabled) {
       await CreditReminderService().cancelReminder(refreshedCard.id);
       if (refreshedCard.balance < 0 && settings.creditRemindersEnabled) {
-        await CreditReminderService().scheduleReminder(refreshedCard);
+        await CreditReminderService().scheduleReminder(
+          refreshedCard,
+          leadDays: _leadDays,
+        );
       }
     }
   }
@@ -1980,19 +2441,26 @@ class AppProvider extends ChangeNotifier {
     if (!settings.budgetAlertsEnabled) return;
     if (t.type != 'expense' || t.isTransfer || t.isInvestment) return;
 
+    final excludedIds = excludedCategoryIds;
     final candidateCatIds = <String>{};
     if (isTransactionSplit(t.id)) {
       for (final s in getSplits(t.id)) {
+        if (excludedIds.contains(s.categoryId)) continue;
         candidateCatIds.add(s.categoryId);
         final parentId = categoryById(s.categoryId)?.parentId;
-        if (parentId != null && parentId.isNotEmpty) {
+        if (parentId != null &&
+            parentId.isNotEmpty &&
+            !excludedIds.contains(parentId)) {
           candidateCatIds.add(parentId);
         }
       }
     } else {
+      if (excludedIds.contains(t.categoryId)) return;
       candidateCatIds.add(t.categoryId);
       final parentId = categoryById(t.categoryId)?.parentId;
-      if (parentId != null && parentId.isNotEmpty) {
+      if (parentId != null &&
+          parentId.isNotEmpty &&
+          !excludedIds.contains(parentId)) {
         candidateCatIds.add(parentId);
       }
     }
@@ -2172,22 +2640,12 @@ class AppProvider extends ChangeNotifier {
   }) async {
     if (fromId == toId || fromAmount <= 0) return;
     await _serializeMutation(() async {
-      final oldLegs = transactions
-          .where((t) => t.transferGroupId == transferGroupId)
-          .toList();
-      for (final leg in oldLegs) {
-        final revDelta = _txDelta(leg, reverse: true);
-        final balAccId = balanceAccountIdFor(leg.accountId);
-        await DBHelper.applyDeleteTransactionWithBalance(
-            leg.id, balAccId, revDelta);
-        _patchAccountBalance(balAccId, revDelta);
-      }
-      transactions = transactions
-          .where((t) => t.transferGroupId != transferGroupId)
-          .toList();
-
+      // Validate distinct balance-holding accounts and exchange rates BEFORE
+      // deleting old transfer legs or mutating balances.
       final effFromId = balanceAccountIdFor(fromId);
       final effToId = balanceAccountIdFor(toId);
+      if (effFromId == effToId) return;
+
       final fromAcc = accountById(effFromId);
       final toAcc = accountById(effToId);
       final fromCurrency = fromAcc?.currency ?? settings.currency;
@@ -2204,6 +2662,20 @@ class AppProvider extends ChangeNotifier {
         if (converted == null) throw const RatesUnavailableException();
         creditAmount = converted;
       }
+
+      final oldLegs = transactions
+          .where((t) => t.transferGroupId == transferGroupId)
+          .toList();
+      for (final leg in oldLegs) {
+        final revDelta = _txDelta(leg, reverse: true);
+        final balAccId = balanceAccountIdFor(leg.accountId);
+        await DBHelper.applyDeleteTransactionWithBalance(
+            leg.id, balAccId, revDelta);
+        _patchAccountBalance(balAccId, revDelta);
+      }
+      transactions = transactions
+          .where((t) => t.transferGroupId != transferGroupId)
+          .toList();
 
       final txDate = date ?? DateTime.now();
       final cleanTitle = title?.trim() ?? '';
@@ -2357,12 +2829,17 @@ class AppProvider extends ChangeNotifier {
       recurring = await DBHelper.getRecurring();
       notifyListeners();
       if (r.reminderEnabled &&
+          !r.isPaused &&
           !r.isEnded &&
           !r.isInstallmentEnded &&
           settings.recurringRemindersEnabled) {
-        await _notif.scheduleReminder(r, _recurringCurrency(r));
+        await _notif.scheduleReminder(
+          r,
+          _recurringCurrency(r),
+          leadDays: _leadDays,
+        );
       }
-      if (r.autoPayEnabled) {
+      if (r.autoPayEnabled && !r.isPaused) {
         await checkAndProcessAutoPay();
       }
       scheduleNextAutoPayTimer();
@@ -2377,14 +2854,49 @@ class AppProvider extends ChangeNotifier {
       recurring = await DBHelper.getRecurring();
       notifyListeners();
       if (r.reminderEnabled &&
+          !r.isPaused &&
           !r.isEnded &&
           !r.isInstallmentEnded &&
           settings.recurringRemindersEnabled) {
-        await _notif.scheduleReminder(r, _recurringCurrency(r));
+        await _notif.scheduleReminder(
+          r,
+          _recurringCurrency(r),
+          leadDays: _leadDays,
+        );
       }
-      if (r.autoPayEnabled) {
+      if (r.autoPayEnabled && !r.isPaused) {
         await checkAndProcessAutoPay();
       }
+      scheduleNextAutoPayTimer();
+    });
+  }
+
+  /// Pauses or resumes a recurring payment/installment, cancelling reminders
+  /// while paused and rescheduling them on resume.
+  Future<void> toggleRecurringPaused(String id) async {
+    await _serializeMutation(() async {
+      final idx = recurring.indexWhere((item) => item.id == id);
+      if (idx == -1) return;
+      final current = recurring[idx];
+      final updated = current.copyWith(isPaused: !current.isPaused);
+      _blockedAutoPayIds.remove(id);
+      await DBHelper.updateRecurring(updated);
+      final nextRec = List<RecurringPayment>.from(recurring);
+      nextRec[idx] = updated;
+      recurring = nextRec;
+      await _notif.cancelReminder(id);
+      if (!updated.isPaused &&
+          updated.reminderEnabled &&
+          !updated.isEnded &&
+          !updated.isInstallmentEnded &&
+          settings.recurringRemindersEnabled) {
+        await _notif.scheduleReminder(
+          updated,
+          _recurringCurrency(updated),
+          leadDays: _leadDays,
+        );
+      }
+      notifyListeners();
       scheduleNextAutoPayTimer();
     });
   }
@@ -2403,42 +2915,59 @@ class AppProvider extends ChangeNotifier {
     });
   }
 
-  Future<CompletedInstallmentCelebration?> markRecurringPaid(
+  Future<MarkPaidResult> markRecurringPaid(
     RecurringPayment r, {
     DateTime? occurrenceDate,
+    double? overrideAmount,
   }) async {
-    return await _serializeMutation<CompletedInstallmentCelebration?>(() async {
-      if (r.isEnded || r.isInstallmentEnded) return null;
+    return await _serializeMutation<MarkPaidResult>(() async {
+      if (r.isEnded || r.isInstallmentEnded) return const MarkPaidResult();
       final effectiveDate = occurrenceDate ?? r.nextDate;
+      final effectiveAmount =
+          (overrideAmount != null && overrideAmount > 0)
+              ? overrideAmount
+              : r.amount;
       // Idempotency guard (B10): skip if this cycle date was already paid (e.g. by auto-pay)
       final processor = RecurringPaymentProcessor(AppDatabase.instance);
       if (await processor.hasHistoryForDate(r.id, effectiveDate, action: 'paid')) {
-        return null;
+        return const MarkPaidResult();
       }
 
       final txDate = occurrenceDate ?? DateTime.now();
+      final String linkedTxId;
       if (r.isTransfer) {
-        if (r.toAccountId == null || r.toAccountId!.isEmpty) return null;
-        await addTransfer(
+        if (r.toAccountId == null || r.toAccountId!.isEmpty) {
+          return const MarkPaidResult();
+        }
+        final scaledToAmount = (r.toAmount != null &&
+                r.toAmount! > 0 &&
+                r.amount > 0 &&
+                effectiveAmount != r.amount)
+            ? r.toAmount! * (effectiveAmount / r.amount)
+            : r.toAmount;
+        final debit = await addTransfer(
           fromId: r.accountId,
           toId: r.toAccountId!,
-          fromAmount: r.amount,
-          toAmount: r.toAmount,
+          fromAmount: effectiveAmount,
+          toAmount: scaledToAmount,
           note: r.notes,
           title: r.name,
           date: txDate,
         );
+        if (debit == null) return const MarkPaidResult();
+        linkedTxId = debit.id;
       } else {
         final t = AppTransaction(
           id: newId(),
           type: r.paymentType,
-          amount: r.amount,
+          amount: effectiveAmount,
           description: '${r.name} (recurring)',
           accountId: r.accountId,
           categoryId: r.categoryId,
           date: txDate,
         );
         await addTransaction(t);
+        linkedTxId = t.id;
       }
 
       final updated = r.copyWith(
@@ -2449,6 +2978,10 @@ class AppProvider extends ChangeNotifier {
           updated.isInstallment && updated.isInstallmentEnded;
 
       if (completedInstallment) {
+        final prevHistory = await getHistoryFor(r.id);
+        final priorPaid = prevHistory
+            .where((h) => h.action == 'paid')
+            .fold<double>(0.0, (s, h) => s + h.amount);
         await _notif.cancelReminder(r.id);
         await DBHelper.deleteRecurring(r.id);
         await DBHelper.deleteRecurringHistoryFor(r.id);
@@ -2460,18 +2993,52 @@ class AppProvider extends ChangeNotifier {
         scheduleNextAutoPayTimer();
         final catColor = categoryById(r.categoryId)?.colorValue ?? kSuccessColorValue;
         final totalCount = r.totalPayments ?? updated.paidPayments;
-        return CompletedInstallmentCelebration(
+        final celebration = CompletedInstallmentCelebration(
           recurringId: r.id,
           name: r.name,
-          totalPaid: updated.paidPayments * r.amount,
+          totalPaid: priorPaid + effectiveAmount,
           totalPayments: totalCount,
           currency: _recurringCurrency(r),
           categoryColorValue: catColor,
           completedAt: DateTime.now(),
         );
+        Future<void> undoFinal() async {
+          await _serializeMutation(() async {
+            if (linkedTxId.isNotEmpty &&
+                transactions.any((tx) => tx.id == linkedTxId)) {
+              await deleteTransaction(linkedTxId);
+            }
+            await DBHelper.insertRecurring(r);
+            for (final h in prevHistory) {
+              await DBHelper.insertRecurringHistory(h);
+            }
+            _historyCache.remove(r.id);
+            recurring = await DBHelper.getRecurring();
+            recurringHistoryCount = await DBHelper.getRecurringHistoryCount();
+            _bumpDataRevision();
+            if (r.reminderEnabled &&
+                !r.isPaused &&
+                settings.recurringRemindersEnabled) {
+              await _notif.scheduleReminder(
+                r,
+                _recurringCurrency(r),
+                leadDays: _leadDays,
+              );
+            }
+            notifyListeners();
+            scheduleNextAutoPayTimer();
+          });
+        }
+        return MarkPaidResult(celebration: celebration, undo: undoFinal);
       }
 
-      await _recordHistory(r, 'paid', date: effectiveDate);
+      final entry = await _recordHistory(
+        r,
+        'paid',
+        date: effectiveDate,
+        amount: effectiveAmount,
+        transactionId: linkedTxId,
+      );
       await DBHelper.updateRecurring(updated);
       final idx = recurring.indexWhere((item) => item.id == r.id);
       if (idx != -1) {
@@ -2482,12 +3049,83 @@ class AppProvider extends ChangeNotifier {
       notifyListeners();
       await _notif.cancelReminder(r.id);
       if (updated.reminderEnabled &&
+          !updated.isPaused &&
           !updated.isEnded &&
           settings.recurringRemindersEnabled) {
-        await _notif.scheduleReminder(updated, _recurringCurrency(updated));
+        await _notif.scheduleReminder(
+          updated,
+          _recurringCurrency(updated),
+          leadDays: _leadDays,
+        );
       }
       scheduleNextAutoPayTimer();
-      return null;
+      return MarkPaidResult(
+        undo: () => undoPaidRecurring(updated, entry),
+      );
+    });
+  }
+
+  /// Reverts a paid recurring occurrence: deletes the linked transaction (or
+  /// both legs of a transfer) if still present, removes [paidEntry] from
+  /// history, restores [nextDate], decrements [paidPayments], and reschedules
+  /// reminders.
+  Future<bool> undoPaidRecurring(
+    RecurringPayment r,
+    RecurringHistoryEntry paidEntry,
+  ) async {
+    return await _serializeMutation<bool>(() async {
+      if (paidEntry.action != 'paid') return false;
+      final txId = paidEntry.transactionId;
+      if (txId != null &&
+          txId.isNotEmpty &&
+          transactions.any((tx) => tx.id == txId)) {
+        await deleteTransaction(txId);
+      }
+      await DBHelper.deleteRecurringHistoryEntry(paidEntry.id);
+      _historyCache.remove(r.id);
+
+      final entryDateOnly = DateTime(
+        paidEntry.date.year,
+        paidEntry.date.month,
+        paidEntry.date.day,
+      );
+      final currentNextOnly = DateTime(
+        r.nextDate.year,
+        r.nextDate.month,
+        r.nextDate.day,
+      );
+      final restoredNext = currentNextOnly.isBefore(entryDateOnly)
+          ? currentNextOnly
+          : entryDateOnly;
+
+      final reverted = r.copyWith(
+        nextDate: restoredNext,
+        paidPayments: (r.paidPayments - 1).clamp(0, r.totalPayments ?? 1 << 30),
+      );
+      await DBHelper.updateRecurring(reverted);
+
+      transactions = await DBHelper.getTransactions();
+      accounts = await DBHelper.getAccounts();
+      recurring = await DBHelper.getRecurring();
+      _historyCache.remove(r.id);
+      recurringHistoryCount = await DBHelper.getRecurringHistoryCount();
+      _bumpDataRevision();
+
+      await _notif.cancelReminder(reverted.id);
+      if (reverted.reminderEnabled &&
+          !reverted.isPaused &&
+          !reverted.isEnded &&
+          settings.recurringRemindersEnabled) {
+        await _notif.scheduleReminder(
+          reverted,
+          _recurringCurrency(reverted),
+          leadDays: _leadDays,
+        );
+      }
+      notifyListeners();
+      scheduleNextAutoPayTimer();
+      updateHomeWidgets();
+      return true;
     });
   }
 
@@ -2512,6 +3150,9 @@ class AppProvider extends ChangeNotifier {
 
       if (completedInstallment) {
         final prevHistory = await getHistoryFor(r.id);
+        final actualPaidTotal = prevHistory
+            .where((h) => h.action == 'paid')
+            .fold<double>(0.0, (s, h) => s + h.amount);
         await _notif.cancelReminder(r.id);
         await DBHelper.deleteRecurring(r.id);
         await DBHelper.deleteRecurringHistoryFor(r.id);
@@ -2526,7 +3167,7 @@ class AppProvider extends ChangeNotifier {
         final celebration = CompletedInstallmentCelebration(
           recurringId: r.id,
           name: r.name,
-          totalPaid: updated.paidPayments * r.amount,
+          totalPaid: actualPaidTotal,
           totalPayments: totalCount,
           currency: _recurringCurrency(r),
           categoryColorValue: catColor,
@@ -2541,8 +3182,14 @@ class AppProvider extends ChangeNotifier {
             _historyCache.remove(r.id);
             recurring = await DBHelper.getRecurring();
             recurringHistoryCount = await DBHelper.getRecurringHistoryCount();
-            if (r.reminderEnabled && settings.recurringRemindersEnabled) {
-              await _notif.scheduleReminder(r, _recurringCurrency(r));
+            if (r.reminderEnabled &&
+                !r.isPaused &&
+                settings.recurringRemindersEnabled) {
+              await _notif.scheduleReminder(
+                r,
+                _recurringCurrency(r),
+                leadDays: _leadDays,
+              );
             }
             notifyListeners();
             scheduleNextAutoPayTimer();
@@ -2572,9 +3219,14 @@ class AppProvider extends ChangeNotifier {
       notifyListeners();
       await _notif.cancelReminder(r.id);
       if (updated.reminderEnabled &&
+          !updated.isPaused &&
           !updated.isEnded &&
           settings.recurringRemindersEnabled) {
-        await _notif.scheduleReminder(updated, _recurringCurrency(updated));
+        await _notif.scheduleReminder(
+          updated,
+          _recurringCurrency(updated),
+          leadDays: _leadDays,
+        );
       }
       scheduleNextAutoPayTimer();
       return SkipRecurringResult(
@@ -2606,9 +3258,14 @@ class AppProvider extends ChangeNotifier {
       recurringHistoryCount = await DBHelper.getRecurringHistoryCount();
       await _notif.cancelReminder(reverted.id);
       if (reverted.reminderEnabled &&
+          !reverted.isPaused &&
           !reverted.isEnded &&
           settings.recurringRemindersEnabled) {
-        await _notif.scheduleReminder(reverted, _recurringCurrency(reverted));
+        await _notif.scheduleReminder(
+          reverted,
+          _recurringCurrency(reverted),
+          leadDays: _leadDays,
+        );
       }
       notifyListeners();
       scheduleNextAutoPayTimer();
@@ -2644,12 +3301,14 @@ class AppProvider extends ChangeNotifier {
             final updatedRec = recurring.where((r) => r.id == id).firstOrNull;
             if (updatedRec != null &&
                 updatedRec.reminderEnabled &&
+                !updatedRec.isPaused &&
                 !updatedRec.isEnded &&
                 !updatedRec.isInstallmentEnded &&
                 settings.recurringRemindersEnabled) {
               await _notif.scheduleReminder(
                 updatedRec,
                 _recurringCurrency(updatedRec),
+                leadDays: _leadDays,
               );
             }
           } catch (_) {}
@@ -2665,20 +3324,27 @@ class AppProvider extends ChangeNotifier {
 
   // ── Recurring History ─────────────────────────────────────────────────
 
-  Future<void> _recordHistory(RecurringPayment r, String action,
-      {DateTime? date}) async {
+  Future<RecurringHistoryEntry> _recordHistory(
+    RecurringPayment r,
+    String action, {
+    DateTime? date,
+    double? amount,
+    String? transactionId,
+  }) async {
     final acct = accountById(r.accountId);
     final entry = RecurringHistoryEntry(
       id: newId(),
       recurringId: r.id,
       action: action,
       date: date ?? DateTime.now(),
-      amount: r.amount,
+      amount: amount ?? r.amount,
       currency: acct?.currency ?? settings.currency,
+      transactionId: transactionId,
     );
     await DBHelper.insertRecurringHistory(entry);
     _historyCache.remove(r.id); // invalidate cache for this payment
     recurringHistoryCount = await DBHelper.getRecurringHistoryCount();
+    return entry;
   }
 
   /// Loads history for [recurringId] from DB, caching in memory.
@@ -2788,28 +3454,50 @@ class AppProvider extends ChangeNotifier {
 
       if (useLinkedGoal && goal != null && goal.currentAmount > 0) {
         // Goal funds were already deducted from bank accounts when contributed.
-        // Deduct from the goal without double-charging the bank account, and only
-        // charge any excess above the goal balance if an account is provided.
+        // Deduct from the goal without double-charging the bank account:
+        // - if the item costs more than the goal balance, charge the shortfall
+        // - if the goal holds excess funds above the purchase price, refund
+        //   the surplus back to the selected account (or keep it on the goal
+        //   only when no account is specified).
         final goalAmtInTxCur =
             convertBetween(goal.currentAmount, goal.currency, txCurrencyCode) ??
                 goal.currentAmount;
-        final shortfall = txAmount - goalAmtInTxCur;
+        final diff = txAmount - goalAmtInTxCur;
+
+        if (diff < -0.01 && accountId != null) {
+          final excessInTxCur = -diff;
+          final targetAccCur = accountCur ?? txCurrencyCode;
+          final double refundAmt;
+          if (txCurrencyCode == targetAccCur) {
+            refundAmt = excessInTxCur;
+          } else {
+            if (exchangeRates.isEmpty) throw const RatesUnavailableException();
+            refundAmt =
+                convertBetween(excessInTxCur, txCurrencyCode, targetAccCur) ??
+                    (throw const RatesUnavailableException());
+          }
+          await _updateAccountBalance(accountId, refundAmt);
+        }
+
+        final remainingOnGoal = (diff < -0.01 && accountId == null)
+            ? (convertBetween(-diff, txCurrencyCode, goal.currency) ?? (-diff))
+            : 0.0;
 
         final updatedGoal = goal.copyWith(
-          currentAmount: 0.0,
+          currentAmount: remainingOnGoal,
           isCompleted: true,
           completedAt: DateTime.now(),
         );
         await DBHelper.updateSavingsGoal(updatedGoal);
         savingsGoals = await DBHelper.getSavingsGoals();
 
-        if (shortfall > 0.01 && accountId != null) {
+        if (diff > 0.01 && accountId != null) {
           final defaultCat =
               categories.where((c) => c.type == 'expense').firstOrNull?.id ?? '';
           final tx = AppTransaction(
             id: newId(),
             type: 'expense',
-            amount: shortfall,
+            amount: diff,
             description: '${item.name} (goal remainder)',
             accountId: accountId,
             categoryId: (categoryId != null && categoryId.isNotEmpty)
@@ -2888,9 +3576,10 @@ class AppProvider extends ChangeNotifier {
       }
       await DBHelper.deleteLendedForPerson(id);
       await DBHelper.deleteLendedPerson(id);
-      lended       = await DBHelper.getLended();
-      lendedPeople = await DBHelper.getLendedPeople();
-      accounts     = await DBHelper.getAccounts();
+      lended         = await DBHelper.getLended();
+      lendedPayments = await DBHelper.getAllLendedPayments();
+      lendedPeople   = await DBHelper.getLendedPeople();
+      accounts       = await DBHelper.getAccounts();
       notifyListeners();
       recordNetWorthSnapshot();
     });
@@ -2903,8 +3592,7 @@ class AppProvider extends ChangeNotifier {
 
   // ── Lended Partial Repayments (Schema v32) ─────────────────────────────
   List<LendedPayment> lendedPaymentsFor(String lendedId) =>
-      lendedPayments.where((p) => p.lendedId == lendedId).toList()
-        ..sort((a, b) => b.date.compareTo(a.date));
+      _lendedPaymentsByEntryId[lendedId] ?? const [];
 
   double lendedPaidAmount(LendedMoney l) {
     final targetCur = lendedCurrency(l);
@@ -2931,18 +3619,11 @@ class AppProvider extends ChangeNotifier {
     if (amount <= 0) return;
     await _serializeMutation(() async {
       final entryCur = lendedCurrency(entry);
-      final payment = LendedPayment(
-        id: newId(),
-        lendedId: entry.id,
-        amount: amount,
-        currency: entryCur,
-        accountId: accountId,
-        date: date ?? DateTime.now(),
-        note: note,
-      );
-      await DBHelper.insertLendedPayment(payment);
+      String? targetId;
+      double? delta;
       if (accountId != null && accountId.isNotEmpty) {
-        final targetId = balanceAccountIdFor(accountId);
+        // Validate conversion rates BEFORE inserting payment row or mutating balances.
+        targetId = balanceAccountIdFor(accountId);
         final acc = accountById(targetId);
         final accCur = acc?.currency ?? entryCur;
         final double accAmt;
@@ -2954,7 +3635,20 @@ class AppProvider extends ChangeNotifier {
               (throw const RatesUnavailableException());
         }
         // Lent repayment increases account balance; borrowed repayment decreases it.
-        final delta = entry.type == 'lent' ? accAmt : -accAmt;
+        delta = entry.type == 'lent' ? accAmt : -accAmt;
+      }
+
+      final payment = LendedPayment(
+        id: newId(),
+        lendedId: entry.id,
+        amount: amount,
+        currency: entryCur,
+        accountId: accountId,
+        date: date ?? DateTime.now(),
+        note: note,
+      );
+      await DBHelper.insertLendedPayment(payment);
+      if (targetId != null && delta != null) {
         await DBHelper.applyBalanceDelta(targetId, delta);
       }
 
@@ -3148,8 +3842,9 @@ class AppProvider extends ChangeNotifier {
       }
       await _lendedNotif.cancelLendedReminder(id);
       await DBHelper.deleteLended(id);
-      lended   = await DBHelper.getLended();
-      accounts = await DBHelper.getAccounts();
+      lended         = await DBHelper.getLended();
+      lendedPayments = await DBHelper.getAllLendedPayments();
+      accounts       = await DBHelper.getAccounts();
       notifyListeners();
       recordNetWorthSnapshot();
     });
@@ -3287,25 +3982,38 @@ class AppProvider extends ChangeNotifier {
     }).toList();
   }
 
+  /// Returns the cycle boundary date for ([year], [month]) anchored to
+  /// [startDay], clamping to the last calendar day of that month (e.g. Feb 28/29).
+  static DateTime _cycleDate(int year, int month, int startDay) {
+    final normalized = DateTime(year, month, 1);
+    final lastDay = DateTime(normalized.year, normalized.month + 1, 0).day;
+    return DateTime(
+      normalized.year,
+      normalized.month,
+      startDay > lastDay ? lastDay : startDay,
+    );
+  }
+
   /// Returns the half-open `[start, end)` range for the billing cycle containing
-  /// [anchor], anchored at `settings.monthStartDay` (1..28).
+  /// [anchor], anchored at `settings.monthStartDay` (1..30).
   (DateTime start, DateTime end) billingMonthRange(DateTime anchor) {
-    final startDay = settings.monthStartDay.clamp(1, 28);
+    final startDay = settings.monthStartDay.clamp(1, 30);
     if (startDay == 1) {
       return (
         DateTime(anchor.year, anchor.month, 1),
         DateTime(anchor.year, anchor.month + 1, 1),
       );
     }
-    if (anchor.day >= startDay) {
+    final thisMonthBoundary = _cycleDate(anchor.year, anchor.month, startDay);
+    if (!anchor.isBefore(thisMonthBoundary)) {
       return (
-        DateTime(anchor.year, anchor.month, startDay),
-        DateTime(anchor.year, anchor.month + 1, startDay),
+        thisMonthBoundary,
+        _cycleDate(anchor.year, anchor.month + 1, startDay),
       );
     }
     return (
-      DateTime(anchor.year, anchor.month - 1, startDay),
-      DateTime(anchor.year, anchor.month, startDay),
+      _cycleDate(anchor.year, anchor.month - 1, startDay),
+      thisMonthBoundary,
     );
   }
 
@@ -3326,14 +4034,18 @@ class AppProvider extends ChangeNotifier {
       final currentStart = getCurrentPeriodStart(budget, now);
       return currentStart.subtract(const Duration(days: 7));
     } else {
+      final startDay = settings.monthStartDay.clamp(1, 30);
       final curStart = billingMonthRange(now).$1;
-      return DateTime(curStart.year, curStart.month - 1, curStart.day);
+      return _cycleDate(curStart.year, curStart.month - 1, startDay);
     }
   }
 
   /// Calculates spending for a budget's category (including any child
-  /// subcategories) within the half-open date interval [start, end).
+  /// subcategories) within the half-open date interval [start, end), excluding
+  /// categories marked `excludeFromTotals`.
   double budgetSpentInPeriod(Budget budget, DateTime start, DateTime end) {
+    final excludedIds = excludedCategoryIds;
+    if (excludedIds.contains(budget.categoryId)) return 0.0;
     final familyIds = categoryFamilyIds(budget.categoryId);
     return transactions
         .where((t) =>
@@ -3347,13 +4059,19 @@ class AppProvider extends ChangeNotifier {
           ? t.currency
           : (acct?.currency ?? settings.currency);
       if (isTransactionSplit(t.id)) {
-        final txSplits =
-            getSplits(t.id).where((s) => familyIds.contains(s.categoryId));
+        final txSplits = getSplits(t.id).where(
+          (s) =>
+              familyIds.contains(s.categoryId) &&
+              !excludedIds.contains(s.categoryId),
+        );
         if (txSplits.isEmpty) return sum;
         final splitSum = txSplits.fold(0.0, (s, item) => s + item.amount);
         return sum + convertToMain(splitSum, txCur);
       } else {
-        if (!familyIds.contains(t.categoryId)) return sum;
+        if (!familyIds.contains(t.categoryId) ||
+            excludedIds.contains(t.categoryId)) {
+          return sum;
+        }
         return sum + convertToMain(t.amount, txCur);
       }
     });
@@ -3424,25 +4142,79 @@ class AppProvider extends ChangeNotifier {
     }
   }
 
-  /// Computes the daily Safe-to-Spend pacing analysis for [budget].
-  BudgetPacingInfo budgetPacing(Budget budget, [DateTime? referenceDate]) {
+  /// Returns cached stats for [budget] in the current period (invalidated when
+  /// data, rates, currency, or billing cycle settings change).
+  BudgetStats budgetStats(Budget budget, [DateTime? referenceDate]) {
     final now = referenceDate ?? DateTime.now();
-    final periodStart = getCurrentPeriodStart(budget, now);
+    _ensureCachesFresh();
+    final key = '${budget.id}|${now.year}-${now.month}-${now.day}';
+    final cached = _budgetStatsCache[key];
+    if (cached != null) return cached;
+
+    final spent = budgetSpent(budget, now);
+    final rollover = budgetRollover(budget, now);
+    final effective = budget.allowRollover
+        ? math.max(0.0, budget.amount + rollover)
+        : budget.amount;
+    final progress = effective <= 0
+        ? (spent > 0 ? 1.0 : 0.0)
+        : (spent / effective).clamp(0.0, 1.0);
+    final exceeded = spent > effective;
+    final pacing = _computeBudgetPacing(
+      budget: budget,
+      now: now,
+      allowance: effective,
+      spent: spent,
+    );
+    final stats = BudgetStats(
+      spent: spent,
+      rollover: rollover,
+      effectiveAllowance: effective,
+      progress: progress,
+      exceeded: exceeded,
+      pacing: pacing,
+    );
+    _budgetStatsCache[key] = stats;
+    return stats;
+  }
+
+  /// Computes the daily Safe-to-Spend pacing analysis for [budget].
+  BudgetPacingInfo budgetPacing(Budget budget, [DateTime? referenceDate]) =>
+      budgetStats(budget, referenceDate).pacing;
+
+  BudgetPacingInfo _computeBudgetPacing({
+    required Budget budget,
+    required DateTime now,
+    required double allowance,
+    required double spent,
+  }) {
     final int totalDays;
     final int elapsedDays;
 
     if (budget.period == 'weekly') {
+      final periodStart = getCurrentPeriodStart(budget, now);
       totalDays = 7;
-      final diff = now.difference(periodStart).inDays + 1;
+      final diff = DateTime.utc(now.year, now.month, now.day)
+              .difference(
+                  DateTime.utc(periodStart.year, periodStart.month, periodStart.day))
+              .inDays +
+          1;
       elapsedDays = diff.clamp(1, 7);
     } else {
-      totalDays = DateTime(now.year, now.month + 1, 0).day;
-      elapsedDays = now.day.clamp(1, totalDays);
+      final (cycleStart, cycleEnd) = billingMonthRange(now);
+      totalDays = DateTime.utc(cycleEnd.year, cycleEnd.month, cycleEnd.day)
+          .difference(
+              DateTime.utc(cycleStart.year, cycleStart.month, cycleStart.day))
+          .inDays;
+      final diff = DateTime.utc(now.year, now.month, now.day)
+              .difference(
+                  DateTime.utc(cycleStart.year, cycleStart.month, cycleStart.day))
+              .inDays +
+          1;
+      elapsedDays = diff.clamp(1, totalDays);
     }
 
     final daysRemaining = (totalDays - elapsedDays + 1).clamp(1, totalDays);
-    final allowance = budgetEffectiveAllowance(budget, now);
-    final spent = budgetSpent(budget, now);
     final remaining = allowance - spent;
     final safeDaily = (allowance > 0 && remaining > 0)
         ? remaining / daysRemaining
@@ -3489,16 +4261,28 @@ class AppProvider extends ChangeNotifier {
     if (monthlyBudgets.isEmpty) return null;
 
     final now = referenceDate ?? DateTime.now();
-    final totalDays = DateTime(now.year, now.month + 1, 0).day;
-    final elapsedDays = now.day.clamp(1, totalDays);
+    final (cycleStart, cycleEnd) = billingMonthRange(now);
+    final totalDays = DateTime.utc(cycleEnd.year, cycleEnd.month, cycleEnd.day)
+        .difference(
+            DateTime.utc(cycleStart.year, cycleStart.month, cycleStart.day))
+        .inDays;
+    final diff = DateTime.utc(now.year, now.month, now.day)
+            .difference(
+                DateTime.utc(cycleStart.year, cycleStart.month, cycleStart.day))
+            .inDays +
+        1;
+    final elapsedDays = diff.clamp(1, totalDays);
     final daysRemaining = (totalDays - elapsedDays + 1).clamp(1, totalDays);
 
     double totalAllowance = 0.0;
     double totalSpent = 0.0;
 
+    final excludedIds = excludedCategoryIds;
     for (final b in monthlyBudgets) {
-      totalAllowance += budgetEffectiveAllowance(b, now);
-      totalSpent += budgetSpent(b, now);
+      if (excludedIds.contains(b.categoryId)) continue;
+      final st = budgetStats(b, now);
+      totalAllowance += st.effectiveAllowance;
+      totalSpent += st.spent;
     }
 
     final remaining = totalAllowance - totalSpent;
@@ -3541,6 +4325,60 @@ class AppProvider extends ChangeNotifier {
 
   // ── Financial Calendar & Spending Heatmap ──────────────────────────────────
 
+  /// Single-pass memoized calendar totals for [month] (year + month).
+  CalendarMonthData calendarMonthData(DateTime month) {
+    _ensureCachesFresh();
+    final key = '${month.year}-${month.month}';
+    final cached = _calendarMonthCache[key];
+    if (cached != null) return cached;
+
+    final dayExpenses = <int, double>{};
+    final dayIncomes = <int, double>{};
+    double totalIncome = 0.0;
+    double totalExpense = 0.0;
+
+    final excludedIds = excludedCategoryIds;
+    for (final t in transactions) {
+      if (t.date.year != month.year || t.date.month != month.month) continue;
+      if (FinancialAggregations.isExcludedFromTotals(t)) continue;
+      final cur = txCurrency(t);
+      final amt = convertToMain(t.amount, cur);
+      final d = t.date.day;
+      if (t.type == 'expense') {
+        // Keep full monthly total unfiltered (per explicit user scope);
+        // exclude ignored categories from daily spending & zero-spend days only.
+        totalExpense += amt;
+        if (excludedIds.isEmpty) {
+          dayExpenses[d] = (dayExpenses[d] ?? 0.0) + amt;
+        } else if (isTransactionSplit(t.id)) {
+          final includedAmt = getSplits(t.id)
+              .where((s) => !excludedIds.contains(s.categoryId))
+              .fold(0.0, (s, item) => s + item.amount);
+          if (includedAmt > 0) {
+            dayExpenses[d] =
+                (dayExpenses[d] ?? 0.0) + convertToMain(includedAmt, cur);
+          }
+        } else if (!excludedIds.contains(t.categoryId)) {
+          dayExpenses[d] = (dayExpenses[d] ?? 0.0) + amt;
+        }
+      } else if (t.type == 'income') {
+        dayIncomes[d] = (dayIncomes[d] ?? 0.0) + amt;
+        totalIncome += amt;
+      }
+    }
+
+    final data = CalendarMonthData(
+      year: month.year,
+      month: month.month,
+      dayExpenses: dayExpenses,
+      dayIncomes: dayIncomes,
+      totalIncome: totalIncome,
+      totalExpense: totalExpense,
+    );
+    _calendarMonthCache[key] = data;
+    return data;
+  }
+
   /// Returns all transactions recorded on [day] (matching year, month, and day).
   List<AppTransaction> transactionsForDay(DateTime day) {
     return transactions.where((t) =>
@@ -3550,45 +4388,18 @@ class AppProvider extends ChangeNotifier {
       ..sort((a, b) => b.date.compareTo(a.date));
   }
 
-  /// Total expense for [day] converted to main currency, correctly handling split transactions.
-  double dayExpense(DateTime day) {
-    final dayTxs = transactions.where((t) =>
-        t.type == 'expense' &&
-        !FinancialAggregations.isExcludedFromTotals(t) &&
-        t.date.year == day.year &&
-        t.date.month == day.month &&
-        t.date.day == day.day);
-
-    return dayTxs.fold(0.0, (sum, t) {
-      final acct = accountById(t.accountId);
-      final txCur = t.currency.isNotEmpty
-          ? t.currency
-          : (acct?.currency ?? settings.currency);
-      return sum + convertToMain(t.amount, txCur);
-    });
-  }
+  /// Total expense for [day] converted to main currency.
+  double dayExpense(DateTime day) =>
+      calendarMonthData(day).dayExpenses[day.day] ?? 0.0;
 
   /// Total income for [day] converted to main currency.
-  double dayIncome(DateTime day) {
-    final dayTxs = transactions.where((t) =>
-        t.type == 'income' &&
-        !FinancialAggregations.isExcludedFromTotals(t) &&
-        t.date.year == day.year &&
-        t.date.month == day.month &&
-        t.date.day == day.day);
+  double dayIncome(DateTime day) =>
+      calendarMonthData(day).dayIncomes[day.day] ?? 0.0;
 
-    return dayTxs.fold(0.0, (sum, t) {
-      final acct = accountById(t.accountId);
-      final txCur = t.currency.isNotEmpty
-          ? t.currency
-          : (acct?.currency ?? settings.currency);
-      return sum + convertToMain(t.amount, txCur);
-    });
-  }
-
-  /// Recurring payments due on [day] (excluding ended schedules).
+  /// Recurring payments due on [day] (excluding ended and paused schedules).
   List<RecurringPayment> recurringDueOnDay(DateTime day) {
     return recurring.where((r) =>
+        !r.isPaused &&
         !r.isEnded &&
         !r.isInstallmentEnded &&
         r.nextDate.year == day.year &&
@@ -3615,82 +4426,86 @@ class AppProvider extends ChangeNotifier {
         m.dueDate!.day == day.day).toList();
   }
 
-  /// Number of zero-spend days in [month] up to [referenceDate] (or end of month).
-  int zeroSpendDaysCount(DateTime month, [DateTime? referenceDate]) {
-    final now = referenceDate ?? DateTime.now();
-    final totalDaysInMonth = DateTime(month.year, month.month + 1, 0).day;
-    final int maxDay;
-    if (month.year == now.year && month.month == now.month) {
-      maxDay = now.day.clamp(1, totalDaysInMonth);
-    } else if (month.isBefore(DateTime(now.year, now.month, 1))) {
-      maxDay = totalDaysInMonth;
-    } else {
-      return 0;
-    }
-
-    int zeroDays = 0;
-    for (int d = 1; d <= maxDay; d++) {
-      final dayDate = DateTime(month.year, month.month, d);
-      if (dayExpense(dayDate) <= 0.001) {
-        zeroDays++;
-      }
-    }
-    return zeroDays;
+  /// Active certificates with a payout or maturity date falling on [day].
+  List<Certificate> certificatesDueOnDay(DateTime day) {
+    final target = DateTime(day.year, day.month, day.day);
+    return certificates.where((c) {
+      if (c.isSettled) return false;
+      final endDay = DateTime(c.endDate.year, c.endDate.month, c.endDate.day);
+      if (endDay == target) return true;
+      final nextPayout = c.nextCollectionDateAt(
+        DateTime(target.year, target.month, target.day - 1),
+      );
+      if (nextPayout == null) return false;
+      return nextPayout.year == target.year &&
+          nextPayout.month == target.month &&
+          nextPayout.day == target.day;
+    }).toList();
   }
+
+  /// Credit cards whose monthly payment due date falls on [day] with an unpaid balance.
+  List<({Account account, CreditCardStatement statement})> creditCardsDueOnDay(
+    DateTime day,
+  ) {
+    final target = DateTime(day.year, day.month, day.day);
+    final result = <({Account account, CreditCardStatement statement})>[];
+    for (final a in accounts) {
+      if (!a.isCredit || a.dueDay == null) continue;
+      final daysInMonth = DateTime(target.year, target.month + 1, 0).day;
+      final clampedDueDay = a.dueDay!.clamp(1, daysInMonth);
+      if (target.day != clampedDueDay) continue;
+      final stmt = getCreditCardStatement(a);
+      if (stmt.totalOutstandingDebt <= 0) continue;
+      result.add((account: a, statement: stmt));
+    }
+    return result;
+  }
+
+  /// Number of zero-spend days in [month] up to [referenceDate] (or end of month).
+  int zeroSpendDaysCount(DateTime month, [DateTime? referenceDate]) =>
+      calendarMonthData(month).zeroSpendDays(referenceDate);
 
   /// Total expense for the whole [month] converted to main currency.
-  double monthTotalExpense(DateTime month) {
-    final start = DateTime(month.year, month.month, 1);
-    final end = DateTime(month.year, month.month + 1, 1);
-    return FinancialAggregations.periodTotals(
-      transactions,
-      start: start,
-      end: end,
-      resolveCurrency: txCurrency,
-      convert: convertToMain,
-    ).expense;
-  }
+  double monthTotalExpense(DateTime month) =>
+      calendarMonthData(month).totalExpense;
 
   /// Total income for the whole [month] converted to main currency.
-  double monthTotalIncome(DateTime month) {
-    final start = DateTime(month.year, month.month, 1);
-    final end = DateTime(month.year, month.month + 1, 1);
-    return FinancialAggregations.periodTotals(
-      transactions,
-      start: start,
-      end: end,
-      resolveCurrency: txCurrency,
-      convert: convertToMain,
-    ).income;
-  }
+  double monthTotalIncome(DateTime month) =>
+      calendarMonthData(month).totalIncome;
 
-  /// Computes monthly story digest metrics for Expensy Wrapped.
+  /// Computes monthly story digest metrics for Expensy Wrapped (single-pass & memoized).
   ExpensyWrappedData getWrappedData(DateTime month) {
-    final start = DateTime(month.year, month.month, 1);
-    final end = DateTime(month.year, month.month + 1, 1);
+    _ensureCachesFresh();
+    final now = DateTime.now();
+    final key =
+        '${month.year}-${month.month}|${now.year}-${now.month}-${now.day}';
+    final cached = _wrappedCache[key];
+    if (cached != null) return cached;
+
+    final cal = calendarMonthData(month);
     final totalDays = DateTime(month.year, month.month + 1, 0).day;
-    final inflow = monthTotalIncome(month);
-    final outflow = monthTotalExpense(month);
+    final inflow = cal.totalIncome;
+    final outflow = cal.totalExpense;
     final net = inflow - outflow;
     final savingsRate =
         inflow > 0 ? ((net / inflow) * 100).clamp(0.0, 100.0) : 0.0;
-    final zeroDays = zeroSpendDaysCount(month);
+    final zeroDays = cal.zeroSpendDays(now);
 
-    final monthExpenses = transactions
-        .where((t) =>
-            t.type == 'expense' &&
-            !FinancialAggregations.isExcludedFromTotals(t) &&
-            !t.date.isBefore(start) &&
-            t.date.isBefore(end))
-        .toList();
-
-    // Top spending category (rolled up to root parent category, including splits)
     final Map<String, double> catTotals = {};
-    for (final t in monthExpenses) {
-      final acct = accountById(t.accountId);
-      final txCur = t.currency.isNotEmpty
-          ? t.currency
-          : (acct?.currency ?? settings.currency);
+    AppTransaction? biggest;
+    double biggestAmt = 0.0;
+
+    for (final t in transactions) {
+      if (t.date.year != month.year || t.date.month != month.month) continue;
+      if (t.type != 'expense' || FinancialAggregations.isExcludedFromTotals(t)) {
+        continue;
+      }
+      final txCur = txCurrency(t);
+      final wholeAmt = convertToMain(t.amount, txCur);
+      if (wholeAmt > biggestAmt) {
+        biggestAmt = wholeAmt;
+        biggest = t;
+      }
       if (isTransactionSplit(t.id)) {
         for (final s in getSplits(t.id)) {
           if (s.categoryId.isEmpty) continue;
@@ -3700,8 +4515,7 @@ class AppProvider extends ChangeNotifier {
         }
       } else if (t.categoryId.isNotEmpty) {
         final rootId = rootCategoryIdOf(t.categoryId);
-        final amt = convertToMain(t.amount, txCur);
-        catTotals[rootId] = (catTotals[rootId] ?? 0.0) + amt;
+        catTotals[rootId] = (catTotals[rootId] ?? 0.0) + wholeAmt;
       }
     }
 
@@ -3716,22 +4530,7 @@ class AppProvider extends ChangeNotifier {
     final topCatPct =
         outflow > 0 ? (topCatAmt / outflow * 100).clamp(0.0, 100.0) : 0.0;
 
-    // Single biggest splurge
-    AppTransaction? biggest;
-    double biggestAmt = 0.0;
-    for (final t in monthExpenses) {
-      final acct = accountById(t.accountId);
-      final txCur = t.currency.isNotEmpty
-          ? t.currency
-          : (acct?.currency ?? settings.currency);
-      final amt = convertToMain(t.amount, txCur);
-      if (amt > biggestAmt) {
-        biggestAmt = amt;
-        biggest = t;
-      }
-    }
-
-    return ExpensyWrappedData(
+    final data = ExpensyWrappedData(
       month: month,
       totalInflow: inflow,
       totalOutflow: outflow,
@@ -3745,6 +4544,8 @@ class AppProvider extends ChangeNotifier {
       zeroSpendDays: zeroDays,
       totalDaysInMonth: totalDays,
     );
+    _wrappedCache[key] = data;
+    return data;
   }
 
   // ── Savings Goals ──────────────────────────────────────────────────────────
@@ -3774,7 +4575,16 @@ class AppProvider extends ChangeNotifier {
 
   Future<void> updateSavingsGoal(SavingsGoal g) async {
     await _serializeMutation(() async {
-      await DBHelper.updateSavingsGoal(g);
+      final shouldComplete =
+          g.targetAmount > 0 && g.currentAmount >= g.targetAmount;
+      final normalized = shouldComplete
+          ? (g.isCompleted
+              ? g
+              : g.copyWith(isCompleted: true, completedAt: DateTime.now()))
+          : (g.isCompleted
+              ? g.copyWith(isCompleted: false, clearCompletedAt: true)
+              : g);
+      await DBHelper.updateSavingsGoal(normalized);
       savingsGoals = await DBHelper.getSavingsGoals();
       notifyListeners();
       recordNetWorthSnapshot();
@@ -3998,15 +4808,17 @@ class AppProvider extends ChangeNotifier {
 
   Future<void> addLoan(Loan l) async {
     await _serializeMutation(() async {
+      final double? principalDelta = l.transferAccountId != null
+          ? _loanAccountAmount(
+              l.principal,
+              l.currency,
+              l.transferAccountId!,
+              requireRates: true,
+            )
+          : null;
       await DBHelper.insertLoan(l);
-      if (l.transferAccountId != null) {
-        final delta = _loanAccountAmount(
-          l.principal,
-          l.currency,
-          l.transferAccountId!,
-          requireRates: true,
-        );
-        await _updateAccountBalance(l.transferAccountId!, delta);
+      if (l.transferAccountId != null && principalDelta != null) {
+        await _updateAccountBalance(l.transferAccountId!, principalDelta);
       }
       loans = await DBHelper.getLoans();
       notifyListeners();
@@ -4019,8 +4831,19 @@ class AppProvider extends ChangeNotifier {
 
   Future<void> updateLoan(Loan l) async {
     await _serializeMutation(() async {
-      await _loanNotif.cancelReminder(l.id);
       final oldL = loans.firstWhere((x) => x.id == l.id);
+
+      // Validate new transfer conversion BEFORE reversing old principal or mutating DB.
+      final double? newDelta = l.transferAccountId != null
+          ? _loanAccountAmount(
+              l.principal,
+              l.currency,
+              l.transferAccountId!,
+              requireRates: true,
+            )
+          : null;
+
+      await _loanNotif.cancelReminder(l.id);
 
       // Reverse old principal transfer if any
       if (oldL.transferAccountId != null) {
@@ -4032,22 +4855,22 @@ class AppProvider extends ChangeNotifier {
         await _updateAccountBalance(oldL.transferAccountId!, -oldDelta);
       }
       // Apply new principal transfer if any
-      if (l.transferAccountId != null) {
-        final newDelta = _loanAccountAmount(
-          l.principal,
-          l.currency,
-          l.transferAccountId!,
-          requireRates: true,
-        );
+      if (l.transferAccountId != null && newDelta != null) {
         await _updateAccountBalance(l.transferAccountId!, newDelta);
       }
 
-      await DBHelper.updateLoan(l);
+      // Recompute settlement status against remaining payable balance.
+      final shouldBeSettled = loanRemaining(l) <= 0.009 && l.totalPayable > 0;
+      final normalized = l.copyWith(isSettled: shouldBeSettled);
+
+      await DBHelper.updateLoan(normalized);
       loans = await DBHelper.getLoans();
       notifyListeners();
       recordNetWorthSnapshot();
-      if (l.reminderEnabled && settings.loanRemindersEnabled) {
-        await _loanNotif.scheduleReminder(l);
+      if (normalized.reminderEnabled &&
+          !normalized.isSettled &&
+          settings.loanRemindersEnabled) {
+        await _loanNotif.scheduleReminder(normalized);
       }
     });
   }
@@ -4232,8 +5055,7 @@ class AppProvider extends ChangeNotifier {
   }
 
   List<LoanPayment> loanPaymentsFor(String loanId) =>
-      loanPayments.where((p) => p.loanId == loanId).toList()
-        ..sort((a, b) => b.date.compareTo(a.date));
+      _loanPaymentsByLoanId[loanId] ?? const [];
 
   double loanTotalPaid(Loan l) =>
       loanPaymentsFor(l.id).fold(0.0, (s, p) => s + p.amount);
@@ -4264,19 +5086,100 @@ class AppProvider extends ChangeNotifier {
       .fold(0.0, (s, l) => s + convertToMain(loanRemaining(l), l.currency));
 
   // ── Export ────────────────────────────────────────────────────────────
+  ({String parent, String sub}) _resolveExportSplitLabels(
+    AppTransaction t, {
+    String separator = ', ',
+  }) {
+    final cat = categoryById(t.categoryId);
+    if (isTransactionSplit(t.id)) {
+      final txSplits = getSplits(t.id);
+      final parent = txSplits
+          .map((s) => rootCategoryOf(s.categoryId)?.name ?? '')
+          .where((n) => n.isNotEmpty)
+          .toSet()
+          .join(separator);
+      final sub = txSplits
+          .map((s) => categoryDisplayName(s.categoryId))
+          .where((n) => n.isNotEmpty)
+          .join(separator);
+      return (parent: parent, sub: sub);
+    } else if (cat != null && cat.isSubcategory) {
+      return (
+        parent: categoryById(cat.parentId!)?.name ?? cat.name,
+        sub: cat.name,
+      );
+    }
+    return (parent: cat?.name ?? '', sub: '');
+  }
+
+  List<AppTransaction> _filterExportTransactions({
+    required DateTime from,
+    required DateTime to,
+    String? accountId,
+    String? categoryId,
+    String? type,
+  }) {
+    final fromStart = DateTime(from.year, from.month, from.day);
+    final toEnd = DateTime(to.year, to.month, to.day, 23, 59, 59, 999);
+    final familyIds =
+        (categoryId != null && categoryId.isNotEmpty) ? categoryFamilyIds(categoryId) : null;
+    return transactions.where((t) {
+      if (t.date.isBefore(fromStart) || t.date.isAfter(toEnd)) return false;
+      if (accountId != null &&
+          accountId.isNotEmpty &&
+          t.accountId != accountId &&
+          t.paidViaAccountId != accountId) {
+        return false;
+      }
+      if (type != null && type.isNotEmpty && t.type != type) return false;
+      if (familyIds != null) {
+        if (isTransactionSplit(t.id)) {
+          if (!getSplits(t.id).any((s) => familyIds.contains(s.categoryId))) {
+            return false;
+          }
+        } else if (!familyIds.contains(t.categoryId)) {
+          return false;
+        }
+      }
+      return true;
+    }).toList();
+  }
+
+  /// Returns the exact count of transactions that match export filters,
+  /// including split transaction category matching.
+  int countFilteredExportTransactions({
+    required DateTime from,
+    required DateTime to,
+    String? accountId,
+    String? categoryId,
+    String? type,
+  }) =>
+      _filterExportTransactions(
+        from: from,
+        to: to,
+        accountId: accountId,
+        categoryId: categoryId,
+        type: type,
+      ).length;
+
   Future<String?> exportTransactionsExcel({
     required DateTime from,
     required DateTime to,
     String? dialogTitle,
+    String? accountId,
+    String? categoryId,
+    String? type,
   }) async {
-    final fromStart = DateTime(from.year, from.month, from.day);
-    final toEnd     = DateTime(to.year, to.month, to.day, 23, 59, 59);
-    final filtered  = transactions
-        .where((t) => !t.date.isBefore(fromStart) && !t.date.isAfter(toEnd))
-        .toList();
-    if (filtered.isEmpty) throw Exception('No transactions in this date range');
-
+    final filtered = _filterExportTransactions(
+      from: from,
+      to: to,
+      accountId: accountId,
+      categoryId: categoryId,
+      type: type,
+    );
     final l10n = ServiceLocalizations.current;
+    if (filtered.isEmpty) throw Exception(l10n.export_noTransactionsInRange);
+
     final excel = Excel.createExcel();
     final sheet = excel[l10n.export_excelSheetName];
     try { excel.delete('Sheet1'); } catch (_) {}
@@ -4298,40 +5201,25 @@ class AppProvider extends ChangeNotifier {
       cell.value = TextCellValue(headers[col]);
       cell.cellStyle = CellStyle(bold: true);
     }
+    final dateFmt = DateFormat('yyyy-MM-dd', 'en_US');
     for (int i = 0; i < filtered.length; i++) {
       final t = filtered[i];
       final accCurrency = accountById(t.accountId)?.currency ?? '';
       final displayCurrency = t.currency.isEmpty ? accCurrency : t.currency;
-      final cat = categoryById(t.categoryId);
-      final String parentCatName;
-      final String subCatName;
-      if (isTransactionSplit(t.id)) {
-        final txSplits = getSplits(t.id);
-        parentCatName = txSplits
-            .map((s) => rootCategoryOf(s.categoryId)?.name ?? '')
-            .where((n) => n.isNotEmpty)
-            .toSet()
-            .join(', ');
-        subCatName = txSplits
-            .map((s) => categoryDisplayName(s.categoryId))
-            .where((n) => n.isNotEmpty)
-            .join(', ');
-      } else if (cat != null && cat.isSubcategory) {
-        parentCatName = categoryById(cat.parentId!)?.name ?? cat.name;
-        subCatName = cat.name;
-      } else {
-        parentCatName = cat?.name ?? '';
-        subCatName = '';
-      }
+      final labels = _resolveExportSplitLabels(t, separator: ', ');
+      final exportType = t.isTransfer ? 'transfer' : t.type;
+      final exportParent = t.isTransfer && labels.parent.isEmpty
+          ? 'Transfer'
+          : labels.parent;
       final vals = [
-        '${t.date.day}/${t.date.month}/${t.date.year}',
+        dateFmt.format(t.date),
         t.description,
-        t.type,
-        t.amount.toStringAsFixed(2),
+        exportType,
+        t.amount.toStringAsFixed(currencyDecimals(displayCurrency)),
         displayCurrency,
         accountById(t.accountId)?.name ?? '',
-        parentCatName,
-        subCatName,
+        exportParent,
+        labels.sub,
         t.note,
       ];
       for (int col = 0; col < vals.length; col++) {
@@ -4341,7 +5229,7 @@ class AppProvider extends ChangeNotifier {
     }
 
     final bytes = excel.encode();
-    if (bytes == null) throw Exception('Excel encoding failed');
+    if (bytes == null) throw Exception(l10n.export_excelEncodeFailed);
     final uint8 = Uint8List.fromList(bytes);
 
     final fileName =
@@ -4362,13 +5250,19 @@ class AppProvider extends ChangeNotifier {
     required DateTime from,
     required DateTime to,
     String? dialogTitle,
+    String? accountId,
+    String? categoryId,
+    String? type,
   }) async {
-    final fromStart = DateTime(from.year, from.month, from.day);
-    final toEnd = DateTime(to.year, to.month, to.day, 23, 59, 59);
-    final filtered = transactions
-        .where((t) => !t.date.isBefore(fromStart) && !t.date.isAfter(toEnd))
-        .toList();
-    if (filtered.isEmpty) throw Exception('No transactions in this date range');
+    final filtered = _filterExportTransactions(
+      from: from,
+      to: to,
+      accountId: accountId,
+      categoryId: categoryId,
+      type: type,
+    );
+    final l10n = ServiceLocalizations.current;
+    if (filtered.isEmpty) throw Exception(l10n.export_noTransactionsInRange);
 
     String esc(String v) {
       if (v.contains(',') || v.contains('"') || v.contains('\n') || v.contains('\r')) {
@@ -4377,41 +5271,36 @@ class AppProvider extends ChangeNotifier {
       return v;
     }
 
+    final dateFmt = DateFormat('yyyy-MM-dd', 'en_US');
     final buf = StringBuffer('\uFEFF');
-    buf.writeln('Date,Description,Type,Amount,Currency,Account,Category,Subcategory,Note');
+    buf.writeln([
+      l10n.export_headerDate,
+      l10n.export_headerDescription,
+      l10n.export_headerType,
+      l10n.export_headerAmount,
+      l10n.export_headerCurrency,
+      l10n.export_headerAccount,
+      l10n.export_headerCategory,
+      l10n.export_headerSubcategory,
+      l10n.export_headerNote,
+    ].map(esc).join(','));
     for (final t in filtered) {
       final accCurrency = accountById(t.accountId)?.currency ?? settings.currency;
       final displayCurrency = t.currency.isEmpty ? accCurrency : t.currency;
-      final cat = categoryById(t.categoryId);
-      final String parentCatName;
-      final String subCatName;
-      if (isTransactionSplit(t.id)) {
-        final txSplits = getSplits(t.id);
-        parentCatName = txSplits
-            .map((s) => rootCategoryOf(s.categoryId)?.name ?? '')
-            .where((n) => n.isNotEmpty)
-            .toSet()
-            .join('; ');
-        subCatName = txSplits
-            .map((s) => categoryDisplayName(s.categoryId))
-            .where((n) => n.isNotEmpty)
-            .join('; ');
-      } else if (cat != null && cat.isSubcategory) {
-        parentCatName = categoryById(cat.parentId!)?.name ?? cat.name;
-        subCatName = cat.name;
-      } else {
-        parentCatName = cat?.name ?? '';
-        subCatName = '';
-      }
+      final labels = _resolveExportSplitLabels(t, separator: '; ');
+      final exportType = t.isTransfer ? 'transfer' : t.type;
+      final exportParent = t.isTransfer && labels.parent.isEmpty
+          ? 'Transfer'
+          : labels.parent;
       buf.writeln([
-        DateFormat('yyyy-MM-dd', 'en_US').format(t.date),
+        dateFmt.format(t.date),
         t.description,
-        t.type,
-        t.amount.toStringAsFixed(2),
+        exportType,
+        t.amount.toStringAsFixed(currencyDecimals(displayCurrency)),
         displayCurrency,
         accountById(t.accountId)?.name ?? '',
-        parentCatName,
-        subCatName,
+        exportParent,
+        labels.sub,
         t.note,
       ].map(esc).join(','));
     }
@@ -4438,7 +5327,8 @@ class AppProvider extends ChangeNotifier {
       if (inv.warrantyReminderEnabled &&
           inv.warrantyEndDate != null &&
           settings.invoiceRemindersEnabled) {
-        await InvoiceWarrantyReminderService().scheduleReminder(inv);
+        await InvoiceWarrantyReminderService()
+            .scheduleReminder(inv, leadDays: _leadDays);
       }
     });
   }
@@ -4449,7 +5339,8 @@ class AppProvider extends ChangeNotifier {
       invoices = await DBHelper.getInvoices();
       notifyListeners();
       if (settings.invoiceRemindersEnabled) {
-        await InvoiceWarrantyReminderService().scheduleReminder(inv);
+        await InvoiceWarrantyReminderService()
+            .scheduleReminder(inv, leadDays: _leadDays);
       } else {
         await InvoiceWarrantyReminderService().cancelReminder(inv.id);
       }
@@ -4458,6 +5349,8 @@ class AppProvider extends ChangeNotifier {
 
   Future<void> deleteInvoice(String id, {bool deleteFiles = true}) async {
     await _serializeMutation(() async {
+      _invoiceDeleteTimers.remove(id)?.cancel();
+      _pendingDeleteInvoiceIds.remove(id);
       await InvoiceWarrantyReminderService().cancelReminder(id);
       await DBHelper.deleteInvoice(id);
       if (deleteFiles) {
@@ -4468,10 +5361,23 @@ class AppProvider extends ChangeNotifier {
     });
   }
 
-  Future<VoidCallback> deleteInvoiceWithUndo(String id) async {
+  Future<VoidCallback> deleteInvoiceWithUndo(
+    String id, {
+    Duration undoWindow = const Duration(seconds: 10),
+  }) async {
     final inv = invoices.firstWhere((x) => x.id == id);
     await deleteInvoice(id, deleteFiles: false);
+    _pendingDeleteInvoiceIds.add(id);
+    _invoiceDeleteTimers.remove(id)?.cancel();
+    _invoiceDeleteTimers[id] = Timer(undoWindow, () {
+      _invoiceDeleteTimers.remove(id);
+      if (_pendingDeleteInvoiceIds.remove(id)) {
+        unawaited(InvoiceStorageService().deleteInvoiceFiles(id));
+      }
+    });
     return () async {
+      _invoiceDeleteTimers.remove(id)?.cancel();
+      _pendingDeleteInvoiceIds.remove(id);
       await addInvoice(inv);
     };
   }
@@ -4527,9 +5433,11 @@ class AppProvider extends ChangeNotifier {
 
   Future<void> setAutoBackupEnabled(bool enabled) async {
     final prefs = await SharedPreferences.getInstance();
+    var folderPickedNow = false;
     if (enabled && (prefs.getString('ab_tree_uri')?.isEmpty ?? true)) {
       final success = await chooseAutoBackupFolder();
       if (!success) return;
+      folderPickedNow = true;
     }
     await prefs.setBool('ab_enabled', enabled);
     if (!enabled) {
@@ -4540,10 +5448,13 @@ class AppProvider extends ChangeNotifier {
       await ExpensySaf.clearSecret(AutoBackupService.secretKey);
       await prefs.remove('ab_tree_uri');
       await prefs.remove('ab_folder_name');
+      await prefs.remove('ab_last_error');
       await prefs.setBool('ab_encrypted', false);
     }
     await refreshAutoBackupState();
-    await AutoBackupService.scheduleNext(force: true);
+    if (!folderPickedNow) {
+      await AutoBackupService.scheduleNext(force: true);
+    }
     if (enabled) {
       // Run an immediate backup when enabling Auto Backup so the user gets
       // instant confirmation and a fresh backup right away.
@@ -4553,7 +5464,7 @@ class AppProvider extends ChangeNotifier {
 
   Future<void> setAutoBackupRetention(int retention) async {
     final prefs = await SharedPreferences.getInstance();
-    await prefs.setInt('ab_retention', retention);
+    await prefs.setInt('ab_retention', retention.clamp(1, 365));
     await refreshAutoBackupState();
   }
 
@@ -4582,6 +5493,13 @@ class AppProvider extends ChangeNotifier {
   }
 
   Future<AutoBackupResult> runAutoBackupNow() async {
+    if (_autoBackupRunning) {
+      return const AutoBackupResult(
+        success: false,
+        skipped: true,
+        error: 'already_running',
+      );
+    }
     _autoBackupRunning = true;
     notifyListeners();
     try {
@@ -4616,7 +5534,8 @@ class AppProvider extends ChangeNotifier {
       notifyListeners();
       recordNetWorthSnapshot();
       if (settings.certificateRemindersEnabled) {
-        await CertificateReminderService().scheduleReminder(c);
+        await CertificateReminderService()
+            .scheduleReminder(c, leadDays: _leadDays);
       }
     });
   }
@@ -4625,7 +5544,9 @@ class AppProvider extends ChangeNotifier {
     await _serializeMutation(() async {
       final oldCert = certificates.firstWhereOrNull((item) => item.id == c.id);
       if (oldCert != null &&
-          (oldCert.amount != c.amount || oldCert.accountId != c.accountId)) {
+          (oldCert.amount != c.amount ||
+              oldCert.accountId != c.accountId ||
+              oldCert.currency != c.currency)) {
         final principalTx = transactions.firstWhereOrNull((t) =>
             (t.certificateId == c.id || t.note.contains('[cert:${c.id}]')) &&
             (t.description.startsWith('Certificate Principal:') ||
@@ -4649,7 +5570,8 @@ class AppProvider extends ChangeNotifier {
       notifyListeners();
       recordNetWorthSnapshot();
       if (settings.certificateRemindersEnabled) {
-        await CertificateReminderService().scheduleReminder(c);
+        await CertificateReminderService()
+            .scheduleReminder(c, leadDays: _leadDays);
       } else {
         await CertificateReminderService().cancelReminder(c.id);
       }
@@ -4805,6 +5727,214 @@ class AppProvider extends ChangeNotifier {
   }
 
   // ── Backup ────────────────────────────────────────────────────────────
+  static const String _lastPreRestoreSnapshotKey =
+      'last_prerestore_snapshot_path';
+
+  static final Set<String> _validCurrencyCodes = {
+    for (final c in kCurrencies) c.code.toUpperCase(),
+  };
+
+  /// Decodes raw text bytes as UTF-8, falling back to Latin-1 (Windows-1252)
+  /// when spreadsheets emit non-UTF-8 CSVs.
+  static String decodeTextBytes(List<int> bytes) {
+    try {
+      return BackupBuilder.stripUtf8Bom(utf8.decode(bytes));
+    } on FormatException {
+      return BackupBuilder.stripUtf8Bom(latin1.decode(bytes));
+    }
+  }
+
+  /// RFC-4180 CSV parser preserving newlines inside quoted fields and `""` escapes.
+  static List<List<String>> parseCsvRows(String input, {String delimiter = ','}) {
+    final cleaned = BackupBuilder.stripUtf8Bom(input);
+    final rows = <List<String>>[];
+    var row = <String>[];
+    final field = StringBuffer();
+    bool inQuotes = false;
+    bool rowHasContent = false;
+
+    void finishField() {
+      final value = field.toString();
+      if (value.trim().isNotEmpty) rowHasContent = true;
+      row.add(value);
+      field.clear();
+    }
+
+    void finishRow() {
+      finishField();
+      if (rowHasContent) rows.add(row);
+      row = <String>[];
+      rowHasContent = false;
+    }
+
+    for (int i = 0; i < cleaned.length; i++) {
+      final ch = cleaned[i];
+      if (inQuotes) {
+        if (ch == '"') {
+          if (i + 1 < cleaned.length && cleaned[i + 1] == '"') {
+            field.write('"');
+            i++;
+          } else {
+            inQuotes = false;
+          }
+        } else {
+          field.write(ch);
+        }
+      } else {
+        if (ch == '"') {
+          inQuotes = true;
+        } else if (ch == delimiter) {
+          finishField();
+        } else if (ch == '\r') {
+          if (i + 1 < cleaned.length && cleaned[i + 1] == '\n') i++;
+          finishRow();
+        } else if (ch == '\n') {
+          finishRow();
+        } else {
+          field.write(ch);
+        }
+      }
+    }
+    if (field.isNotEmpty || row.isNotEmpty) {
+      finishRow();
+    }
+    return rows;
+  }
+
+  bool get canUndoRestore =>
+      lastPreRestoreSnapshotPath != null &&
+      lastPreRestoreSnapshotPath!.isNotEmpty;
+
+  Future<void> _restorePersistedSafetySnapshotPath(
+    SharedPreferences prefs,
+  ) async {
+    final stored = prefs.getString(_lastPreRestoreSnapshotKey);
+    if (stored != null && stored.isNotEmpty && File(stored).existsSync()) {
+      lastPreRestoreSnapshotPath = stored;
+      return;
+    }
+    // Fallback: inspect safety_snapshots/ for the newest expensy_prerestore_*.zip
+    try {
+      final dbFolder = await sqflite.getDatabasesPath();
+      final primaryDir = Directory(p.join(dbFolder, 'safety_snapshots'));
+      if (primaryDir.existsSync()) {
+        final snaps = primaryDir
+            .listSync()
+            .whereType<File>()
+            .where((f) {
+              final name = p.basename(f.path);
+              return name.startsWith('expensy_prerestore_') &&
+                  name.endsWith('.zip');
+            })
+            .toList()
+          ..sort(
+              (a, b) => b.lastModifiedSync().compareTo(a.lastModifiedSync()));
+        if (snaps.isNotEmpty) {
+          lastPreRestoreSnapshotPath = snaps.first.path;
+          await prefs.setString(
+            _lastPreRestoreSnapshotKey,
+            lastPreRestoreSnapshotPath!,
+          );
+          return;
+        }
+      }
+    } catch (_) {}
+    lastPreRestoreSnapshotPath = null;
+    if (stored != null) {
+      await prefs.remove(_lastPreRestoreSnapshotKey);
+    }
+  }
+
+  Future<void> _persistSafetySnapshotPath(String? path) async {
+    lastPreRestoreSnapshotPath = path;
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      if (path != null && path.isNotEmpty) {
+        await prefs.setString(_lastPreRestoreSnapshotKey, path);
+      } else {
+        await prefs.remove(_lastPreRestoreSnapshotKey);
+      }
+    } catch (_) {}
+  }
+
+  Future<void> _restoreInvoiceFilesFromBackup(
+    Map<String, dynamic> data,
+    Map<String, Uint8List>? invoiceFilesBytes, {
+    bool clearExisting = true,
+  }) async {
+    final storage = InvoiceStorageService();
+    if (invoiceFilesBytes != null) {
+      await storage.restoreFilesFromBytes(
+        invoiceFilesBytes,
+        clearExisting: clearExisting,
+      );
+    } else if (data['invoice_files'] is Map) {
+      await storage.restoreFilesFromBase64(
+        Map<String, dynamic>.from(data['invoice_files'] as Map),
+        clearExisting: clearExisting,
+      );
+    } else if (clearExisting && data['invoices'] is List) {
+      // Only wipe local invoice scans when an explicit invoices payload is
+      // being restored with no embedded attachments.
+      await storage.clearAllInvoiceFiles();
+    }
+  }
+
+  Future<void> _mergeInvoiceFilesForIds(
+    Map<String, dynamic> dbData,
+    Map<String, Uint8List>? invoiceFilesBytes,
+    Set<String> insertedInvoiceIds,
+  ) async {
+    if (insertedInvoiceIds.isEmpty) return;
+    final rows = dbData['invoices'];
+    if (rows is! List) return;
+    final allowedPaths = <String>{};
+    for (final row in rows) {
+      if (row is! Map) continue;
+      final id = row['id']?.toString();
+      if (id == null || !insertedInvoiceIds.contains(id)) continue;
+      for (final rel in BackupBuilder.decodeInvoiceFilePaths(row['file_paths'])) {
+        allowedPaths.add(InvoiceStorageService.normalizeRelativePath(rel));
+      }
+    }
+    if (allowedPaths.isEmpty) return;
+
+    final storage = InvoiceStorageService();
+    if (invoiceFilesBytes != null && invoiceFilesBytes.isNotEmpty) {
+      final filtered = <String, Uint8List>{};
+      for (final entry in invoiceFilesBytes.entries) {
+        final norm = InvoiceStorageService.normalizeRelativePath(entry.key);
+        if (allowedPaths.contains(norm)) {
+          filtered[norm] = entry.value;
+        }
+      }
+      if (filtered.isNotEmpty) {
+        await storage.restoreFilesFromBytes(filtered, clearExisting: false);
+      }
+    } else if (dbData['invoice_files'] is Map) {
+      final src = Map<String, dynamic>.from(dbData['invoice_files'] as Map);
+      final filtered = <String, dynamic>{};
+      for (final entry in src.entries) {
+        final norm = InvoiceStorageService.normalizeRelativePath(entry.key);
+        if (allowedPaths.contains(norm)) {
+          filtered[norm] = entry.value;
+        }
+      }
+      if (filtered.isNotEmpty) {
+        await storage.restoreFilesFromBase64(filtered, clearExisting: false);
+      }
+    }
+  }
+
+  AppSettings _mergeRestoredSettings(AppSettings restored) {
+    if (settings.onboarded) {
+      restored.onboarded = true;
+    }
+    restored.lastManualBackupMs =
+        math.max(settings.lastManualBackupMs, restored.lastManualBackupMs);
+    return restored;
+  }
+
   Future<String?> createBackup({String? dialogTitle, String? password}) async {
     final artifact = await BackupBuilder.build(
       settingsJson: settings.toJson(),
@@ -4818,10 +5948,36 @@ class AppProvider extends ChangeNotifier {
       bytes: artifact.bytes,
       mimeType: artifact.mimeType,
     );
+    if (saveUri != null) {
+      settings.lastManualBackupMs = DateTime.now().millisecondsSinceEpoch;
+      await _saveSettings();
+    }
     return saveUri?.toString();
   }
 
+  static bool _looksLikeJsonObjectBytes(List<int> bytes) {
+    int i = 0;
+    // Skip optional UTF-8 BOM
+    if (bytes.length >= 3 &&
+        bytes[0] == 0xEF &&
+        bytes[1] == 0xBB &&
+        bytes[2] == 0xBF) {
+      i = 3;
+    }
+    while (i < bytes.length) {
+      final b = bytes[i];
+      if (b == 0x20 || b == 0x09 || b == 0x0A || b == 0x0D) {
+        i++;
+        continue;
+      }
+      return b == 0x7B || b == 0x5B; // '{' or '['
+    }
+    return false;
+  }
+
   /// Parses and optionally decrypts raw backup [bytes].
+  /// Sniffs magic bytes (`EXPENSY_ENC_V1`, `PK\x03\x04`, `{`) when extensions
+  /// are missing/renamed/mismatched.
   /// Throws `FormatException('NEEDS_PASSWORD')` if the payload is encrypted and
   /// [password] is null or empty.
   Future<Map<String, dynamic>> parseBackupBytes(
@@ -4830,8 +5986,12 @@ class AppProvider extends ChangeNotifier {
     String? extension,
   }) async {
     final ext = extension?.toLowerCase();
+    final isEncMagic = BackupEncryptionService.isEncrypted(bytes);
+    final isZipMagic = BackupBuilder.isZipBytes(bytes);
+    final isJsonMagic = _looksLikeJsonObjectBytes(bytes);
+
     List<int> payloadBytes;
-    if (BackupEncryptionService.isEncrypted(bytes) || ext == 'enc') {
+    if (isEncMagic || (ext == 'enc' && !isZipMagic && !isJsonMagic)) {
       if (password == null || password.isEmpty) {
         throw const FormatException('NEEDS_PASSWORD');
       }
@@ -4845,10 +6005,12 @@ class AppProvider extends ChangeNotifier {
 
     String jsonStr;
     Map<String, Uint8List>? unpackedInvoiceFiles;
-    if (BackupBuilder.isZipBytes(payloadBytes) || ext == 'zip') {
+    final payloadIsZip = BackupBuilder.isZipBytes(payloadBytes);
+    final payloadLooksJson = _looksLikeJsonObjectBytes(payloadBytes);
+    if (payloadIsZip || (ext == 'zip' && !payloadLooksJson)) {
       try {
-        final unpacked = BackupBuilder.unpackZipBytes(payloadBytes);
-        jsonStr = unpacked.jsonStr;
+        final unpacked = await BackupBuilder.unpackZipBytesAsync(payloadBytes);
+        jsonStr = BackupBuilder.stripUtf8Bom(unpacked.jsonStr);
         unpackedInvoiceFiles = unpacked.invoiceFiles;
       } on FormatException {
         rethrow;
@@ -4859,7 +6021,7 @@ class AppProvider extends ChangeNotifier {
       }
     } else {
       try {
-        jsonStr = utf8.decode(payloadBytes);
+        jsonStr = BackupBuilder.stripUtf8Bom(utf8.decode(payloadBytes));
       } catch (_) {
         throw const FormatException(
           'Please select a valid .zip, .json, or .enc Expensy backup file.',
@@ -4912,17 +6074,17 @@ class AppProvider extends ChangeNotifier {
     return data;
   }
 
-  /// Picks a backup file from the device and parses it.
-  /// If [onPasswordRequired] is supplied and the file is encrypted, invokes it
-  /// to prompt the user for the decryption password without re-opening the file picker.
-  Future<Map<String, dynamic>?> pickAndParseBackupFile({
-    String? password,
-    Future<String?> Function()? onPasswordRequired,
-  }) async {
+  /// Picks a backup file and returns its raw bytes + metadata so callers can
+  /// retry wrong decryption passwords without re-opening the file picker.
+  Future<({Uint8List bytes, String name, String? extension})?>
+      pickBackupFileBytes() async {
     final pickedFiles = await FilePickerPlatform.instance.pickFiles();
     if (pickedFiles.isEmpty) return null;
     final picked = pickedFiles.first;
-    final ext = picked.extension?.toLowerCase();
+    final ext = picked.extension?.toLowerCase() ??
+        (p.extension(picked.name).isNotEmpty
+            ? p.extension(picked.name).substring(1).toLowerCase()
+            : null);
 
     List<int> bytes;
     try {
@@ -4935,9 +6097,40 @@ class AppProvider extends ChangeNotifier {
         rethrow;
       }
     }
+    return (
+      bytes: bytes is Uint8List ? bytes : Uint8List.fromList(bytes),
+      name: picked.name,
+      extension: ext,
+    );
+  }
+
+  /// Convenience wrapper around [parseBackupBytes] accepting a filename.
+  Future<Map<String, dynamic>> parseBackupBytesWithPassword(
+    Uint8List bytes,
+    String fileName,
+    String? password, {
+    String? extension,
+  }) {
+    final ext = extension?.toLowerCase() ??
+        (p.extension(fileName).isNotEmpty
+            ? p.extension(fileName).substring(1).toLowerCase()
+            : null);
+    return parseBackupBytes(bytes, password: password, extension: ext);
+  }
+
+  /// Picks a backup file from the device and parses it.
+  /// If [onPasswordRequired] is supplied and the file is encrypted, invokes it
+  /// to prompt the user for the decryption password without re-opening the file picker.
+  Future<Map<String, dynamic>?> pickAndParseBackupFile({
+    String? password,
+    Future<String?> Function()? onPasswordRequired,
+  }) async {
+    final picked = await pickBackupFileBytes();
+    if (picked == null) return null;
 
     String? effectivePassword = password;
-    if ((BackupEncryptionService.isEncrypted(bytes) || ext == 'enc') &&
+    if ((BackupEncryptionService.isEncrypted(picked.bytes) ||
+            picked.extension == 'enc') &&
         (effectivePassword == null || effectivePassword.isEmpty) &&
         onPasswordRequired != null) {
       effectivePassword = await onPasswordRequired();
@@ -4947,9 +6140,9 @@ class AppProvider extends ChangeNotifier {
     }
 
     return parseBackupBytes(
-      bytes,
+      picked.bytes,
       password: effectivePassword,
-      extension: ext,
+      extension: picked.extension,
     );
   }
 
@@ -4962,14 +6155,17 @@ class AppProvider extends ChangeNotifier {
     try {
       final relPaths = BackupBuilder.collectInvoiceRelativePaths(snapshot);
       if (relPaths.isNotEmpty) {
-        invoiceFiles =
-            await InvoiceStorageService().exportFilesAsBytes(relPaths);
+        final exported =
+            await InvoiceStorageService().exportFilesWithReport(relPaths);
+        invoiceFiles = exported.bytes;
       }
     } catch (_) {}
     snapshot['settings'] = settings.toJson();
     snapshot['exported_at'] = DateTime.now().toIso8601String();
-    final zipBytes =
-        BackupBuilder.buildZipFromData(snapshot, invoiceFiles: invoiceFiles);
+    final zipBytes = await BackupBuilder.buildZipFromDataAsync(
+      snapshot,
+      invoiceFiles: invoiceFiles,
+    );
     final ts = DateTime.now()
         .toIso8601String()
         .replaceAll(':', '-')
@@ -4977,6 +6173,7 @@ class AppProvider extends ChangeNotifier {
     final fileName = 'expensy_prerestore_$ts.zip';
 
     Directory? targetDir;
+    String savedPath;
     try {
       final dbFolder = await sqflite.getDatabasesPath();
       final primaryDir = Directory(p.join(dbFolder, 'safety_snapshots'));
@@ -4985,18 +6182,19 @@ class AppProvider extends ChangeNotifier {
       }
       final file = File(p.join(primaryDir.path, fileName));
       await file.writeAsBytes(zipBytes, flush: true);
-      lastPreRestoreSnapshotPath = file.path;
+      savedPath = file.path;
       targetDir = primaryDir;
     } catch (primaryErr) {
       try {
-        final fallbackDir =
-            Directory(p.join(Directory.systemTemp.path, 'expensy_safety_snapshots'));
+        final fallbackDir = Directory(
+          p.join(Directory.systemTemp.path, 'expensy_safety_snapshots'),
+        );
         if (!fallbackDir.existsSync()) {
           fallbackDir.createSync(recursive: true);
         }
         final file = File(p.join(fallbackDir.path, fileName));
         await file.writeAsBytes(zipBytes, flush: true);
-        lastPreRestoreSnapshotPath = file.path;
+        savedPath = file.path;
         targetDir = fallbackDir;
       } catch (fallbackErr) {
         throw StateError(
@@ -5004,10 +6202,19 @@ class AppProvider extends ChangeNotifier {
         );
       }
     }
+    await _persistSafetySnapshotPath(savedPath);
 
-    // Retain only last 3 snapshots in targetDir
+    // Retain only last 3 expensy_prerestore_*.zip snapshots in targetDir.
     try {
-      final files = targetDir.listSync().whereType<File>().toList()
+      final files = targetDir
+          .listSync()
+          .whereType<File>()
+          .where((f) {
+            final name = p.basename(f.path);
+            return name.startsWith('expensy_prerestore_') &&
+                name.endsWith('.zip');
+          })
+          .toList()
         ..sort((a, b) => b.lastModifiedSync().compareTo(a.lastModifiedSync()));
       if (files.length > 3) {
         for (int i = 3; i < files.length; i++) {
@@ -5024,7 +6231,11 @@ class AppProvider extends ChangeNotifier {
       final path = lastPreRestoreSnapshotPath;
       if (path == null) return false;
       final file = File(path);
-      if (!file.existsSync()) return false;
+      if (!file.existsSync()) {
+        await _persistSafetySnapshotPath(null);
+        notifyListeners();
+        return false;
+      }
       final bytes = await file.readAsBytes();
       final ext = p.extension(path).replaceFirst('.', '');
       final data = await parseBackupBytes(bytes, extension: ext);
@@ -5037,31 +6248,23 @@ class AppProvider extends ChangeNotifier {
           Map<String, dynamic>.from(data['settings'] as Map),
         );
       }
-      await DBHelper.importAll(data);
-      final storage = InvoiceStorageService();
-      if (invoiceFilesBytes != null) {
-        await storage.restoreFilesFromBytes(
-          invoiceFilesBytes,
-          clearExisting: true,
-        );
-      } else if (data['invoice_files'] is Map) {
-        await storage.restoreFilesFromBase64(
-          Map<String, dynamic>.from(data['invoice_files'] as Map),
-          clearExisting: true,
-        );
-      } else {
-        await storage.clearAllInvoiceFiles();
-      }
+      await _retryOnDbLock(() => DBHelper.importAll(data));
+      await _restoreInvoiceFilesFromBackup(
+        data,
+        invoiceFilesBytes,
+        clearExisting: true,
+      );
       if (restoredSettings != null) {
-        if (restoredSettings.appLockEnabled && !(await AppLockService().hasPin())) {
+        if (restoredSettings.appLockEnabled &&
+            !(await AppLockService().hasPin())) {
           restoredSettings.appLockEnabled = false;
         }
         settings = restoredSettings;
-        await _saveSettings();
+        await _saveSettings(notify: false);
       }
+      await _persistSafetySnapshotPath(null);
       _historyCache.clear();
-      await load();
-      lastPreRestoreSnapshotPath = null;
+      await load(skipSideEffects: true);
       return true;
     });
   }
@@ -5083,8 +6286,10 @@ class AppProvider extends ChangeNotifier {
       // Parse & validate settings before wiping the database (B9)
       AppSettings? parsedSettings;
       if (data['settings'] is Map) {
-        parsedSettings = AppSettings.fromJson(
-          Map<String, dynamic>.from(data['settings'] as Map),
+        parsedSettings = _mergeRestoredSettings(
+          AppSettings.fromJson(
+            Map<String, dynamic>.from(data['settings'] as Map),
+          ),
         );
       }
 
@@ -5092,42 +6297,88 @@ class AppProvider extends ChangeNotifier {
       final invoiceFilesBytes =
           dbData.remove('_invoice_files_bytes') as Map<String, Uint8List>?;
 
+      // Create safety snapshot outside _retryOnDbLock so lock retries never duplicate snapshots.
       await _createSafetySnapshot();
-      await DBHelper.importAll(dbData);
+      await _retryOnDbLock(() => DBHelper.importAll(dbData));
 
-      final storage = InvoiceStorageService();
-      if (invoiceFilesBytes != null) {
-        await storage.restoreFilesFromBytes(
-          invoiceFilesBytes,
-          clearExisting: true,
-        );
-      } else if (dbData['invoice_files'] is Map) {
-        await storage.restoreFilesFromBase64(
-          Map<String, dynamic>.from(dbData['invoice_files'] as Map),
-          clearExisting: true,
-        );
-      } else {
-        await storage.clearAllInvoiceFiles();
-      }
+      await _restoreInvoiceFilesFromBackup(
+        dbData,
+        invoiceFilesBytes,
+        clearExisting: true,
+      );
 
       if (parsedSettings != null) {
-        if (parsedSettings.appLockEnabled && !(await AppLockService().hasPin())) {
+        if (parsedSettings.appLockEnabled &&
+            !(await AppLockService().hasPin())) {
           parsedSettings.appLockEnabled = false;
         }
         settings = parsedSettings;
-        await _saveSettings();
+        await _saveSettings(notify: false);
       }
 
       _historyCache.clear();
-      await load();
-      if (netWorthSnapshots.isEmpty) {
-        await _executeRecordNetWorthSnapshot();
-      }
-      await rescheduleAllConfiguredReminders();
+      await load(skipSideEffects: true);
 
       return (dbData['_originalVersion'] as int?) ??
           (dbData['version'] as int?) ??
           1;
+    });
+  }
+
+  /// Merges a backup into the existing database without overwriting existing rows.
+  /// Existing rows are skipped by ID, existing account balances are preserved,
+  /// and deltas are applied only for truly new transactions on existing accounts.
+  Future<MergeRestoreResult> mergeBackupData(Map<String, dynamic> data) async {
+    return _serializeMutation(() async {
+      final preview = BackupValidator.validate(data);
+      if (!preview.isValid) {
+        throw FormatException(
+          preview.errorMessage ?? 'Invalid backup file: schema incompatible.',
+        );
+      }
+
+      final dbData = Map<String, dynamic>.from(data);
+      final invoiceFilesBytes =
+          dbData.remove('_invoice_files_bytes') as Map<String, Uint8List>?;
+
+      final fxWarnings = <String>{};
+      await _createSafetySnapshot();
+      final result = await _retryOnDbLock(
+        () => DBHelper.mergeBackup(
+          dbData,
+          resolveBalanceAmount: (tx, balAcc) {
+            if (tx.currency.isEmpty || tx.currency == balAcc.currency) {
+              return tx.amount;
+            }
+            final converted =
+                convertBetween(tx.amount, tx.currency, balAcc.currency);
+            if (converted != null) return converted;
+            fxWarnings.add(
+              'Exchange rate unavailable for ${tx.currency}→${balAcc.currency}; applied 1:1 on merge.',
+            );
+            return tx.amount;
+          },
+        ),
+      );
+
+      if (result.insertedInvoiceIds.isNotEmpty) {
+        await _mergeInvoiceFilesForIds(
+          dbData,
+          invoiceFilesBytes,
+          result.insertedInvoiceIds,
+        );
+      }
+
+      _historyCache.clear();
+      await load(skipSideEffects: true);
+
+      if (fxWarnings.isEmpty) return result;
+      return MergeRestoreResult(
+        insertedByTable: result.insertedByTable,
+        skippedByTable: result.skippedByTable,
+        warnings: [...result.warnings, ...fxWarnings],
+        insertedInvoiceIds: result.insertedInvoiceIds,
+      );
     });
   }
 
@@ -5177,8 +6428,9 @@ class AppProvider extends ChangeNotifier {
     if (selectedGroups.contains('invoices')) {
       final relPaths = BackupBuilder.collectInvoiceRelativePaths(data);
       if (relPaths.isNotEmpty) {
-        invoiceFiles =
-            await InvoiceStorageService().exportFilesAsBytes(relPaths);
+        final exported =
+            await InvoiceStorageService().exportFilesWithReport(relPaths);
+        invoiceFiles = exported.bytes;
       }
     }
     if (selectedGroups.contains('settings')) {
@@ -5186,8 +6438,10 @@ class AppProvider extends ChangeNotifier {
     }
     data['exported_at'] = dt.toIso8601String();
 
-    final zipBytes =
-        BackupBuilder.buildZipFromData(data, invoiceFiles: invoiceFiles);
+    final zipBytes = await BackupBuilder.buildZipFromDataAsync(
+      data,
+      invoiceFiles: invoiceFiles,
+    );
     final bool encrypt = password != null && password.isNotEmpty;
     final Uint8List bytes = encrypt
         ? await BackupEncryptionService.encryptBytes(
@@ -5207,6 +6461,10 @@ class AppProvider extends ChangeNotifier {
       bytes: bytes,
       mimeType: mimeType,
     );
+    if (saveUri != null) {
+      settings.lastManualBackupMs = DateTime.now().millisecondsSinceEpoch;
+      await _saveSettings();
+    }
     return saveUri?.toString();
   }
 
@@ -5222,8 +6480,10 @@ class AppProvider extends ChangeNotifier {
 
       AppSettings? parsedSettings;
       if (selectedGroups.contains('settings') && data['settings'] is Map) {
-        parsedSettings = AppSettings.fromJson(
-          Map<String, dynamic>.from(data['settings'] as Map),
+        parsedSettings = _mergeRestoredSettings(
+          AppSettings.fromJson(
+            Map<String, dynamic>.from(data['settings'] as Map),
+          ),
         );
       }
 
@@ -5231,43 +6491,35 @@ class AppProvider extends ChangeNotifier {
       final invoiceFilesBytes =
           dbData.remove('_invoice_files_bytes') as Map<String, Uint8List>?;
 
-      await _createSafetySnapshot();
       final tables = <String>{};
       for (final group in selectedGroups) {
         final tList = entityGroupTables[group];
         if (tList != null) tables.addAll(tList);
       }
 
-      if (tables.isNotEmpty) {
-        await DBHelper.importSelective(dbData, tables);
-      }
-      if (selectedGroups.contains('invoices')) {
-        final storage = InvoiceStorageService();
-        if (invoiceFilesBytes != null) {
-          await storage.restoreFilesFromBytes(
-            invoiceFilesBytes,
-            clearExisting: true,
-          );
-        } else if (dbData['invoice_files'] is Map) {
-          await storage.restoreFilesFromBase64(
-            Map<String, dynamic>.from(dbData['invoice_files'] as Map),
-            clearExisting: true,
-          );
-        } else {
-          await storage.clearAllInvoiceFiles();
+      await _createSafetySnapshot();
+      await _retryOnDbLock(() async {
+        if (tables.isNotEmpty) {
+          await DBHelper.importSelective(dbData, tables);
         }
+      });
+      if (selectedGroups.contains('invoices') && dbData.containsKey('invoices')) {
+        await _restoreInvoiceFilesFromBackup(
+          dbData,
+          invoiceFilesBytes,
+          clearExisting: true,
+        );
       }
       if (parsedSettings != null) {
-        if (parsedSettings.appLockEnabled && !(await AppLockService().hasPin())) {
+        if (parsedSettings.appLockEnabled &&
+            !(await AppLockService().hasPin())) {
           parsedSettings.appLockEnabled = false;
         }
         settings = parsedSettings;
-        await _saveSettings();
+        await _saveSettings(notify: false);
       }
       _historyCache.clear();
-      await load();
-
-      await rescheduleAllConfiguredReminders();
+      await load(skipSideEffects: true);
     });
   }
 
@@ -5277,9 +6529,10 @@ class AppProvider extends ChangeNotifier {
   Future<String?> saveGenericCsvTemplate({
     String dialogTitle = 'Save CSV Template',
   }) async {
-    const csv = 'Date,Type,Amount,Currency,Description,Category,Account,Note\r\n'
-        '2026-12-01,expense,120.50,EGP,Supermarket Groceries,Food & Dining,Main Bank,Weekly groceries\r\n'
-        '2026-12-01,income,15000.00,EGP,Monthly Salary,Salary,Main Bank,December salary\r\n';
+    const csv = '\uFEFF'
+        'Date,Type,Amount,Currency,Description,Category,Subcategory,Account,Note\r\n'
+        '2026-12-01,expense,120.50,EGP,Supermarket Groceries,Food & Dining,Groceries,Main Bank,Weekly groceries\r\n'
+        '2026-12-01,income,15000.00,EGP,Monthly Salary,Salary,,Main Bank,December salary\r\n';
     final bytes = Uint8List.fromList(utf8.encode(csv));
     final saveUri = await FilePickerPlatform.instance.saveFile(
       dialogTitle: dialogTitle,
@@ -5290,9 +6543,292 @@ class AppProvider extends ChangeNotifier {
     return saveUri?.toString();
   }
 
+  static String _txFingerprint(
+    DateTime date,
+    double amount,
+    String balanceAccountId,
+    String description,
+    String currency,
+  ) {
+    final day =
+        '${date.year.toString().padLeft(4, '0')}-${date.month.toString().padLeft(2, '0')}-${date.day.toString().padLeft(2, '0')}';
+    final decimals = currencyDecimals(currency);
+    final rounded = amount.abs().toStringAsFixed(decimals);
+    final normDesc = description.trim().toLowerCase();
+    return '$day|$rounded|$balanceAccountId|$normDesc';
+  }
+
+  static DateTime? _parseImportDate(String raw, {String dateFormat = 'auto'}) {
+    final s = raw.trim();
+    if (s.isEmpty) return null;
+
+    bool isValidYmd(int y, int m, int d) {
+      if (y < 1900 || y > 2150 || m < 1 || m > 12 || d < 1 || d > 31) {
+        return false;
+      }
+      final dt = DateTime(y, m, d);
+      return dt.year == y && dt.month == m && dt.day == d;
+    }
+
+    int expandYear(int y) {
+      if (y >= 100) return y;
+      return y >= 70 ? 1900 + y : 2000 + y;
+    }
+
+    // 1. Direct ISO-8601 (with optional time/offset) — validate calendar date
+    //    explicitly so Dart's DateTime.tryParse never rolls 2026-02-31 -> 2026-03-03.
+    final isoPrefix =
+        RegExp(r'^(\d{4})-(\d{1,2})-(\d{1,2})(?:[T\s].*)?$').firstMatch(s);
+    if (isoPrefix != null) {
+      final y = int.tryParse(isoPrefix.group(1)!);
+      final m = int.tryParse(isoPrefix.group(2)!);
+      final d = int.tryParse(isoPrefix.group(3)!);
+      if (y == null || m == null || d == null || !isValidYmd(y, m, d)) {
+        return null;
+      }
+      final direct = DateTime.tryParse(s);
+      if (direct != null) return direct;
+    }
+
+    // 2. Numeric Unix timestamps (seconds or milliseconds) or Excel serial dates
+    if (RegExp(r'^\d+(?:\.\d+)?$').hasMatch(s)) {
+      final numVal = double.tryParse(s);
+      if (numVal != null && numVal.isFinite) {
+        if (!s.contains('.') && s.length >= 12 && s.length <= 14) {
+          final ms = int.tryParse(s);
+          if (ms != null) {
+            final dt = DateTime.fromMillisecondsSinceEpoch(ms);
+            if (dt.year >= 1970 && dt.year <= 2150) return dt;
+          }
+        } else if (!s.contains('.') && s.length == 10) {
+          final sec = int.tryParse(s);
+          if (sec != null) {
+            final dt = DateTime.fromMillisecondsSinceEpoch(sec * 1000);
+            if (dt.year >= 1970 && dt.year <= 2150) return dt;
+          }
+        } else if (numVal >= 20000 && numVal <= 80000) {
+          // Excel serial date (1899-12-30 epoch handles the 1900 leap-year bug).
+          final wholeDays = numVal.floor();
+          final fracMs = ((numVal - wholeDays) * 86400000).round();
+          return DateTime(1899, 12, 30)
+              .add(Duration(days: wholeDays, milliseconds: fracMs));
+        }
+      }
+      return null;
+    }
+
+    // 3. YMD with '/', '.', or '-' plus optional time suffix
+    final ymdMatch = RegExp(
+      r'^(\d{4})[-/\.](\d{1,2})[-/\.](\d{1,2})(?:[T\s]+(\d{1,2}):(\d{2})(?::(\d{2}))?)?$',
+    ).firstMatch(s);
+    if (ymdMatch != null) {
+      final y = int.tryParse(ymdMatch.group(1)!);
+      final m = int.tryParse(ymdMatch.group(2)!);
+      final d = int.tryParse(ymdMatch.group(3)!);
+      if (y != null && m != null && d != null && isValidYmd(y, m, d)) {
+        final hh = int.tryParse(ymdMatch.group(4) ?? '') ?? 0;
+        final mm = int.tryParse(ymdMatch.group(5) ?? '') ?? 0;
+        final ss = int.tryParse(ymdMatch.group(6) ?? '') ?? 0;
+        return DateTime(y, m, d, hh, mm, ss);
+      }
+      return null;
+    }
+
+    // 4. DMY / MDY with 2- or 4-digit year and optional time suffix
+    final dmyMatch = RegExp(
+      r'^(\d{1,2})[-/\.](\d{1,2})[-/\.](\d{2}|\d{4})(?:[T\s]+(\d{1,2}):(\d{2})(?::(\d{2}))?)?$',
+    ).firstMatch(s);
+    if (dmyMatch != null) {
+      final a = int.tryParse(dmyMatch.group(1)!);
+      final b = int.tryParse(dmyMatch.group(2)!);
+      final rawY = int.tryParse(dmyMatch.group(3)!);
+      if (a != null && b != null && rawY != null) {
+        final y = expandYear(rawY);
+        final hh = int.tryParse(dmyMatch.group(4) ?? '') ?? 0;
+        final mm = int.tryParse(dmyMatch.group(5) ?? '') ?? 0;
+        final ss = int.tryParse(dmyMatch.group(6) ?? '') ?? 0;
+        if (dateFormat == 'mdy') {
+          if (isValidYmd(y, a, b)) return DateTime(y, a, b, hh, mm, ss);
+          return null;
+        }
+        if (dateFormat == 'dmy' || dateFormat == 'auto') {
+          if (isValidYmd(y, b, a)) return DateTime(y, b, a, hh, mm, ss);
+          if (dateFormat == 'auto' && isValidYmd(y, a, b)) {
+            return DateTime(y, a, b, hh, mm, ss);
+          }
+          return null;
+        }
+        // Fallback when user chose 'ymd' but row is DMY/MDY
+        if (isValidYmd(y, b, a)) return DateTime(y, b, a, hh, mm, ss);
+        if (isValidYmd(y, a, b)) return DateTime(y, a, b, hh, mm, ss);
+      }
+    }
+
+    // 5. Common English month-name formats (e.g. "01 Dec 2026", "Dec 1, 2026")
+    for (final pattern in const [
+      'dd MMM yyyy',
+      'd MMM yyyy',
+      'MMM dd, yyyy',
+      'MMM d, yyyy',
+      'MMMM d, yyyy',
+      'd MMMM yyyy',
+    ]) {
+      try {
+        return DateFormat(pattern, 'en_US').parseStrict(s);
+      } catch (_) {}
+    }
+
+    return null;
+  }
+
+  static double? _parseImportAmount(String raw, {String currency = 'USD'}) {
+    var trimmed = raw.trim();
+    if (trimmed.isEmpty) return null;
+
+    bool negative = false;
+    if (trimmed.startsWith('(') && trimmed.endsWith(')')) {
+      negative = true;
+      trimmed = trimmed.substring(1, trimmed.length - 1).trim();
+    } else if (trimmed.endsWith('-') && !trimmed.startsWith('-')) {
+      negative = true;
+      trimmed = trimmed.substring(0, trimmed.length - 1).trim();
+    }
+
+    var cleaned = trimmed.replaceAll(RegExp(r'[^\d\.,\-+]'), '');
+    if (cleaned.isEmpty) return null;
+    if (cleaned.startsWith('-')) {
+      negative = true;
+      cleaned = cleaned.substring(1);
+    } else if (cleaned.startsWith('+')) {
+      cleaned = cleaned.substring(1);
+    }
+    if (cleaned.isEmpty || cleaned.contains('-') || cleaned.contains('+')) {
+      return null;
+    }
+
+    final lastComma = cleaned.lastIndexOf(',');
+    final lastDot = cleaned.lastIndexOf('.');
+    if (lastComma != -1 && lastDot != -1) {
+      if (lastComma > lastDot) {
+        // European format: 1.234,56
+        cleaned = cleaned.replaceAll('.', '').replaceAll(',', '.');
+      } else {
+        // US/UK format: 1,234.56
+        cleaned = cleaned.replaceAll(',', '');
+      }
+    } else if (lastComma != -1) {
+      final digitsAfter = cleaned.length - lastComma - 1;
+      final commaCount = ','.allMatches(cleaned).length;
+      final dec = currencyDecimals(currency);
+      if (commaCount == 1 && (digitsAfter == 1 || digitsAfter == 2)) {
+        cleaned = cleaned.replaceAll(',', '.');
+      } else if (commaCount == 1 && digitsAfter == 3 && dec == 3) {
+        // Respect 3-decimal currencies (KWD/BHD/JOD/OMR/TND/IQD): "12,345" -> 12.345
+        cleaned = cleaned.replaceAll(',', '.');
+      } else {
+        cleaned = cleaned.replaceAll(',', '');
+      }
+    }
+
+    final val = double.tryParse(cleaned);
+    if (val == null || !val.isFinite) return null;
+    return negative ? -val.abs() : val;
+  }
+
+  /// Classifies a CSV transaction type hint without false substring matches
+  /// (`credit card`, `subscription`, `recurring`, `crypto`, `principal`, etc.).
+  /// Returns `'income'`, `'expense'`, `'transfer'`, or `null` (ambiguous).
+  static String? _classifyCsvTxType(String rawHint) {
+    final norm = rawHint.trim().toLowerCase();
+    if (norm.isEmpty) return null;
+    if (norm == 'transfer' ||
+        norm == 'internal transfer' ||
+        norm == 'transfer in' ||
+        norm == 'transfer out' ||
+        norm == 'xfer') {
+      return 'transfer';
+    }
+    const incomeExact = {
+      'income',
+      'inc',
+      'cr',
+      'credit',
+      'deposit',
+      'inflow',
+      'earning',
+      'salary',
+      '+',
+    };
+    const expenseExact = {
+      'expense',
+      'exp',
+      'dr',
+      'debit',
+      'withdrawal',
+      'withdraw',
+      'outflow',
+      'spend',
+      'payment',
+      'purchase',
+      '-',
+    };
+    if (incomeExact.contains(norm)) return 'income';
+    if (expenseExact.contains(norm)) return 'expense';
+
+    final tokens = norm
+        .split(RegExp(r'[^a-z]+'))
+        .where((t) => t.isNotEmpty)
+        .toSet();
+    if (tokens.contains('transfer') || tokens.contains('xfer')) {
+      return 'transfer';
+    }
+    if (tokens.contains('income') ||
+        tokens.contains('deposit') ||
+        tokens.contains('inflow') ||
+        tokens.contains('cr')) {
+      if (!tokens.contains('card') &&
+          !tokens.contains('expense') &&
+          !tokens.contains('debit')) {
+        return 'income';
+      }
+    }
+    if (tokens.contains('expense') ||
+        tokens.contains('debit') ||
+        tokens.contains('dr') ||
+        tokens.contains('withdrawal') ||
+        tokens.contains('withdraw') ||
+        tokens.contains('outflow')) {
+      return 'expense';
+    }
+    return null;
+  }
+
+  static int _trackWalletCategoryIcon(String name, String type) {
+    final lower = name.toLowerCase();
+    if (lower.contains('food') || lower.contains('dining') || lower.contains('restaurant')) {
+      return 13;
+    }
+    if (lower.contains('grocer')) return 16;
+    if (lower.contains('coffee') || lower.contains('cafe')) return 14;
+    if (lower.contains('bill') || lower.contains('util')) return 10;
+    if (lower.contains('home') || lower.contains('rent') || lower.contains('house')) {
+      return 17;
+    }
+    if (lower.contains('transport') || lower.contains('car') || lower.contains('fuel')) {
+      return 23;
+    }
+    if (lower.contains('gift')) return 12;
+    if (lower.contains('invest')) return 5;
+    if (lower.contains('saving')) return 4;
+    if (lower.contains('salary') || type == 'income') return 8;
+    return 1;
+  }
+
   /// Imports column-mapped rows from a generic CSV file inside a mutex with an
-  /// automatic pre-import safety snapshot (supporting Undo Restore).
-  Future<int> importGenericCsv({
+  /// automatic pre-import safety snapshot (supporting Undo Restore), duplicate
+  /// skipping, strict date/amount parsing, subcategory creation, and transfer
+  /// category (`sys_transfer`) enforcement.
+  Future<ImportResult> importGenericCsv({
     required List<List<String>> rows,
     required int dateCol,
     required int amountCol,
@@ -5300,110 +6836,383 @@ class AppProvider extends ChangeNotifier {
     int? descCol,
     int? accountCol,
     int? categoryCol,
+    int? subcategoryCol,
     int? currencyCol,
     int? noteCol,
+    String dateFormat = 'auto',
+    String? fallbackAccountId,
   }) async {
-    return await _serializeMutation<int>(() async {
-      if (transactions.isNotEmpty || accounts.isNotEmpty) {
-        await _createSafetySnapshot();
+    if (dateCol < 0 || amountCol < 0) {
+      throw const FormatException('Date and Amount column indices must be >= 0.');
+    }
+    return await _serializeMutation<ImportResult>(() async {
+      final nonGoldAccounts = accounts.where((a) => !a.isGold).toList();
+      final fallbackAcc = (fallbackAccountId != null &&
+              fallbackAccountId.isNotEmpty)
+          ? nonGoldAccounts.firstWhereOrNull((a) => a.id == fallbackAccountId)
+          : null;
+      final defaultAcc = fallbackAcc ?? nonGoldAccounts.firstOrNull;
+      if (defaultAcc == null) {
+        throw StateError(
+          'No non-gold account available to import CSV transactions into.',
+        );
       }
-      final defaultAcc = accounts.where((a) => !a.isGold).firstOrNull;
+
       final defaultExpCat =
-          userCategories.where((c) => c.type == 'expense').firstOrNull;
+          userCategories.where((c) => c.type == 'expense' && !c.isSubcategory).firstOrNull ??
+              userCategories.where((c) => c.type == 'expense').firstOrNull;
       final defaultIncCat =
-          userCategories.where((c) => c.type == 'income').firstOrNull;
+          userCategories.where((c) => c.type == 'income' && !c.isSubcategory).firstOrNull ??
+              userCategories.where((c) => c.type == 'income').firstOrNull;
 
       String cell(List<String> row, int? idx) =>
-          (idx != null && idx < row.length) ? row[idx].trim() : '';
+          (idx != null && idx >= 0 && idx < row.length) ? row[idx].trim() : '';
 
-      DateTime? parseDate(String raw) {
-        final s = raw.trim();
-        final direct = DateTime.tryParse(s);
-        if (direct != null) return direct;
-        final m = RegExp(r'^(\d{1,2})[-/\.](\d{1,2})[-/\.](20\d{2})$')
-            .firstMatch(s);
-        if (m != null) {
-          final a = int.tryParse(m.group(1)!);
-          final b = int.tryParse(m.group(2)!);
-          final y = int.tryParse(m.group(3)!);
-          if (a != null && b != null && y != null) {
-            if (b >= 1 && b <= 12 && a >= 1 && a <= 31) return DateTime(y, b, a);
-            if (a >= 1 && a <= 12 && b >= 1 && b <= 31) return DateTime(y, a, b);
+      final existingFingerprints = <String>{
+        for (final t in transactions)
+          _txFingerprint(
+            t.date,
+            t.amount,
+            t.accountId,
+            t.description,
+            t.currency.isEmpty
+                ? (accountById(t.accountId)?.currency ?? settings.currency)
+                : t.currency,
+          ),
+      };
+
+      const palette = <int>[
+        0xFF1565C0,
+        0xFFE65100,
+        0xFF2E7D32,
+        0xFF880E4F,
+        0xFF00838F,
+        0xFF6A1B9A,
+        0xFFF9A825,
+        0xFFAD1457,
+      ];
+      final workingCategories = List<AppCategory>.from(categories);
+      final newCategories = <AppCategory>[];
+      final warnings = <String>{};
+
+      AppCategory? resolveCategoryAndSub(
+        String rawCat,
+        String rawSub,
+        String catType,
+      ) {
+        final fallback = catType == 'income' ? defaultIncCat : defaultExpCat;
+        if (rawCat.isEmpty && rawSub.isEmpty) return fallback;
+
+        AppCategory? parent;
+        if (rawCat.isNotEmpty) {
+          parent = workingCategories.firstWhereOrNull(
+            (c) =>
+                !c.isSystem &&
+                !c.isSubcategory &&
+                c.type == catType &&
+                c.name.toLowerCase() == rawCat.toLowerCase(),
+          );
+          if (parent == null && rawSub.isNotEmpty) {
+            parent = AppCategory(
+              id: newId(),
+              name: rawCat,
+              type: catType,
+              colorValue: palette[workingCategories.length % palette.length],
+              iconCodePoint: _trackWalletCategoryIcon(rawCat, catType),
+              orderIndex: workingCategories.length,
+            );
+            workingCategories.add(parent);
+            newCategories.add(parent);
+          } else if (parent == null) {
+            return fallback;
           }
         }
-        return null;
+
+        if (rawSub.isNotEmpty && parent != null) {
+          final existingSub = workingCategories.firstWhereOrNull(
+            (c) =>
+                !c.isSystem &&
+                c.parentId == parent!.id &&
+                c.name.toLowerCase() == rawSub.toLowerCase(),
+          );
+          if (existingSub != null) return existingSub;
+          final sub = AppCategory(
+            id: newId(),
+            name: rawSub,
+            type: parent.type,
+            colorValue: parent.colorValue,
+            iconCodePoint: parent.iconCodePoint > 0 ? parent.iconCodePoint : 1,
+            orderIndex: workingCategories.length,
+            parentId: parent.id,
+          );
+          workingCategories.add(sub);
+          newCategories.add(sub);
+          return sub;
+        }
+        return parent ?? fallback;
       }
 
-      int imported = 0;
-      for (final row in rows) {
-        final date = parseDate(cell(row, dateCol));
-        final rawAmt = cell(row, amountCol)
-            .replaceAll(',', '')
-            .replaceAll(RegExp(r'[^\d\.\-]'), '');
-        final parsedAmt = double.tryParse(rawAmt);
-        if (date == null || parsedAmt == null || parsedAmt == 0) continue;
+      int skipped = 0;
+      int duplicates = 0;
 
-        final typeHint = cell(row, typeCol).toLowerCase();
-        final isIncome = typeHint.contains('inc') ||
-            typeHint.contains('cr') ||
-            typeHint.contains('deposit') ||
-            (typeHint.isEmpty && parsedAmt > 0);
-        final type = isIncome ? 'income' : 'expense';
-        final absAmt = parsedAmt.abs();
+      final candidateRows = <({
+        DateTime date,
+        double parsedAmt,
+        String txType,
+        Account acc,
+        String balAccId,
+        Account balAcc,
+        String rawCat,
+        String rawSub,
+        String desc,
+        String note,
+        String resolvedCur,
+      })>[];
+
+      for (final row in rows) {
+        final date = _parseImportDate(cell(row, dateCol), dateFormat: dateFormat);
+        if (date == null) {
+          skipped++;
+          continue;
+        }
 
         final accName = cell(row, accountCol);
-        var acc = accounts
-            .where((a) => a.name.toLowerCase() == accName.toLowerCase())
-            .firstOrNull;
+        var acc = accName.isNotEmpty
+            ? nonGoldAccounts.firstWhereOrNull(
+                (a) => a.name.toLowerCase() == accName.toLowerCase(),
+              )
+            : null;
+        if (accName.isNotEmpty && acc == null) {
+          final goldMatch = accounts.firstWhereOrNull(
+            (a) => a.isGold && a.name.toLowerCase() == accName.toLowerCase(),
+          );
+          if (goldMatch != null) {
+            warnings.add(
+              'Account "${goldMatch.name}" is a gold account; routed row(s) to "${defaultAcc.name}".',
+            );
+          }
+        }
         acc ??= defaultAcc;
-        if (acc == null) continue;
 
-        final catName = cell(row, categoryCol);
-        var cat = userCategories
-            .where((c) =>
-                c.type == type &&
-                c.name.toLowerCase() == catName.toLowerCase())
-            .firstOrNull;
-        cat ??= isIncome ? defaultIncCat : defaultExpCat;
+        final rawCur = cell(row, currencyCol).toUpperCase();
+        String resolvedCur;
+        if (rawCur.isEmpty) {
+          resolvedCur = acc.currency;
+        } else if (_validCurrencyCodes.contains(rawCur)) {
+          resolvedCur = rawCur;
+        } else {
+          warnings.add(
+            'Unknown currency "$rawCur"; used "${acc.currency}" instead.',
+          );
+          resolvedCur = acc.currency;
+        }
 
-        final desc = cell(row, descCol);
-        final note = cell(row, noteCol);
-        final cur = cell(row, currencyCol).toUpperCase();
+        final parsedAmt = _parseImportAmount(
+          cell(row, amountCol),
+          currency: resolvedCur,
+        );
+        if (parsedAmt == null || parsedAmt == 0 || !parsedAmt.isFinite) {
+          skipped++;
+          continue;
+        }
 
-        await addTransaction(AppTransaction(
-          id: newId(),
-          type: type,
-          amount: absAmt,
-          description: desc.isNotEmpty ? desc : (cat?.name ?? 'Imported'),
-          accountId: acc.id,
-          categoryId: cat?.id ?? '',
+        final typeHint = cell(row, typeCol);
+        final classified = _classifyCsvTxType(typeHint);
+        final txType = classified ?? (parsedAmt > 0 ? 'income' : 'expense');
+
+        final balAccId = balanceAccountIdFor(acc.id);
+        final balAcc = accountById(balAccId) ?? acc;
+        if (balAcc.isGold) {
+          skipped++;
+          continue;
+        }
+
+        candidateRows.add((
           date: date,
-          note: note,
-          currency: cur.isNotEmpty ? cur : acc.currency,
+          parsedAmt: parsedAmt,
+          txType: txType,
+          acc: acc,
+          balAccId: balAccId,
+          balAcc: balAcc,
+          rawCat: cell(row, categoryCol),
+          rawSub: cell(row, subcategoryCol),
+          desc: cell(row, descCol),
+          note: cell(row, noteCol),
+          resolvedCur: resolvedCur,
         ));
-        imported++;
       }
-      lastExternalImportCount = imported;
-      return imported;
+
+      // Pair matching opposite-sign transfer rows within 5s.
+      final transferGroupByIdx = <int, String>{};
+      for (int i = 0; i < candidateRows.length; i++) {
+        final r = candidateRows[i];
+        if (r.txType != 'transfer' || transferGroupByIdx.containsKey(i)) {
+          continue;
+        }
+        final absAmt = r.parsedAmt.abs();
+        int? matchIdx;
+        for (int j = i + 1; j < candidateRows.length; j++) {
+          if (transferGroupByIdx.containsKey(j)) continue;
+          final cand = candidateRows[j];
+          if (cand.txType != 'transfer') continue;
+          if (cand.balAccId == r.balAccId) continue;
+          if (cand.date.difference(r.date).inSeconds.abs() <= 5 &&
+              cand.parsedAmt * r.parsedAmt < 0 &&
+              (cand.resolvedCur != r.resolvedCur ||
+                  (cand.parsedAmt.abs() - absAmt).abs() < 0.001)) {
+            matchIdx = j;
+            break;
+          }
+        }
+        final gid = matchIdx != null ? newId() : 'tr_csv_single_${newId()}';
+        transferGroupByIdx[i] = gid;
+        if (matchIdx != null) transferGroupByIdx[matchIdx] = gid;
+      }
+
+      final newTransactions = <AppTransaction>[];
+      final accountDeltas = <String, double>{};
+
+      for (int i = 0; i < candidateRows.length; i++) {
+        final r = candidateRows[i];
+        final absAmt = r.parsedAmt.abs();
+        final isTransfer = r.txType == 'transfer';
+        final isIncome = isTransfer
+            ? (r.desc.toLowerCase().contains('transfer in') || r.parsedAmt > 0)
+            : r.txType == 'income';
+
+        final cat = isTransfer
+            ? null
+            : resolveCategoryAndSub(
+                r.rawCat,
+                r.rawSub,
+                isIncome ? 'income' : 'expense',
+              );
+        final resolvedDesc = r.desc.isNotEmpty
+            ? r.desc
+            : (isTransfer
+                ? (isIncome ? 'Transfer in' : 'Transfer out')
+                : (cat?.name ?? 'Imported'));
+
+        final fp = _txFingerprint(
+          r.date,
+          absAmt,
+          r.balAccId,
+          resolvedDesc,
+          r.resolvedCur,
+        );
+        if (existingFingerprints.contains(fp)) {
+          duplicates++;
+          continue;
+        }
+        existingFingerprints.add(fp);
+
+        final tx = AppTransaction(
+          id: newId(),
+          type: isIncome ? 'income' : 'expense',
+          amount: absAmt,
+          description: resolvedDesc,
+          accountId: r.balAccId,
+          paidViaAccountId: r.balAccId != r.acc.id ? r.acc.id : null,
+          categoryId: isTransfer ? 'sys_transfer' : (cat?.id ?? ''),
+          date: r.date,
+          note: r.note,
+          currency: r.resolvedCur == r.balAcc.currency ? '' : r.resolvedCur,
+          transferGroupId: isTransfer ? transferGroupByIdx[i] : null,
+        );
+
+        final double accAmt;
+        if (r.resolvedCur == r.balAcc.currency) {
+          accAmt = absAmt;
+        } else {
+          final converted =
+              convertBetween(absAmt, r.resolvedCur, r.balAcc.currency);
+          if (converted == null) {
+            warnings.add(
+              'Exchange rate unavailable for ${r.resolvedCur}→${r.balAcc.currency}; applied 1:1.',
+            );
+            accAmt = absAmt;
+          } else {
+            accAmt = converted;
+          }
+        }
+        newTransactions.add(tx);
+        accountDeltas[r.balAccId] =
+            (accountDeltas[r.balAccId] ?? 0.0) + (isIncome ? accAmt : -accAmt);
+      }
+
+      if (newTransactions.isNotEmpty) {
+        await _createSafetySnapshot();
+        await _retryOnDbLock(
+          () => DBHelper.batchImportExternal(
+            newAccounts: const [],
+            newCategories: newCategories,
+            newTransactions: newTransactions,
+            accountBalanceDeltas: accountDeltas,
+          ),
+        );
+        if (newCategories.isNotEmpty) {
+          categories = await DBHelper.getCategories();
+        }
+        transactions = await DBHelper.getTransactions();
+        accounts = await DBHelper.getAccounts();
+        notifyListeners();
+        updateHomeWidgets();
+        recordNetWorthSnapshot();
+      }
+      final result = ImportResult(
+        source: 'csv',
+        imported: newTransactions.length,
+        skipped: skipped,
+        duplicates: duplicates,
+        warnings: warnings.toList(),
+      );
+      lastExternalImportCount = result.imported;
+      lastImportResult = result;
+      return result;
     });
   }
 
-  /// Creates a local safety snapshot, wipes all data tables, deletes local
-  /// invoice files, cancels notifications, clears App Lock PIN, resets
-  /// settings to defaults, and reloads cleanly.
+  /// Creates a local safety snapshot (kept on disk so the user can undo an
+  /// accidental factory reset), wipes all data tables, deletes local invoice
+  /// files, cancels notifications, disables auto-backup, clears App Lock PIN,
+  /// resets settings to defaults, and reloads cleanly.
   Future<void> factoryResetAllData() async {
     await _serializeMutation(() async {
       await _createSafetySnapshot();
 
+      // Disable background auto-backup so it can never overwrite backups with an empty DB.
+      try {
+        await AutoBackupService.disableAndClearConfig();
+      } catch (_) {}
+
+      // Cancel all pending reminders across every notification domain.
+      try {
+        await _notif.cancelAll();
+        await _lendedNotif.cancelAll();
+        await _budgetNotif.cancelAll();
+        await _loanNotif.cancelAll();
+        await CreditReminderService().cancelAll();
+        await CertificateReminderService().cancelAll();
+        await InvoiceWarrantyReminderService().cancelAll();
+        await _dailyNotif.cancelDailyReminder();
+        await NotificationCore.cancel(AutoBackupService.failureNotificationId);
+      } catch (_) {}
+
+      // Clear queued installment celebrations so stale popups never appear post-reset.
+      try {
+        final prefs = await SharedPreferences.getInstance();
+        await prefs.remove('pending_installment_celebrations');
+      } catch (_) {}
+
       // Clear all local invoice scans & orphaned directories
       await InvoiceStorageService().clearAllInvoiceFiles();
 
-      // Wipe all tables via empty importAll (re-seeds system categories automatically)
+      // Wipe all 20 tables via empty importAll (re-seeds default + system categories)
       final emptyData = <String, dynamic>{
         'version': AppDatabase.currentSchemaVersion,
         for (final t in AppDatabase.backupTables) t: <Map<String, dynamic>>[],
       };
-      await DBHelper.importAll(emptyData);
+      await _retryOnDbLock(() => DBHelper.importAll(emptyData));
 
       // Clear App Lock PIN and privacy flag
       await AppLockService().clearPin();
@@ -5417,19 +7226,27 @@ class AppProvider extends ChangeNotifier {
       );
       setNumberFormatConfig(settings.numberFormat);
       setDateFormatConfig(settings.dateFormat);
-      await _saveSettings();
+      await _saveSettings(notify: false);
 
       _historyCache.clear();
       _alertedBudgetPeriods.clear();
       _blockedAutoPayIds.clear();
-      await load();
+      lastExternalImportCount = 0;
+      lastImportResult = null;
+      isTransactionSelectionMode = false;
+      await load(skipSideEffects: true);
+      updateHomeWidgets();
     });
   }
 
   // ── External Backups ──────────────────────────────────────────────────
   int lastExternalImportCount = 0;
+  ImportResult? lastImportResult;
 
   Future<bool> restoreExternalBackup(String source) async {
+    if (source != 'greenstash' && source != 'trackwallet') {
+      throw ArgumentError.value(source, 'source', 'Unsupported external source.');
+    }
     final isJson = source == 'greenstash';
     final isCsv = source == 'trackwallet';
     final pickedFiles = await FilePickerPlatform.instance.pickFiles(
@@ -5438,47 +7255,60 @@ class AppProvider extends ChangeNotifier {
     );
     if (pickedFiles.isEmpty) return false;
 
-    final ext = pickedFiles.first.extension?.toLowerCase();
-    if (isJson && ext != 'json') {
+    final picked = pickedFiles.first;
+    final rawExt = picked.extension?.toLowerCase();
+    final nameLower = picked.name.toLowerCase();
+    final matchesJson = rawExt == 'json' ||
+        ((rawExt == null || rawExt.isEmpty) && nameLower.endsWith('.json'));
+    final matchesCsv = rawExt == 'csv' ||
+        ((rawExt == null || rawExt.isEmpty) && nameLower.endsWith('.csv'));
+    if (isJson && !matchesJson) {
       throw const FormatException('Please select a .json file.');
     }
-    if (isCsv && ext != 'csv') {
+    if (isCsv && !matchesCsv) {
       throw const FormatException('Please select a .csv file.');
     }
 
-    final picked = pickedFiles.first;
-    String contentStr;
+    List<int> rawBytes;
     final path = picked.path;
-    if (path != null) {
-      contentStr = await File(path).readAsString();
-    } else {
-      final bytes = await picked.readAsBytes();
-      contentStr = utf8.decode(bytes);
+    try {
+      rawBytes = await picked.readAsBytes();
+    } catch (_) {
+      if (path != null) {
+        rawBytes = await File(path).readAsBytes();
+      } else {
+        rethrow;
+      }
     }
+    final contentStr = decodeTextBytes(rawBytes);
 
     if (source == 'greenstash') {
-      await _restoreGreenStash(contentStr);
-    } else if (source == 'trackwallet') {
-      lastExternalImportCount = await restoreTrackWallet(contentStr);
+      final result = await _restoreGreenStash(contentStr);
+      lastImportResult = result;
+      lastExternalImportCount = result.imported;
+    } else {
+      final result = await restoreTrackWallet(contentStr);
+      lastImportResult = result;
+      lastExternalImportCount = result.imported;
     }
     return true;
   }
 
   /// Imports transactions, accounts, parent categories, subcategories, and
   /// paired/single-leg transfers from a TrackWallet CSV export.
-  /// Returns the number of imported transactions.
-  Future<int> restoreTrackWallet(String csvContent) async {
-    return await _serializeMutation(() async {
-      // Strip optional UTF-8 BOM.
-      final cleaned = csvContent.startsWith('\uFEFF')
-          ? csvContent.substring(1)
-          : csvContent;
-      final lines = cleaned.split(RegExp(r'\r?\n'));
+  Future<ImportResult> restoreTrackWallet(String csvContent) async {
+    return await _serializeMutation<ImportResult>(() async {
+      final allRows = parseCsvRows(csvContent, delimiter: ',');
 
       int startIndex = -1;
-      for (int i = 0; i < lines.length; i++) {
-        final lower = lines[i].trim().toLowerCase();
-        if (lower.startsWith('date,transaction,account,currency,amount')) {
+      for (int i = 0; i < allRows.length; i++) {
+        final r = allRows[i];
+        if (r.length >= 5 &&
+            r[0].trim().toLowerCase() == 'date' &&
+            r[1].trim().toLowerCase() == 'transaction' &&
+            r[2].trim().toLowerCase() == 'account' &&
+            r[3].trim().toLowerCase() == 'currency' &&
+            r[4].trim().toLowerCase() == 'amount') {
           startIndex = i + 1;
           break;
         }
@@ -5487,10 +7317,6 @@ class AppProvider extends ChangeNotifier {
         throw const FormatException(
           'Invalid TrackWallet CSV format: Header row not found.',
         );
-      }
-
-      if (transactions.isNotEmpty || accounts.isNotEmpty) {
-        await _createSafetySnapshot();
       }
 
       const palette = <int>[
@@ -5537,22 +7363,29 @@ class AppProvider extends ChangeNotifier {
       })>[];
 
       final currencyCounts = <String, int>{};
+      int skipped = 0;
 
-      for (int i = startIndex; i < lines.length; i++) {
-        final line = lines[i].trim();
-        if (line.isEmpty) continue;
-        final row = _parseCsvRow(line);
-        if (row.length < 7) continue;
+      for (int i = startIndex; i < allRows.length; i++) {
+        final row = allRows[i];
+        if (row.length < 7) {
+          skipped++;
+          continue;
+        }
 
-        final date = DateTime.tryParse(row[0].trim());
-        if (date == null) continue;
+        final date = _parseImportDate(row[0]);
+        if (date == null) {
+          skipped++;
+          continue;
+        }
         final txType = row[1].trim();
         final accountName = row[2].trim();
-        final currency = row[3].trim().isNotEmpty
-            ? row[3].trim().toUpperCase()
-            : settings.currency;
-        final signedAmount = double.tryParse(row[4].trim());
-        if (signedAmount == null || signedAmount == 0) continue;
+        final rawCur = row[3].trim().toUpperCase();
+        final currency = rawCur.isNotEmpty ? rawCur : settings.currency;
+        final signedAmount = _parseImportAmount(row[4], currency: currency);
+        if (signedAmount == null || signedAmount == 0 || !signedAmount.isFinite) {
+          skipped++;
+          continue;
+        }
 
         final categoryName = row[6].trim();
         final subcategoryName = row.length > 7 ? row[7].trim() : '';
@@ -5577,29 +7410,40 @@ class AppProvider extends ChangeNotifier {
         );
       }
 
-      // Adopt CSV primary currency during initial onboarding.
+      // Adopt CSV primary currency during initial onboarding (persisted before reload!).
+      String? adoptedPrimaryCur;
       if (!settings.onboarded && currencyCounts.isNotEmpty) {
         final primaryCur = (currencyCounts.entries.toList()
               ..sort((a, b) => b.value.compareTo(a.value)))
             .first
             .key;
         if (primaryCur.isNotEmpty) {
-          updateSetting('currency', primaryCur);
+          adoptedPrimaryCur = primaryCur;
         }
       }
 
       final workingAccounts = List<Account>.from(accounts);
       final newAccounts = <Account>[];
       final accountDeltas = <String, double>{};
+      final warnings = <String>{};
 
       Account resolveAccount(String name, String currency) {
         final existing = workingAccounts.firstWhereOrNull(
-          (a) => a.name.toLowerCase() == name.toLowerCase(),
+          (a) => !a.isGold && a.name.toLowerCase() == name.toLowerCase(),
         );
         if (existing != null) return existing;
+        final goldConflict = workingAccounts.any(
+          (a) => a.isGold && a.name.toLowerCase() == name.toLowerCase(),
+        );
+        final resolvedName = goldConflict ? '$name (Imported)' : name;
+        if (goldConflict) {
+          warnings.add(
+            'Account "$name" matched an existing gold account; created "$resolvedName".',
+          );
+        }
         final acc = Account(
           id: newId(),
-          name: name,
+          name: resolvedName,
           type: 'bank',
           currency: currency,
           balance: 0,
@@ -5635,7 +7479,7 @@ class AppProvider extends ChangeNotifier {
           name: cleanName,
           type: catType,
           colorValue: palette[workingCategories.length % palette.length],
-          iconCodePoint: 0,
+          iconCodePoint: _trackWalletCategoryIcon(cleanName, catType),
           orderIndex: workingCategories.length,
         );
         workingCategories.add(cat);
@@ -5658,7 +7502,9 @@ class AppProvider extends ChangeNotifier {
           name: subName,
           type: parent.type,
           colorValue: parent.colorValue,
-          iconCodePoint: 0,
+          iconCodePoint: parent.iconCodePoint > 0
+              ? parent.iconCodePoint
+              : _trackWalletCategoryIcon(subName, parent.type),
           orderIndex: workingCategories.length,
           parentId: parent.id,
         );
@@ -5667,7 +7513,9 @@ class AppProvider extends ChangeNotifier {
         return sub;
       }
 
-      // Pair matching opposite-sign Transfer rows (same timestamp to second & amount).
+      // Pair matching opposite-sign Transfer rows:
+      // 1. Same-currency exact amount within 5s.
+      // 2. Cross-currency unique opposite-sign match within 5s on distinct accounts.
       final transferGroupByIndex = <int, String>{};
       for (int i = 0; i < parsedRows.length; i++) {
         final r = parsedRows[i];
@@ -5681,7 +7529,8 @@ class AppProvider extends ChangeNotifier {
           if (transferGroupByIndex.containsKey(j)) continue;
           final cand = parsedRows[j];
           if (cand.txType.toLowerCase() != 'transfer') continue;
-          if ((cand.signedAmount.abs() - absAmt).abs() < 0.001 &&
+          if (cand.currency == r.currency &&
+              (cand.signedAmount.abs() - absAmt).abs() < 0.001 &&
               cand.signedAmount * r.signedAmount < 0 &&
               cand.accountName.toLowerCase() != r.accountName.toLowerCase() &&
               cand.date.difference(r.date).inSeconds.abs() <= 5) {
@@ -5689,39 +7538,104 @@ class AppProvider extends ChangeNotifier {
             break;
           }
         }
-        final groupId = matchIdx != null
-            ? newId()
-            : 'tr_tw_single_${newId()}';
+        if (matchIdx == null) {
+          final crossCandidates = <int>[];
+          for (int j = i + 1; j < parsedRows.length; j++) {
+            if (transferGroupByIndex.containsKey(j)) continue;
+            final cand = parsedRows[j];
+            if (cand.txType.toLowerCase() != 'transfer') continue;
+            if (cand.currency != r.currency &&
+                cand.signedAmount * r.signedAmount < 0 &&
+                cand.accountName.toLowerCase() != r.accountName.toLowerCase() &&
+                cand.date.difference(r.date).inSeconds.abs() <= 5) {
+              crossCandidates.add(j);
+            }
+          }
+          if (crossCandidates.length == 1) {
+            matchIdx = crossCandidates.first;
+          }
+        }
+        final groupId = matchIdx != null ? newId() : 'tr_tw_single_${newId()}';
         transferGroupByIndex[i] = groupId;
         if (matchIdx != null) {
           transferGroupByIndex[matchIdx] = groupId;
         }
       }
 
+      final existingFingerprints = <String>{
+        for (final t in transactions)
+          _txFingerprint(
+            t.date,
+            t.amount,
+            t.accountId,
+            t.description,
+            t.currency.isEmpty
+                ? (accountById(t.accountId)?.currency ?? settings.currency)
+                : t.currency,
+          ),
+      };
+
       final newTransactions = <AppTransaction>[];
+      int duplicates = 0;
+
+      Account resolveBalanceAcc(Account acc) {
+        if (acc.isDebit &&
+            acc.linkedAccountId != null &&
+            acc.linkedAccountId!.isNotEmpty) {
+          final parent = workingAccounts
+              .firstWhereOrNull((a) => a.id == acc.linkedAccountId && !a.isGold);
+          if (parent != null) return parent;
+        }
+        return acc;
+      }
+
       for (int i = 0; i < parsedRows.length; i++) {
         final r = parsedRows[i];
         final acc = resolveAccount(r.accountName, r.currency);
+        final balAcc = resolveBalanceAcc(acc);
         final absAmt = r.signedAmount.abs();
         final lowerType = r.txType.toLowerCase();
 
         if (lowerType == 'transfer') {
           final isIncoming = r.signedAmount > 0;
+          final desc = isIncoming ? 'Transfer in' : 'Transfer out';
+          final fp = _txFingerprint(r.date, absAmt, balAcc.id, desc, r.currency);
+          if (existingFingerprints.contains(fp)) {
+            duplicates++;
+            continue;
+          }
+          existingFingerprints.add(fp);
+
           final tx = AppTransaction(
             id: newId(),
             type: isIncoming ? 'income' : 'expense',
             amount: absAmt,
-            description: isIncoming ? 'Transfer in' : 'Transfer out',
-            accountId: acc.id,
+            description: desc,
+            accountId: balAcc.id,
+            paidViaAccountId: balAcc.id != acc.id ? acc.id : null,
             categoryId: 'sys_transfer',
             date: r.date,
             note: r.note,
-            currency: r.currency == acc.currency ? '' : r.currency,
+            currency: r.currency == balAcc.currency ? '' : r.currency,
             transferGroupId: transferGroupByIndex[i],
           );
           newTransactions.add(tx);
-          accountDeltas[acc.id] =
-              (accountDeltas[acc.id] ?? 0.0) + (isIncoming ? absAmt : -absAmt);
+          final double deltaAmt;
+          if (r.currency == balAcc.currency) {
+            deltaAmt = absAmt;
+          } else {
+            final converted = convertBetween(absAmt, r.currency, balAcc.currency);
+            if (converted == null) {
+              warnings.add(
+                'Exchange rate unavailable for ${r.currency}→${balAcc.currency}; applied 1:1.',
+              );
+              deltaAmt = absAmt;
+            } else {
+              deltaAmt = converted;
+            }
+          }
+          accountDeltas[balAcc.id] = (accountDeltas[balAcc.id] ?? 0.0) +
+              (isIncoming ? deltaAmt : -deltaAmt);
         } else {
           final isIncome = lowerType == 'income' ||
               (lowerType != 'expense' && r.signedAmount > 0);
@@ -5737,130 +7651,238 @@ class AppProvider extends ChangeNotifier {
                   ? r.subcategoryName
                   : parentCat.name);
 
+          final fp = _txFingerprint(r.date, absAmt, balAcc.id, desc, r.currency);
+          if (existingFingerprints.contains(fp)) {
+            duplicates++;
+            continue;
+          }
+          existingFingerprints.add(fp);
+
           final tx = AppTransaction(
             id: newId(),
             type: catType,
             amount: absAmt,
             description: desc,
-            accountId: acc.id,
+            accountId: balAcc.id,
+            paidViaAccountId: balAcc.id != acc.id ? acc.id : null,
             categoryId: targetCat.id,
             date: r.date,
             note: r.note,
-            currency: r.currency == acc.currency ? '' : r.currency,
+            currency: r.currency == balAcc.currency ? '' : r.currency,
           );
           newTransactions.add(tx);
-          accountDeltas[acc.id] =
-              (accountDeltas[acc.id] ?? 0.0) + (isIncome ? absAmt : -absAmt);
+          final double deltaAmt;
+          if (r.currency == balAcc.currency) {
+            deltaAmt = absAmt;
+          } else {
+            final converted = convertBetween(absAmt, r.currency, balAcc.currency);
+            if (converted == null) {
+              warnings.add(
+                'Exchange rate unavailable for ${r.currency}→${balAcc.currency}; applied 1:1.',
+              );
+              deltaAmt = absAmt;
+            } else {
+              deltaAmt = converted;
+            }
+          }
+          accountDeltas[balAcc.id] =
+              (accountDeltas[balAcc.id] ?? 0.0) + (isIncome ? deltaAmt : -deltaAmt);
         }
       }
 
-      await DBHelper.batchImportExternal(
-        newAccounts: newAccounts,
-        newCategories: newCategories,
-        newTransactions: newTransactions,
-        accountBalanceDeltas: accountDeltas,
+      if (newTransactions.isNotEmpty) {
+        await _createSafetySnapshot();
+        if (adoptedPrimaryCur != null) {
+          settings.currency = adoptedPrimaryCur;
+          await _saveSettings(notify: false);
+        }
+        await _retryOnDbLock(
+          () => DBHelper.batchImportExternal(
+            newAccounts: newAccounts,
+            newCategories: newCategories,
+            newTransactions: newTransactions,
+            accountBalanceDeltas: accountDeltas,
+          ),
+        );
+        await load(skipSideEffects: true);
+      }
+
+      final result = ImportResult(
+        source: 'trackwallet',
+        imported: newTransactions.length,
+        skipped: skipped,
+        duplicates: duplicates,
+        warnings: warnings.toList(),
       );
-      await load();
-      return newTransactions.length;
+      lastExternalImportCount = result.imported;
+      lastImportResult = result;
+      return result;
     });
   }
 
+  static double? _parseJsonDouble(dynamic raw) {
+    if (raw is num) {
+      final d = raw.toDouble();
+      return d.isFinite ? d : null;
+    }
+    if (raw is String) {
+      final d = double.tryParse(raw.trim());
+      return (d != null && d.isFinite) ? d : null;
+    }
+    return null;
+  }
 
-  Future<void> _restoreGreenStash(String jsonStr) async {
-    await _serializeMutation(() async {
-      if (transactions.isNotEmpty || accounts.isNotEmpty || savingsGoals.isNotEmpty) {
-        await _createSafetySnapshot();
-      }
+  static DateTime? _parseJsonTimestamp(dynamic raw) {
+    if (raw is num && raw.isFinite) {
+      final v = raw.toInt();
+      if (v <= 0) return null;
+      // Seconds vs milliseconds heuristic
+      final ms = v < 100000000000 ? v * 1000 : v;
+      final dt = DateTime.fromMillisecondsSinceEpoch(ms);
+      return (dt.year >= 1970 && dt.year <= 2150) ? dt : null;
+    }
+    if (raw is String && raw.trim().isNotEmpty) {
+      return _parseImportDate(raw);
+    }
+    return null;
+  }
 
-      final decoded = jsonDecode(jsonStr);
+  Future<ImportResult> _restoreGreenStash(String jsonStr) async {
+    return _serializeMutation<ImportResult>(() async {
+      final dynamic decoded = jsonDecode(BackupBuilder.stripUtf8Bom(jsonStr));
       if (decoded is! Map || decoded['data'] is! List) {
         throw const FormatException('Invalid GreenStash format.');
       }
+      final items = decoded['data'] as List;
+      if (items.isEmpty) {
+        throw const FormatException('No savings goals found in GreenStash backup.');
+      }
 
-      for (var item in decoded['data']) {
-        final goal = item['goal'];
-        if (goal == null) continue;
+      final existingGoalKeys = <String>{
+        for (final g in savingsGoals)
+          '${g.name.trim().toLowerCase()}|${g.targetAmount.toStringAsFixed(2)}',
+      };
+      final existingContribKeys = <String>{
+        for (final c in savingsContributions)
+          '${c.goalId}|${c.date.millisecondsSinceEpoch ~/ 1000}|${c.amount.toStringAsFixed(2)}|${c.type}',
+      };
 
-        final sg = SavingsGoal(
-          id: newId(),
-          name: goal['title'] ?? 'GreenStash Goal',
-          targetAmount: (goal['targetAmount'] ?? 0).toDouble(),
-          currency: settings.currency,
-          colorValue: 0xFF386A1F,
-          targetDate: goal['deadline'] != null && goal['deadline'] > 0
-              ? DateTime.fromMillisecondsSinceEpoch(goal['deadline'])
-              : null,
-        );
-        await addSavingsGoal(sg);
+      final goalsToInsert = <SavingsGoal>[];
+      final contribsToInsert = <SavingsContribution>[];
+      final warnings = <String>{};
+      int skipped = 0;
+      int duplicates = 0;
 
+      for (final rawItem in items) {
+        if (rawItem is! Map || rawItem['goal'] is! Map) {
+          skipped++;
+          continue;
+        }
+        final goal = rawItem['goal'] as Map;
+        final rawTitle = goal['title'];
+        final name = (rawTitle is String && rawTitle.trim().isNotEmpty)
+            ? rawTitle.trim()
+            : 'GreenStash Goal';
+        final targetAmount = _parseJsonDouble(goal['targetAmount'])?.abs() ?? 0.0;
+        if (!targetAmount.isFinite || targetAmount < 0) {
+          skipped++;
+          continue;
+        }
+
+        final goalKey = '${name.toLowerCase()}|${targetAmount.toStringAsFixed(2)}';
+        if (existingGoalKeys.contains(goalKey)) {
+          duplicates++;
+          continue;
+        }
+        existingGoalKeys.add(goalKey);
+
+        final targetDate = _parseJsonTimestamp(goal['deadline']);
+        final goalId = newId();
         double currentAmount = 0.0;
-        if (item['transactions'] is List) {
-          for (var tx in item['transactions']) {
+
+        final rawTxs = rawItem['transactions'];
+        if (rawTxs is List) {
+          for (final rawTx in rawTxs) {
+            if (rawTx is! Map) {
+              skipped++;
+              continue;
+            }
             bool isDeposit = true;
-            if (tx['type'] == 1 ||
-                tx['type'] == 'withdrawal' ||
-                tx['type'] == 'Withdraw' ||
-                tx['isDeposit'] == false) {
+            if (rawTx['type'] == 1 ||
+                rawTx['type'] == 'withdrawal' ||
+                rawTx['type'] == 'Withdraw' ||
+                rawTx['isDeposit'] == false) {
               isDeposit = false;
             }
-            double amt = (tx['amount'] ?? 0).toDouble().abs();
+            final amt = _parseJsonDouble(rawTx['amount'])?.abs();
+            if (amt == null || amt == 0 || !amt.isFinite) {
+              skipped++;
+              continue;
+            }
+            final txDate = _parseJsonTimestamp(rawTx['timeStamp']) ?? DateTime.now();
+            final txType = isDeposit ? 'contribution' : 'withdrawal';
+            final cKey =
+                '$goalId|${txDate.millisecondsSinceEpoch ~/ 1000}|${amt.toStringAsFixed(2)}|$txType';
+            if (existingContribKeys.contains(cKey)) {
+              duplicates++;
+              continue;
+            }
+            existingContribKeys.add(cKey);
 
-            await DBHelper.insertSavingsContribution(SavingsContribution(
+            final note = rawTx['notes'] is String ? rawTx['notes'] as String : '';
+            contribsToInsert.add(SavingsContribution(
               id: newId(),
-              goalId: sg.id,
+              goalId: goalId,
               amount: amt,
               accountId: '',
-              type: isDeposit ? 'contribution' : 'withdrawal',
-              date: DateTime.fromMillisecondsSinceEpoch(
-                  tx['timeStamp'] ?? DateTime.now().millisecondsSinceEpoch),
-              note: tx['notes'] ?? '',
+              type: txType,
+              date: txDate,
+              note: note,
             ));
-            if (isDeposit) {
-              currentAmount += amt;
-            } else {
-              currentAmount -= amt;
-            }
+            currentAmount += isDeposit ? amt : -amt;
           }
         }
-        sg.currentAmount = currentAmount;
-        await DBHelper.updateSavingsGoal(sg);
+
+        goalsToInsert.add(SavingsGoal(
+          id: goalId,
+          name: name,
+          targetAmount: targetAmount,
+          currentAmount: currentAmount,
+          currency: settings.currency,
+          colorValue: 0xFF386A1F,
+          targetDate: targetDate,
+        ));
       }
-      await load();
+
+      if (goalsToInsert.isEmpty && duplicates == 0) {
+        throw const FormatException(
+          'No valid savings goals found in GreenStash backup.',
+        );
+      }
+
+      if (goalsToInsert.isNotEmpty) {
+        await _createSafetySnapshot();
+        await _retryOnDbLock(
+          () => DBHelper.batchImportSavingsGoalsAndContributions(
+            goals: goalsToInsert,
+            contributions: contribsToInsert,
+          ),
+        );
+        await load(skipSideEffects: true);
+      }
+
+      final result = ImportResult(
+        source: 'greenstash',
+        imported: goalsToInsert.length,
+        skipped: skipped,
+        duplicates: duplicates,
+        contributions: contribsToInsert.length,
+        warnings: warnings.toList(),
+      );
+      lastExternalImportCount = result.imported;
+      lastImportResult = result;
+      return result;
     });
-  }
-
-  // Parses a single CSV line according to RFC-4180 rules (quoted fields and "" escapes).
-  static List<String> _parseCsvRow(String line) {
-    final fields = <String>[];
-    final buf = StringBuffer();
-    bool inQuotes = false;
-
-    for (int i = 0; i < line.length; i++) {
-      final ch = line[i];
-      if (inQuotes) {
-        if (ch == '"') {
-          if (i + 1 < line.length && line[i + 1] == '"') {
-            buf.write('"');
-            i++;
-          } else {
-            inQuotes = false;
-          }
-        } else {
-          buf.write(ch);
-        }
-      } else {
-        if (ch == '"') {
-          inQuotes = true;
-        } else if (ch == ',') {
-          fields.add(buf.toString());
-          buf.clear();
-        } else {
-          buf.write(ch);
-        }
-      }
-    }
-    fields.add(buf.toString());
-    return fields;
   }
 
   bool isTransactionSelectionMode = false;
@@ -5973,50 +7995,54 @@ class AppProvider extends ChangeNotifier {
   }
 
   Future<VoidCallback> deleteCategoryWithUndo(String id) async {
-    final cat = categories.firstWhere((c) => c.id == id);
-    final idx = categories.indexOf(cat);
-    final childSnapshots = categories
-        .where((c) => c.parentId == id)
-        .map((c) => c)
-        .toList();
-    final orphanBudgets =
-        budgets.where((b) => b.categoryId == id).toList();
-    categories = categories
-        .where((c) => c.id != id)
-        .map((c) => c.parentId == id ? c.copyWith(clearParentId: true) : c)
-        .toList();
-    budgets = budgets.where((b) => b.categoryId != id).toList();
-    await DBHelper.deleteCategory(id);
-    for (final ob in orphanBudgets) {
-      await DBHelper.deleteBudget(ob.id);
-    }
-    notifyListeners();
-    updateHomeWidgets();
-    return () {
-      final next = List<AppCategory>.from(categories);
-      final restoreIdx = idx.clamp(0, next.length);
-      next.insert(restoreIdx, cat);
-      for (int i = 0; i < next.length; i++) {
-        if (childSnapshots.any((cs) => cs.id == next[i].id)) {
-          next[i] = next[i].copyWith(parentId: id);
-        }
+    return await _serializeMutation<VoidCallback>(() async {
+      final cat = categories.firstWhere((c) => c.id == id);
+      final idx = categories.indexOf(cat);
+      final childSnapshots = categories
+          .where((c) => c.parentId == id)
+          .map((c) => c)
+          .toList();
+      final orphanBudgets =
+          budgets.where((b) => b.categoryId == id).toList();
+      await DBHelper.deleteCategory(id);
+      for (final ob in orphanBudgets) {
+        await DBHelper.deleteBudget(ob.id);
       }
-      categories = next;
-      if (orphanBudgets.isNotEmpty) {
-        budgets = [...budgets, ...orphanBudgets];
-      }
+      categories = categories
+          .where((c) => c.id != id)
+          .map((c) => c.parentId == id ? c.copyWith(clearParentId: true) : c)
+          .toList();
+      budgets = budgets.where((b) => b.categoryId != id).toList();
       notifyListeners();
-      _serializeMutation(() async {
-        await DBHelper.insertCategory(cat);
-        for (final child in childSnapshots) {
-          await DBHelper.updateCategory(child);
+      updateHomeWidgets();
+      return () {
+        // Restore in-memory state synchronously for VoidCallback callers,
+        // then persist all DB mutations serialized inside _serializeMutation.
+        final next = List<AppCategory>.from(categories);
+        final restoreIdx = idx.clamp(0, next.length);
+        next.insert(restoreIdx, cat);
+        for (int i = 0; i < next.length; i++) {
+          if (childSnapshots.any((cs) => cs.id == next[i].id)) {
+            next[i] = next[i].copyWith(parentId: id);
+          }
         }
-        for (final ob in orphanBudgets) {
-          await DBHelper.insertBudget(ob);
+        categories = next;
+        if (orphanBudgets.isNotEmpty) {
+          budgets = [...budgets, ...orphanBudgets];
         }
-        updateHomeWidgets();
-      });
-    };
+        notifyListeners();
+        unawaited(_serializeMutation(() async {
+          await DBHelper.insertCategory(cat);
+          for (final child in childSnapshots) {
+            await DBHelper.updateCategory(child);
+          }
+          for (final ob in orphanBudgets) {
+            await DBHelper.insertBudget(ob);
+          }
+          updateHomeWidgets();
+        }));
+      };
+    });
   }
 
   void reorderAccounts(int oldIndex, int newIndex) {
@@ -6024,6 +8050,9 @@ class AppProvider extends ChangeNotifier {
     final next = List<Account>.from(accounts);
     final item = next.removeAt(oldIndex);
     next.insert(newIndex, item);
+    for (int i = 0; i < next.length; i++) {
+      next[i] = next[i].copyWith(orderIndex: i);
+    }
     accounts = next;
     notifyListeners();
     final ids = next.map((a) => a.id).toList();
@@ -6092,26 +8121,78 @@ class AppProvider extends ChangeNotifier {
   }
 
   Future<VoidCallback> deleteRecurringWithUndo(String id) async {
-    final rec = recurring.firstWhere((r) => r.id == id);
-    final history = await DBHelper.getRecurringHistory(id);
-    await deleteRecurring(id);
-    return () async {
-      await addRecurring(rec);
-      for (final h in history) {
-        await DBHelper.insertRecurringHistory(h);
-      }
-      _historyCache.remove(id);
-      recurringHistoryCount = await DBHelper.getRecurringHistoryCount();
-      notifyListeners();
-    };
+    return await _serializeMutation<VoidCallback>(() async {
+      final rec = recurring.firstWhere((r) => r.id == id);
+      final history = await DBHelper.getRecurringHistory(id);
+      await deleteRecurring(id);
+      return () async {
+        await _serializeMutation(() async {
+          // Restore history BEFORE addRecurring so auto-pay idempotency sees it.
+          for (final h in history) {
+            await DBHelper.insertRecurringHistory(h);
+          }
+          _historyCache.remove(id);
+          await addRecurring(rec);
+          recurringHistoryCount = await DBHelper.getRecurringHistoryCount();
+          notifyListeners();
+        });
+      };
+    });
   }
 
   Future<VoidCallback> deleteWishlistWithUndo(String id) async {
     final item = wishlist.firstWhere((w) => w.id == id);
+    final linkedGoalIds = savingsGoals
+        .where((g) => g.wishlistItemId == id)
+        .map((g) => g.id)
+        .toList();
     await deleteWishlist(id);
     return () async {
-      await addWishlist(item);
+      await _serializeMutation(() async {
+        await DBHelper.insertWishlist(item);
+        for (final gid in linkedGoalIds) {
+          final g = savingsGoals.where((x) => x.id == gid).firstOrNull;
+          if (g != null) {
+            await DBHelper.updateSavingsGoal(g.copyWith(wishlistItemId: id));
+          }
+        }
+        wishlist = await DBHelper.getWishlist();
+        savingsGoals = await DBHelper.getSavingsGoals();
+        notifyListeners();
+      });
     };
+  }
+
+  /// Memoized single-pass per-account stats (income/expense converted to
+  /// account currency, plus total tx count including transfers/investments).
+  AccountStats accountStats(String id) {
+    _ensureCachesFresh();
+    final cached = _accountStatsCache[id];
+    if (cached != null) return cached;
+
+    final accCur = accountById(id)?.currency ?? settings.currency;
+    double income = 0.0;
+    double expense = 0.0;
+    int txCount = 0;
+
+    for (final t in transactions) {
+      if (t.accountId != id && t.paidViaAccountId != id) continue;
+      txCount++;
+      if (FinancialAggregations.isExcludedFromTotals(t)) continue;
+      final tCur = txCurrency(t);
+      final amt = tCur == accCur
+          ? t.amount
+          : (convertBetween(t.amount, tCur, accCur) ?? t.amount);
+      if (t.type == 'income') {
+        income += amt;
+      } else if (t.type == 'expense') {
+        expense += amt;
+      }
+    }
+
+    final stats = AccountStats(income: income, expense: expense, txCount: txCount);
+    _accountStatsCache[id] = stats;
+    return stats;
   }
 
   List<AppTransaction> getAccountTransactions(String id) {
@@ -6120,17 +8201,9 @@ class AppProvider extends ChangeNotifier {
         .toList();
   }
 
-  double getAccountIncome(String id) {
-    return getAccountTransactions(id)
-        .where((t) => t.type == 'income' && !FinancialAggregations.isExcludedFromTotals(t))
-        .fold(0.0, (sum, t) => sum + t.amount);
-  }
+  double getAccountIncome(String id) => accountStats(id).income;
 
-  double getAccountExpense(String id) {
-    return getAccountTransactions(id)
-        .where((t) => t.type == 'expense' && !FinancialAggregations.isExcludedFromTotals(t))
-        .fold(0.0, (sum, t) => sum + t.amount);
-  }
+  double getAccountExpense(String id) => accountStats(id).expense;
 
   List<AppTransaction> findPossibleDuplicates(AppTransaction tx, {String? excludeId}) {
     if (tx.isTransfer || tx.isInvestment) return const [];

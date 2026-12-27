@@ -2,14 +2,19 @@
 // All state mutations and queries route through AppProvider to preserve UI-DB decoupling.
 // Follows Material 3 and AMOLED surface conventions via popupSurfaceColor(cs) and semantic constants.
 // lib/screens/wrapped_screen.dart
+import 'dart:ui' as ui;
+import 'package:file_picker/file_picker.dart';
+import 'package:flutter/rendering.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:intl/intl.dart';
+import 'package:intl/intl.dart' hide TextDirection;
 import 'package:provider/provider.dart';
 import '../l10n/app_localizations.dart';
 import '../models/models.dart';
 import '../providers/app_provider.dart';
 import '../theme/app_theme.dart';
 import '../utils/haptics.dart';
+import '../utils/snackbar.dart';
+import '../widgets/shared_widgets.dart';
 
 // ── class WrappedScreen ──────────────────────────────────────────────────────────
 // Encapsulates UI state and rendering logic for WrappedScreen.
@@ -29,11 +34,23 @@ class _WrappedScreenState extends State<WrappedScreen>
   late DateTime _selectedMonth;
   late final PageController _pageController;
   late final AnimationController _animController;
+  final GlobalKey _receiptBoundaryKey = GlobalKey();
   int _currentPage = 0;
   static const int _slideCount = 5;
   static const int _slideDurationMs = 5000;
   bool _obscureAmounts = false;
   bool _isPaused = false;
+  bool _savingReceipt = false;
+
+  // Local memoization cache for getWrappedData(_selectedMonth)
+  ExpensyWrappedData? _cachedData;
+  DateTime? _cachedMonth;
+  List<AppTransaction>? _cachedTxs;
+  Map<String, double>? _cachedRates;
+  String? _cachedCurrency;
+  List<AppCategory>? _cachedCategories;
+  List<TransactionSplit>? _cachedSplits;
+  List<Account>? _cachedAccounts;
 
   @override
   // Initializes controllers and local state from widget parameters.
@@ -44,6 +61,7 @@ class _WrappedScreenState extends State<WrappedScreen>
         (now.day <= 5
             ? DateTime(now.year, now.month - 1, 1)
             : DateTime(now.year, now.month, 1));
+    _obscureAmounts = context.read<AppProvider>().settings.hideBalance;
 
     _pageController = PageController();
     _animController = AnimationController(
@@ -60,6 +78,52 @@ class _WrappedScreenState extends State<WrappedScreen>
     });
 
     _animController.forward();
+  }
+
+  void _changeMonth(int delta) {
+    AppHaptics.tap(context, HapticStrength.selection);
+    setState(() {
+      _selectedMonth =
+          DateTime(_selectedMonth.year, _selectedMonth.month + delta, 1);
+      _cachedData = null;
+      _currentPage = 0;
+    });
+    _pageController.jumpToPage(0);
+    _animController.reset();
+    _animController.forward();
+  }
+
+  Future<void> _saveReceiptPng() async {
+    final l10n = AppLocalizations.of(context)!;
+    if (_savingReceipt) return;
+    setState(() => _savingReceipt = true);
+    try {
+      final boundary = _receiptBoundaryKey.currentContext?.findRenderObject()
+          as RenderRepaintBoundary?;
+      if (boundary == null) return;
+      final image = await boundary.toImage(pixelRatio: 3.0);
+      final byteData = await image.toByteData(format: ui.ImageByteFormat.png);
+      image.dispose();
+      if (byteData == null) return;
+      final bytes = byteData.buffer.asUint8List();
+      final fileName =
+          'expensy_wrapped_${_selectedMonth.year}_${_selectedMonth.month.toString().padLeft(2, '0')}.png';
+      final saved = await FilePickerPlatform.instance.saveFile(
+        dialogTitle: l10n.wrapped_saveReceiptDialogTitle,
+        fileName: fileName,
+        bytes: bytes,
+        mimeType: 'image/png',
+      );
+      if (saved != null && mounted) {
+        showAppSnackbar(context, l10n.wrapped_receiptSaved);
+      }
+    } catch (e) {
+      if (mounted) {
+        showAppSnackbar(context, l10n.wrapped_receiptSaveFailed(e.toString()));
+      }
+    } finally {
+      if (mounted) setState(() => _savingReceipt = false);
+    }
   }
 
   @override
@@ -136,14 +200,41 @@ class _WrappedScreenState extends State<WrappedScreen>
     return formatAmount(amount, app.settings.currency);
   }
 
+  ExpensyWrappedData _getWrappedCached(AppProvider app) {
+    if (_cachedData == null ||
+        _cachedMonth != _selectedMonth ||
+        !identical(_cachedTxs, app.transactions) ||
+        !identical(_cachedRates, app.exchangeRates) ||
+        _cachedCurrency != app.settings.currency ||
+        !identical(_cachedCategories, app.categories) ||
+        !identical(_cachedSplits, app.splits) ||
+        !identical(_cachedAccounts, app.accounts)) {
+      _cachedMonth = _selectedMonth;
+      _cachedTxs = app.transactions;
+      _cachedRates = app.exchangeRates;
+      _cachedCurrency = app.settings.currency;
+      _cachedCategories = app.categories;
+      _cachedSplits = app.splits;
+      _cachedAccounts = app.accounts;
+      _cachedData = app.getWrappedData(_selectedMonth);
+    }
+    return _cachedData!;
+  }
+
   @override
   // Builds the widget subtree using theme-adaptive colors and localization.
   Widget build(BuildContext context) {
     final app = context.watch<AppProvider>();
     final l10n = AppLocalizations.of(context)!;
     final cs = Theme.of(context).colorScheme;
-    final wrappedData = app.getWrappedData(_selectedMonth);
-    final monthName = DateFormat('MMMM yyyy').format(_selectedMonth);
+    final wrappedData = _getWrappedCached(app);
+    final localeName = Localizations.localeOf(context).toString();
+    final monthName = DateFormat.yMMMM(localeName).format(_selectedMonth);
+    final shortMonthName = DateFormat.yMMM(localeName).format(_selectedMonth);
+    final isRtl = Directionality.of(context) == TextDirection.rtl;
+    final now = DateTime.now();
+    final canGoNext = _selectedMonth.year < now.year ||
+        (_selectedMonth.year == now.year && _selectedMonth.month < now.month);
 
     // Render Scaffold layout container.
     return Scaffold(
@@ -179,8 +270,15 @@ class _WrappedScreenState extends State<WrappedScreen>
                   data: wrappedData,
                   monthName: monthName,
                   obscureAmounts: _obscureAmounts,
-                  onToggleObscure: () {
+                  receiptKey: _receiptBoundaryKey,
+                  savingReceipt: _savingReceipt,
+                  onSaveReceipt: _saveReceiptPng,
+                  onToggleObscure: () async {
                     AppHaptics.tap(context);
+                    if (_obscureAmounts) {
+                      final ok = await confirmRevealBalances(context, app);
+                      if (!ok || !mounted) return;
+                    }
                     setState(() => _obscureAmounts = !_obscureAmounts);
                   },
                   onReplay: _restart,
@@ -242,7 +340,7 @@ class _WrappedScreenState extends State<WrappedScreen>
                       children: [
                         Container(
                           padding: const EdgeInsets.symmetric(
-                              horizontal: 12, vertical: 6),
+                              horizontal: 10, vertical: 5),
                           decoration: BoxDecoration(
                             color: cs.primaryContainer.withValues(alpha: 0.8),
                             borderRadius: BorderRadius.circular(16),
@@ -251,12 +349,12 @@ class _WrappedScreenState extends State<WrappedScreen>
                             mainAxisSize: MainAxisSize.min,
                             children: [
                               Icon(Icons.auto_awesome_rounded,
-                                  size: 16, color: cs.primary),
-                              const SizedBox(width: 6),
+                                  size: 15, color: cs.primary),
+                              const SizedBox(width: 5),
                               Text(
                                 l10n.wrapped_title,
                                 style: TextStyle(
-                                  fontSize: 12,
+                                  fontSize: 11,
                                   fontWeight: FontWeight.w800,
                                   color: cs.primary,
                                 ),
@@ -265,7 +363,59 @@ class _WrappedScreenState extends State<WrappedScreen>
                           ),
                         ),
                         const Spacer(),
+                        // Month switcher pill (RTL-safe chevrons)
+                        Container(
+                          decoration: BoxDecoration(
+                            color: cs.surfaceContainerHighest.withValues(alpha: 0.8),
+                            borderRadius: BorderRadius.circular(20),
+                          ),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              IconButton(
+                                visualDensity: VisualDensity.compact,
+                                constraints: const BoxConstraints(
+                                    minWidth: 32, minHeight: 32),
+                                padding: EdgeInsets.zero,
+                                tooltip: MaterialLocalizations.of(context)
+                                    .previousPageTooltip,
+                                icon: Icon(
+                                  isRtl
+                                      ? Icons.chevron_right_rounded
+                                      : Icons.chevron_left_rounded,
+                                  size: 18,
+                                ),
+                                onPressed: () => _changeMonth(-1),
+                              ),
+                              Text(
+                                shortMonthName,
+                                style: const TextStyle(
+                                  fontSize: 11.5,
+                                  fontWeight: FontWeight.w700,
+                                ),
+                              ),
+                              IconButton(
+                                visualDensity: VisualDensity.compact,
+                                constraints: const BoxConstraints(
+                                    minWidth: 32, minHeight: 32),
+                                padding: EdgeInsets.zero,
+                                tooltip: MaterialLocalizations.of(context)
+                                    .nextPageTooltip,
+                                icon: Icon(
+                                  isRtl
+                                      ? Icons.chevron_left_rounded
+                                      : Icons.chevron_right_rounded,
+                                  size: 18,
+                                ),
+                                onPressed: canGoNext ? () => _changeMonth(1) : null,
+                              ),
+                            ],
+                          ),
+                        ),
+                        const SizedBox(width: 6),
                         IconButton(
+                          tooltip: MaterialLocalizations.of(context)
+                              .closeButtonTooltip,
                           onPressed: () => Navigator.of(context).pop(),
                           icon: const Icon(Icons.close_rounded),
                           style: IconButton.styleFrom(
@@ -315,10 +465,12 @@ class _ProgressSegment extends StatelessWidget {
             if (index < currentIndex) {
               value = 1.0;
             } else if (index == currentIndex) {
-              value = animController.value;
+              value = currentIndex == _WrappedScreenState._slideCount - 1
+                  ? 1.0
+                  : animController.value;
             }
             return FractionallySizedBox(
-              alignment: Alignment.centerLeft,
+              alignment: AlignmentDirectional.centerStart,
               widthFactor: value,
               child: Container(color: cs.primary),
             );
@@ -510,12 +662,14 @@ class _TopCategorySlide extends StatelessWidget {
     final l10n = AppLocalizations.of(context)!;
     final cs = Theme.of(context).colorScheme;
 
-    final cat = data.topCategoryId != null
-        ? app.categoryById(data.topCategoryId!)
-        : null;
-    final catName = cat != null
-        ? app.localizedCategoryName(cat, l10n)
-        : l10n.insights_other;
+    final hasTopCat =
+        data.topCategoryId != null && data.topCategoryAmount > 0;
+    final cat = hasTopCat ? app.categoryById(data.topCategoryId!) : null;
+    final catName = hasTopCat
+        ? (cat != null
+            ? app.localizedCategoryName(cat, l10n)
+            : l10n.insights_other)
+        : '—';
     final catColor = cat != null ? Color(cat.colorValue) : cs.primary;
 
     // Render SingleChildScrollView layout container.
@@ -850,6 +1004,9 @@ class _ReceiptSummarySlide extends StatelessWidget {
   final ExpensyWrappedData data;
   final String monthName;
   final bool obscureAmounts;
+  final GlobalKey receiptKey;
+  final bool savingReceipt;
+  final VoidCallback onSaveReceipt;
   final VoidCallback onToggleObscure;
   final VoidCallback onReplay;
   final String Function(double) formatAmount;
@@ -858,6 +1015,9 @@ class _ReceiptSummarySlide extends StatelessWidget {
     required this.data,
     required this.monthName,
     required this.obscureAmounts,
+    required this.receiptKey,
+    required this.savingReceipt,
+    required this.onSaveReceipt,
     required this.onToggleObscure,
     required this.onReplay,
     required this.formatAmount,
@@ -870,117 +1030,120 @@ class _ReceiptSummarySlide extends StatelessWidget {
     final l10n = AppLocalizations.of(context)!;
     final cs = Theme.of(context).colorScheme;
 
-    final cat = data.topCategoryId != null
-        ? app.categoryById(data.topCategoryId!)
-        : null;
-    final catName = cat != null
-        ? app.localizedCategoryName(cat, l10n)
-        : l10n.insights_other;
+    final hasTopCat =
+        data.topCategoryId != null && data.topCategoryAmount > 0;
+    final cat = hasTopCat ? app.categoryById(data.topCategoryId!) : null;
+    final topCatDisplay = hasTopCat
+        ? '${cat != null ? app.localizedCategoryName(cat, l10n) : l10n.insights_other} (${formatAmount(data.topCategoryAmount)})'
+        : '—';
 
     // Render SingleChildScrollView layout container.
     return SingleChildScrollView(
       padding: const EdgeInsets.fromLTRB(24, 76, 24, 32),
       child: Column(
         children: [
-          // ── Receipt Card ─────────────────────────────────────────────────
-          Container(
-            width: double.infinity,
-            padding: const EdgeInsets.all(24),
-            decoration: BoxDecoration(
-              color: cs.surfaceContainerHighest,
-              borderRadius: BorderRadius.circular(24),
-              border: Border.all(color: cs.outlineVariant),
-              boxShadow: [
-                BoxShadow(
-                  color: Colors.black.withValues(alpha: 0.08),
-                  blurRadius: 16,
-                  offset: const Offset(0, 6),
-                ),
-              ],
-            ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    Text(
-                      'EXPENSY',
-                      style: TextStyle(
-                        fontSize: 14,
-                        letterSpacing: 2,
-                        fontWeight: FontWeight.w900,
-                        color: cs.primary,
-                      ),
-                    ),
-                    Text(
-                      monthName.toUpperCase(),
-                      style: TextStyle(
-                        fontSize: 12,
-                        letterSpacing: 1,
-                        fontWeight: FontWeight.w700,
-                        color: cs.onSurface.withValues(alpha: 0.6),
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 6),
-                Text(
-                  l10n.wrapped_receiptTitle,
-                  style: const TextStyle(
-                    fontSize: 22,
-                    fontWeight: FontWeight.w900,
+          // ── Receipt Card (capturable to PNG) ────────────────────────────
+          RepaintBoundary(
+            key: receiptKey,
+            child: Container(
+              width: double.infinity,
+              padding: const EdgeInsets.all(24),
+              decoration: BoxDecoration(
+                color: cs.surfaceContainerHighest,
+                borderRadius: BorderRadius.circular(24),
+                border: Border.all(color: cs.outlineVariant),
+                boxShadow: [
+                  BoxShadow(
+                    color: Colors.black.withValues(alpha: 0.08),
+                    blurRadius: 16,
+                    offset: const Offset(0, 6),
                   ),
-                ),
-                const SizedBox(height: 14),
-                Divider(color: cs.outlineVariant, thickness: 1),
-                const SizedBox(height: 12),
-                _ReceiptRow(
-                  label: l10n.wrapped_totalInflow,
-                  value: formatAmount(data.totalInflow),
-                  valueColor: kSuccessColor,
-                ),
-                const SizedBox(height: 10),
-                _ReceiptRow(
-                  label: l10n.wrapped_totalOutflow,
-                  value: formatAmount(data.totalOutflow),
-                  valueColor: kDangerColor,
-                ),
-                const SizedBox(height: 10),
-                _ReceiptRow(
-                  label: l10n.wrapped_netSavings,
-                  value: formatAmount(data.netSaved),
-                  valueColor: cs.primary,
-                ),
-                const SizedBox(height: 10),
-                _ReceiptRow(
-                  label: l10n.wrapped_savingsRateLabel,
-                  value: '${data.savingsRate.toStringAsFixed(1)}%',
-                ),
-                const SizedBox(height: 10),
-                _ReceiptRow(
-                  label: l10n.wrapped_topCategoryLabel,
-                  value: '$catName (${formatAmount(data.topCategoryAmount)})',
-                ),
-                const SizedBox(height: 10),
-                _ReceiptRow(
-                  label: l10n.wrapped_zeroSpendDaysLabel,
-                  value: '${data.zeroSpendDays} / ${data.totalDaysInMonth}',
-                ),
-                const SizedBox(height: 14),
-                Divider(color: cs.outlineVariant, thickness: 1),
-                const SizedBox(height: 8),
-                Center(
-                  child: Text(
-                    l10n.wrapped_footerTag,
-                    style: TextStyle(
-                      fontSize: 11,
-                      fontWeight: FontWeight.w600,
-                      color: cs.onSurface.withValues(alpha: 0.5),
+                ],
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      Text(
+                        'EXPENSY',
+                        style: TextStyle(
+                          fontSize: 14,
+                          letterSpacing: 2,
+                          fontWeight: FontWeight.w900,
+                          color: cs.primary,
+                        ),
+                      ),
+                      Text(
+                        monthName.toUpperCase(),
+                        style: TextStyle(
+                          fontSize: 12,
+                          letterSpacing: 1,
+                          fontWeight: FontWeight.w700,
+                          color: cs.onSurface.withValues(alpha: 0.6),
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 6),
+                  Text(
+                    l10n.wrapped_receiptTitle,
+                    style: const TextStyle(
+                      fontSize: 22,
+                      fontWeight: FontWeight.w900,
                     ),
                   ),
-                ),
-              ],
+                  const SizedBox(height: 14),
+                  Divider(color: cs.outlineVariant, thickness: 1),
+                  const SizedBox(height: 12),
+                  _ReceiptRow(
+                    label: l10n.wrapped_totalInflow,
+                    value: formatAmount(data.totalInflow),
+                    valueColor: kSuccessColor,
+                  ),
+                  const SizedBox(height: 10),
+                  _ReceiptRow(
+                    label: l10n.wrapped_totalOutflow,
+                    value: formatAmount(data.totalOutflow),
+                    valueColor: kDangerColor,
+                  ),
+                  const SizedBox(height: 10),
+                  _ReceiptRow(
+                    label: l10n.wrapped_netSavings,
+                    value: formatAmount(data.netSaved),
+                    valueColor: cs.primary,
+                  ),
+                  const SizedBox(height: 10),
+                  _ReceiptRow(
+                    label: l10n.wrapped_savingsRateLabel,
+                    value: '${data.savingsRate.toStringAsFixed(1)}%',
+                  ),
+                  const SizedBox(height: 10),
+                  _ReceiptRow(
+                    label: l10n.wrapped_topCategoryLabel,
+                    value: topCatDisplay,
+                  ),
+                  const SizedBox(height: 10),
+                  _ReceiptRow(
+                    label: l10n.wrapped_zeroSpendDaysLabel,
+                    value: '${data.zeroSpendDays} / ${data.totalDaysInMonth}',
+                  ),
+                  const SizedBox(height: 14),
+                  Divider(color: cs.outlineVariant, thickness: 1),
+                  const SizedBox(height: 8),
+                  Center(
+                    child: Text(
+                      l10n.wrapped_footerTag,
+                      style: TextStyle(
+                        fontSize: 11,
+                        fontWeight: FontWeight.w600,
+                        color: cs.onSurface.withValues(alpha: 0.5),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
             ),
           ),
           const SizedBox(height: 20),
@@ -1002,15 +1165,27 @@ class _ReceiptSummarySlide extends StatelessWidget {
             onPressed: onToggleObscure,
           ),
           const SizedBox(height: 12),
+          FilledButton.tonalIcon(
+            onPressed: savingReceipt ? null : onSaveReceipt,
+            icon: savingReceipt
+                ? const SizedBox(
+                    width: 16,
+                    height: 16,
+                    child: CircularProgressIndicator(strokeWidth: 2),
+                  )
+                : const Icon(Icons.share_rounded),
+            label: Text(l10n.wrapped_saveReceiptPng),
+            style: FilledButton.styleFrom(
+              minimumSize: const Size.fromHeight(48),
+            ),
+          ),
+          const SizedBox(height: 10),
           FilledButton.icon(
             onPressed: onReplay,
             icon: const Icon(Icons.replay_rounded),
             label: Text(l10n.wrapped_replay),
             style: FilledButton.styleFrom(
               minimumSize: const Size.fromHeight(48),
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(24),
-              ),
             ),
           ),
         ],

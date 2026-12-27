@@ -8,9 +8,12 @@ import 'package:printing/printing.dart';
 import '../l10n/app_localizations.dart';
 import '../providers/app_provider.dart';
 import '../providers/aggregations.dart';
+import '../utils/service_localizations.dart';
 
 class PdfReportService {
   PdfReportService._();
+
+  static final RegExp _arabicScriptRegex = RegExp(r'[\u0600-\u06FF]');
 
   /// Generates the complete multi-page PDF financial statement.
   static Future<Uint8List> generateReport({
@@ -18,9 +21,48 @@ class PdfReportService {
     required DateTime from,
     required DateTime to,
     required AppLocalizations l10n,
+    String? accountId,
+    String? categoryId,
+    String? type,
   }) async {
-    final isRtl = app.settings.languageCode == 'ar';
+    final effectiveLang = app.settings.languageCode == 'system'
+        ? ServiceLocalizations.effectiveLanguageCode
+        : app.settings.languageCode;
+    final isRtl = effectiveLang == 'ar';
+
+    final fromStart = DateTime(from.year, from.month, from.day);
+    final toEnd = DateTime(to.year, to.month, to.day, 23, 59, 59, 999);
+
+    final filteredTxs = app.transactions.where((t) {
+      if (t.date.isBefore(fromStart) || t.date.isAfter(toEnd)) return false;
+      if (type != null && type.isNotEmpty && t.type != type) return false;
+      if (accountId != null && accountId.isNotEmpty) {
+        final matchesAcc =
+            t.accountId == accountId || t.paidViaAccountId == accountId;
+        if (!matchesAcc) return false;
+      }
+      if (categoryId != null && categoryId.isNotEmpty) {
+        if (app.isTransactionSplit(t.id)) {
+          final hasMatch = app.getSplits(t.id).any((s) =>
+              s.categoryId == categoryId ||
+              app.rootCategoryIdOf(s.categoryId) == categoryId);
+          if (!hasMatch) return false;
+        } else {
+          final matchesCat = t.categoryId == categoryId ||
+              app.rootCategoryIdOf(t.categoryId) == categoryId;
+          if (!matchesCat) return false;
+        }
+      }
+      return true;
+    }).toList()
+      ..sort((a, b) => b.date.compareTo(a.date));
+
+    // Only load Arabic fallback font on non-Arabic locales if data actually contains Arabic glyphs.
+    final needsArabicFallback = !isRtl &&
+        filteredTxs.any((t) => _arabicScriptRegex.hasMatch(t.description));
+
     pw.ThemeData? pdfTheme;
+    bool usingHelveticaFallback = true;
     try {
       final baseFont = isRtl
           ? await PdfGoogleFonts.notoSansArabicRegular()
@@ -29,17 +71,19 @@ class PdfReportService {
           ? await PdfGoogleFonts.notoSansArabicBold()
           : await PdfGoogleFonts.notoSansBold();
       final fallbackFonts = <pw.Font>[];
+      if (needsArabicFallback) {
+        try {
+          fallbackFonts.add(await PdfGoogleFonts.notoSansArabicRegular());
+        } catch (_) {}
+      }
       try {
-        fallbackFonts.add(await PdfGoogleFonts.notoSansArabicRegular());
-      } catch (_) {}
-      try {
-        if (app.settings.languageCode == 'hi') {
+        if (effectiveLang == 'hi') {
           fallbackFonts.add(await PdfGoogleFonts.notoSansDevanagariRegular());
-        } else if (app.settings.languageCode == 'bn') {
+        } else if (effectiveLang == 'bn') {
           fallbackFonts.add(await PdfGoogleFonts.notoSansBengaliRegular());
-        } else if (app.settings.languageCode == 'ja') {
+        } else if (effectiveLang == 'ja') {
           fallbackFonts.add(await PdfGoogleFonts.notoSansJPRegular());
-        } else if (app.settings.languageCode == 'zh') {
+        } else if (effectiveLang == 'zh') {
           fallbackFonts.add(await PdfGoogleFonts.notoSansSCRegular());
         }
       } catch (_) {}
@@ -48,19 +92,12 @@ class PdfReportService {
         bold: boldFont,
         fontFallback: fallbackFonts,
       );
+      usingHelveticaFallback = false;
     } catch (_) {
       // Fallback to built-in Helvetica if offline and font is not yet cached.
     }
 
     final doc = pw.Document(theme: pdfTheme);
-
-    final fromStart = DateTime(from.year, from.month, from.day);
-    final toEnd = DateTime(to.year, to.month, to.day, 23, 59, 59);
-
-    final filteredTxs = app.transactions
-        .where((t) => !t.date.isBefore(fromStart) && !t.date.isAfter(toEnd))
-        .toList()
-      ..sort((a, b) => b.date.compareTo(a.date));
 
     final baseCurrency = app.settings.currency;
 
@@ -119,8 +156,9 @@ class PdfReportService {
     final liveLiabilities = app.totalWealthLiabilities;
     final liveNetWorth = app.liveNetWorth;
 
+    final rowDateFormat = DateFormat('yyyy-MM-dd');
     final dateRangeStr =
-        '${DateFormat('yyyy-MM-dd').format(from)} - ${DateFormat('yyyy-MM-dd').format(to)}';
+        '${rowDateFormat.format(from)} - ${rowDateFormat.format(to)}';
     final generatedOnStr = DateFormat('yyyy-MM-dd HH:mm').format(DateTime.now());
 
     final primaryColor = PdfColor.fromHex('#1E88E5');
@@ -132,6 +170,7 @@ class PdfReportService {
     doc.addPage(
       pw.MultiPage(
         pageFormat: PdfPageFormat.a4,
+        maxPages: 500,
         textDirection: isRtl ? pw.TextDirection.rtl : pw.TextDirection.ltr,
         margin: const pw.EdgeInsets.all(32),
         header: (context) => pw.Container(
@@ -394,7 +433,9 @@ class PdfReportService {
                           .join(', ')
                       : app.categoryDisplayName(t.categoryId, fallback: '-', l10n: l10n);
 
-                  final amtSign = isTransfer ? '↔ ' : (isIncome ? '+' : '-');
+                  final amtSign = isTransfer
+                      ? (usingHelveticaFallback ? '-> ' : '↔ ')
+                      : (isIncome ? '+' : '-');
                   final amtColor = isTransfer
                       ? primaryColor
                       : (isIncome ? incomeColor : expenseColor);
@@ -402,7 +443,7 @@ class PdfReportService {
                   return pw.TableRow(
                     children: [
                       _tableCell(
-                        DateFormat('yyyy-MM-dd').format(t.date),
+                        rowDateFormat.format(t.date),
                         fontSize: 8.5,
                       ),
                       _tableCell(
@@ -461,12 +502,18 @@ class PdfReportService {
     required DateTime from,
     required DateTime to,
     required AppLocalizations l10n,
+    String? accountId,
+    String? categoryId,
+    String? type,
   }) async {
     final bytes = await generateReport(
       app: app,
       from: from,
       to: to,
       l10n: l10n,
+      accountId: accountId,
+      categoryId: categoryId,
+      type: type,
     );
 
     final fromStr = DateFormat('yyyy-MM-dd', 'en_US').format(from);
@@ -488,6 +535,9 @@ class PdfReportService {
     required DateTime from,
     required DateTime to,
     required AppLocalizations l10n,
+    String? accountId,
+    String? categoryId,
+    String? type,
   }) async {
     final fromStr = DateFormat('yyyy-MM-dd', 'en_US').format(from);
     final toStr = DateFormat('yyyy-MM-dd', 'en_US').format(to);
@@ -499,6 +549,9 @@ class PdfReportService {
         from: from,
         to: to,
         l10n: l10n,
+        accountId: accountId,
+        categoryId: categoryId,
+        type: type,
       ),
       name: fileName,
     );
@@ -510,12 +563,18 @@ class PdfReportService {
     required DateTime from,
     required DateTime to,
     required AppLocalizations l10n,
+    String? accountId,
+    String? categoryId,
+    String? type,
   }) async {
     final bytes = await generateReport(
       app: app,
       from: from,
       to: to,
       l10n: l10n,
+      accountId: accountId,
+      categoryId: categoryId,
+      type: type,
     );
     final fromStr = DateFormat('yyyy-MM-dd', 'en_US').format(from);
     final toStr = DateFormat('yyyy-MM-dd', 'en_US').format(to);

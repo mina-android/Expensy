@@ -5,12 +5,12 @@
 import 'package:material_ui/material_ui.dart';
 import '../theme/app_theme.dart';
 import 'shared_widgets.dart';
+import 'fintech_components.dart';
 import 'package:provider/provider.dart';
 import '../providers/app_provider.dart';
 import '../models/models.dart';
-import 'package:intl/intl.dart';
 import '../l10n/app_localizations.dart';
-import 'app_numeric_keypad.dart';
+import 'app_numeric_keypad.dart' show ExpressionEvaluator;
 
 // ── class SavingsGoalSheet ──────────────────────────────────────────────────────────
 // Encapsulates UI state and rendering logic for SavingsGoalSheet.
@@ -35,11 +35,11 @@ class SavingsGoalSheet extends StatefulWidget {
 // ── class _SavingsGoalSheetState ──────────────────────────────────────────────────────────
 // Encapsulates UI state and rendering logic for _SavingsGoalSheetState.
 class _SavingsGoalSheetState extends State<SavingsGoalSheet> {
-  late TextEditingController _nameCtrl, _amountCtrl, _dateCtrl;
+  late TextEditingController _nameCtrl, _amountCtrl;
+  DateTime? _targetDate;
   int? _colorValue;
   late List<int> _colors;
   bool _submitted = false;
-  bool _showAmountKeypad = false;
 
   @override
   // Helper method `didChangeDependencies`: handles user action or computes derived UI state.
@@ -76,10 +76,7 @@ class _SavingsGoalSheetState extends State<SavingsGoalSheet> {
                     .toStringAsFixed(2)
                     .replaceAll('.00', '')
                 : ''));
-    _dateCtrl = TextEditingController(
-        text: e?.targetDate != null
-            ? DateFormat('yyyy-MM-dd').format(e!.targetDate!)
-            : '');
+    _targetDate = e?.targetDate;
   }
 
   @override
@@ -87,7 +84,6 @@ class _SavingsGoalSheetState extends State<SavingsGoalSheet> {
   void dispose() {
     _nameCtrl.dispose();
     _amountCtrl.dispose();
-    _dateCtrl.dispose();
     super.dispose();
   }
 
@@ -112,9 +108,7 @@ class _SavingsGoalSheetState extends State<SavingsGoalSheet> {
       targetAmount: amount,
       currentAmount: widget.existing?.currentAmount ?? 0.0,
       currency: widget.existing?.currency ?? app.settings.currency,
-      targetDate: _dateCtrl.text.trim().isEmpty
-          ? null
-          : DateTime.tryParse(_dateCtrl.text.trim()),
+      targetDate: _targetDate,
       colorValue: _colorValue!,
       isCompleted: widget.existing?.isCompleted ?? false,
       createdAt: widget.existing?.createdAt ?? DateTime.now(),
@@ -189,14 +183,9 @@ class _SavingsGoalSheetState extends State<SavingsGoalSheet> {
                 controller: _nameCtrl,
                 textInputAction: TextInputAction.next,
                 textCapitalization: TextCapitalization.words,
-                onTap: () {
-                  if (_showAmountKeypad) setState(() => _showAmountKeypad = false);
-                },
                 decoration: InputDecoration(
                   labelText: l10n.savings_goalName,
                   hintText: l10n.savings_goalNameHint,
-                  border: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(12)),
                   prefixIcon: const Icon(Icons.stars_rounded),
                   errorText: _submitted && _nameCtrl.text.trim().isEmpty
                       ? l10n.error_required
@@ -204,86 +193,43 @@ class _SavingsGoalSheetState extends State<SavingsGoalSheet> {
                 ),
               ),
               const SizedBox(height: 16),
-              TextField(
+              AmountInputField(
                 controller: _amountCtrl,
-                readOnly: true,
-                showCursor: true,
-                onTap: () {
-                  FocusScope.of(context).unfocus();
-                  setState(() => _showAmountKeypad = true);
-                },
-                decoration: InputDecoration(
-                  labelText: l10n.savings_targetAmount,
-                  border: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(12)),
-                  prefixIcon: const Icon(Icons.monetization_on_outlined),
-                  suffixIcon: _showAmountKeypad
-                      ? IconButton(
-                          icon: const Icon(Icons.keyboard_hide_outlined),
-                          onPressed: () =>
-                              setState(() => _showAmountKeypad = false),
-                        )
-                      : null,
-                  errorText: _submitted &&
-                          (double.tryParse(
-                                      _amountCtrl.text.replaceAll(',', '')) ??
-                                  0.0) <=
-                              0
-                      ? l10n.error_required
-                      : null,
-                ),
+                labelText: l10n.savings_targetAmount,
+                prefixIcon: const Icon(Icons.monetization_on_outlined),
+                compact: true,
+                onChanged: (_) => setState(() {}),
+                errorText: _submitted &&
+                        ((ExpressionEvaluator.evaluate(
+                                    _amountCtrl.text.replaceAll(',', '').trim()) ??
+                                double.tryParse(
+                                    _amountCtrl.text.replaceAll(',', '').trim()) ??
+                                0.0) <=
+                            0)
+                    ? l10n.error_required
+                    : null,
               ),
-              if (_showAmountKeypad &&
-                  MediaQuery.of(context).viewInsets.bottom < 100) ...[
-                const SizedBox(height: 8),
-                AppNumericKeypad(
-                  compact: true,
-                  controller: _amountCtrl,
-                  onChanged: (_) => setState(() {}),
-                ),
-              ],
               const SizedBox(height: 16),
-              TextField(
-                controller: _dateCtrl,
-                readOnly: true,
-                onTap: () async {
-                  final now = DateTime.now();
-                  final today = DateTime(now.year, now.month, now.day);
-                  final initial = _dateCtrl.text.isNotEmpty
-                      ? DateTime.tryParse(_dateCtrl.text) ?? today
-                      : today;
-                  final initialDay = DateTime(initial.year, initial.month, initial.day);
-                  final safeFirst = initialDay.isBefore(today) ? initialDay : today;
-                  final res = await showDatePicker(
-                    context: context,
-                    initialDate: initialDay,
-                    firstDate: safeFirst,
-                    lastDate: today.add(const Duration(days: 36500)),
-                  );
-                  if (res != null) {
-                    setState(() {
-                      _dateCtrl.text = DateFormat('yyyy-MM-dd').format(res);
-                    });
-                  }
-                },
-                decoration: InputDecoration(
-                  labelText: l10n.savings_targetDateOptional,
-                  hintText: l10n.savings_selectDate,
-                  border: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(12)),
-                  prefixIcon: const Icon(Icons.date_range_outlined),
-                  suffixIcon: _dateCtrl.text.isNotEmpty
-                      ? IconButton(
-                          icon: const Icon(Icons.clear),
-                          onPressed: () {
-                            setState(() {
-                              _dateCtrl.clear();
-                            });
-                          },
-                        )
-                      : null,
-                ),
-              ),
+              Builder(builder: (context) {
+                final now = DateTime.now();
+                final today = DateTime(now.year, now.month, now.day);
+                final initialDay = _targetDate != null
+                    ? DateTime(
+                        _targetDate!.year, _targetDate!.month, _targetDate!.day)
+                    : today;
+                final safeFirst =
+                    initialDay.isBefore(today) ? initialDay : today;
+                return FintechDateField(
+                  label: l10n.savings_targetDateOptional,
+                  placeholder: l10n.savings_selectDate,
+                  value: _targetDate,
+                  firstDate: safeFirst,
+                  lastDate: today.add(const Duration(days: 36500)),
+                  prefixIcon: Icons.date_range_outlined,
+                  onDateSelected: (res) => setState(() => _targetDate = res),
+                  onClear: () => setState(() => _targetDate = null),
+                );
+              }),
               const SizedBox(height: 24),
               Text(l10n.categories_color,
                   style: const TextStyle(
@@ -323,9 +269,8 @@ class _SavingsGoalSheetState extends State<SavingsGoalSheet> {
                 child: FilledButton(
                   onPressed: _save,
                   style: FilledButton.styleFrom(
-                      padding: const EdgeInsets.symmetric(vertical: 16),
-                      shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(16))),
+                    minimumSize: const Size.fromHeight(48),
+                  ),
                   child: Text(l10n.savings_saveGoal,
                       style: const TextStyle(
                           fontSize: 16, fontWeight: FontWeight.w700)),

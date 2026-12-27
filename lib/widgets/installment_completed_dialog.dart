@@ -2,7 +2,10 @@
 // note: Celebratory modal dialog displayed when a recurring expense installment
 // completes its final payment and is automatically removed from active schedules.
 import 'package:material_ui/material_ui.dart';
+import 'package:provider/provider.dart';
+import '../l10n/app_localizations.dart';
 import '../models/models.dart';
+import '../providers/app_provider.dart';
 import '../theme/app_theme.dart';
 import '../utils/haptics.dart';
 
@@ -56,13 +59,16 @@ class _InstallmentCompletedDialogState extends State<InstallmentCompletedDialog>
   @override
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
+    final l10n = AppLocalizations.of(context)!;
+    final app = Provider.of<AppProvider?>(context);
+    final hideBalance = app?.settings.hideBalance ?? false;
     final c = widget.celebration;
-    final accent = kSuccessColor;
+    final accent = successColor(cs.brightness);
 
     return Dialog(
       backgroundColor: popupSurfaceColor(cs),
       shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(28),
+        borderRadius: BorderRadius.circular(24),
         side: popupBorderSide(cs),
       ),
       child: Padding(
@@ -97,7 +103,7 @@ class _InstallmentCompletedDialogState extends State<InstallmentCompletedDialog>
             ),
             const SizedBox(height: 18),
             Text(
-              'Congratulations! 🎉',
+              l10n.installment_congratulations,
               textAlign: TextAlign.center,
               style: Theme.of(context).textTheme.headlineSmall?.copyWith(
                     fontWeight: FontWeight.w800,
@@ -106,7 +112,7 @@ class _InstallmentCompletedDialogState extends State<InstallmentCompletedDialog>
             ),
             const SizedBox(height: 8),
             Text(
-              'You have completed all installments for "${c.name}".',
+              l10n.installment_completedMessage(c.name),
               textAlign: TextAlign.center,
               style: Theme.of(context).textTheme.bodyMedium?.copyWith(
                     color: cs.onSurface.withValues(alpha: 0.72),
@@ -130,7 +136,7 @@ class _InstallmentCompletedDialogState extends State<InstallmentCompletedDialog>
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          'TOTAL PAID',
+                          l10n.installment_totalPaidCaps,
                           style: TextStyle(
                             fontSize: 10,
                             fontWeight: FontWeight.w700,
@@ -143,7 +149,11 @@ class _InstallmentCompletedDialogState extends State<InstallmentCompletedDialog>
                           fit: BoxFit.scaleDown,
                           alignment: AlignmentDirectional.centerStart,
                           child: Text(
-                            formatAmount(c.totalPaid, c.currency),
+                            formatAmountMasked(
+                              c.totalPaid,
+                              c.currency,
+                              hideBalance,
+                            ),
                             style: TextStyle(
                               fontSize: 17,
                               fontWeight: FontWeight.w800,
@@ -159,7 +169,7 @@ class _InstallmentCompletedDialogState extends State<InstallmentCompletedDialog>
                     crossAxisAlignment: CrossAxisAlignment.end,
                     children: [
                       Text(
-                        'PAYMENTS',
+                        l10n.installment_paymentsCaps,
                         style: TextStyle(
                           fontSize: 10,
                           fontWeight: FontWeight.w700,
@@ -183,7 +193,7 @@ class _InstallmentCompletedDialogState extends State<InstallmentCompletedDialog>
             ),
             const SizedBox(height: 12),
             Text(
-              'This installment has been removed from your active recurring list. All past transactions remain safely in your history.',
+              l10n.installment_completedFooter,
               textAlign: TextAlign.center,
               style: TextStyle(
                 fontSize: 11.5,
@@ -197,7 +207,7 @@ class _InstallmentCompletedDialogState extends State<InstallmentCompletedDialog>
               child: FilledButton(
                 style: FilledButton.styleFrom(
                   backgroundColor: accent,
-                  foregroundColor: Colors.white,
+                  foregroundColor: onColorFor(accent),
                   minimumSize: const Size.fromHeight(48),
                   shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(14),
@@ -207,9 +217,10 @@ class _InstallmentCompletedDialogState extends State<InstallmentCompletedDialog>
                   AppHaptics.tap(context, HapticStrength.light);
                   Navigator.pop(context);
                 },
-                child: const Text(
-                  'Awesome!',
-                  style: TextStyle(fontWeight: FontWeight.w700, fontSize: 15),
+                child: Text(
+                  l10n.installment_awesome,
+                  style: const TextStyle(
+                      fontWeight: FontWeight.w700, fontSize: 15),
                 ),
               ),
             ),

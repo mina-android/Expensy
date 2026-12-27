@@ -42,6 +42,7 @@ class Categories extends Table {
   IntColumn get iconCodePoint => integer().named('icon_code_point').withDefault(const Constant(0))();
   IntColumn get orderIndex => integer().named('order_index').withDefault(const Constant(0))();
   TextColumn get parentId => text().named('parent_id').nullable()();
+  IntColumn get excludeFromTotals => integer().named('exclude_from_totals').withDefault(const Constant(0))();
 
   @override
   Set<Column> get primaryKey => {id};
@@ -89,6 +90,7 @@ class RecurringPayments extends Table {
   TextColumn get autoPayTime => text().named('auto_pay_time').withDefault(const Constant('09:00'))();
   TextColumn get toAccountId => text().named('to_account_id').nullable()();
   RealColumn get toAmount => real().named('to_amount').nullable()();
+  IntColumn get isPaused => integer().named('is_paused').withDefault(const Constant(0))();
 
   @override
   Set<Column> get primaryKey => {id};
@@ -104,20 +106,6 @@ class Wishlist extends Table {
   TextColumn get notes => text().named('notes').withDefault(const Constant(''))();
   TextColumn get createdAt => text().named('created_at')();
   TextColumn get goalId => text().named('goal_id').nullable()();
-
-  @override
-  Set<Column> get primaryKey => {id};
-}
-
-/// Legacy orphaned table from pre-v5 schema, retained for schema fidelity.
-@DataClassName('AssetItemEntry')
-class AssetItems extends Table {
-  TextColumn get id => text().named('id')();
-  TextColumn get name => text().named('name')();
-  RealColumn get value => real().named('value')();
-  IntColumn get colorValue => integer().named('color_value')();
-  TextColumn get notes => text().named('notes').nullable()();
-  TextColumn get createdAt => text().named('created_at')();
 
   @override
   Set<Column> get primaryKey => {id};
@@ -204,6 +192,7 @@ class RecurringHistory extends Table {
   TextColumn get date => text().named('date')();
   RealColumn get amount => real().named('amount')();
   TextColumn get currency => text().named('currency')();
+  TextColumn get transactionId => text().named('transaction_id').nullable()();
 
   @override
   Set<Column> get primaryKey => {id};

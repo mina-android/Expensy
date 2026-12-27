@@ -1,6 +1,33 @@
 // lib/models/models.dart
 import '../l10n/app_localizations.dart';
 
+bool _readBoolFlag(dynamic value) =>
+    value == 1 || value == true || value == '1' || value == 'true';
+
+int? _readIntOrNull(dynamic value) {
+  if (value is int) return value;
+  if (value is num) return value.toInt();
+  if (value is String) return int.tryParse(value.trim());
+  return null;
+}
+
+DateTime _readDate(dynamic value, [DateTime? fallback]) {
+  if (value is DateTime) return value;
+  if (value is String) {
+    final parsed = DateTime.tryParse(value);
+    if (parsed != null) return parsed;
+  }
+  return fallback ?? DateTime.now();
+}
+
+DateTime? _readDateOrNull(dynamic value) {
+  if (value is DateTime) return value;
+  if (value is String && value.trim().isNotEmpty) {
+    return DateTime.tryParse(value);
+  }
+  return null;
+}
+
 class Account {
   final String id;
   String name;
@@ -108,29 +135,27 @@ class Account {
         type: (m['type'] as String?) ?? 'cash',
         balance: (m['balance'] as num?)?.toDouble() ?? 0.0,
         currency: (m['currency'] as String?) ?? 'EGP',
-        colorValue: (m['color_value'] as int?) ?? 0xFF6750A4,
-        excludeFromTotal: (m['exclude_from_total'] as int? ?? 0) == 1,
-        excludeFromBankTotal: (m['exclude_from_bank_total'] as int? ?? 0) == 1,
-        dontLinkToCard: (m['dont_link_to_card'] as int? ?? 0) == 1,
-        createdAt: m['created_at'] != null
-            ? DateTime.parse(m['created_at'] as String)
-            : DateTime.now(),
-        goldKarat: m['gold_karat'] as int?,
+        colorValue: _readIntOrNull(m['color_value']) ?? 0xFF6750A4,
+        excludeFromTotal: _readBoolFlag(m['exclude_from_total']),
+        excludeFromBankTotal: _readBoolFlag(m['exclude_from_bank_total']),
+        dontLinkToCard: _readBoolFlag(m['dont_link_to_card']),
+        createdAt: _readDate(m['created_at']),
+        goldKarat: _readIntOrNull(m['gold_karat']),
         goldGrams: (m['gold_grams'] as num?)?.toDouble(),
         cardHolderName: m['card_holder_name'] as String?,
         cardNumberLast4: m['card_number_last4'] as String?,
         cardExpiry: m['card_expiry'] as String?,
-        statementDay: m['statement_day'] as int?,
-        dueDay: m['due_day'] as int?,
+        statementDay: _readIntOrNull(m['statement_day']),
+        dueDay: _readIntOrNull(m['due_day']),
         creditLimit: (m['credit_limit'] as num?)?.toDouble(),
         minPaymentAmount: (m['min_payment_amount'] as num?)?.toDouble(),
         minPaymentPercent: (m['min_payment_percent'] as num?)?.toDouble(),
-        creditReminderEnabled: (m['credit_reminder_enabled'] as int? ?? 0) == 1,
+        creditReminderEnabled: _readBoolFlag(m['credit_reminder_enabled']),
         creditReminderTime: m['credit_reminder_time'] as String? ?? '09:00',
         creditEarlyReminderEnabled:
-            (m['credit_early_reminder_enabled'] as int? ?? 0) == 1,
+            _readBoolFlag(m['credit_early_reminder_enabled']),
         linkedAccountId: m['linked_account_id'] as String?,
-        orderIndex: m['order_index'] as int? ?? 0,
+        orderIndex: _readIntOrNull(m['order_index']) ?? 0,
       );
 
   Account copyWith({
@@ -213,6 +238,11 @@ class AppCategory {
   /// Optional parent category ID for single-level subcategories.
   final String? parentId;
 
+  /// When true, transactions in this category (and its subcategories) are
+  /// excluded from income/expense/budget/insight totals while still affecting
+  /// account balances.
+  final bool excludeFromTotals;
+
   bool get isSubcategory => parentId != null && parentId!.isNotEmpty;
 
   bool get isSystem =>
@@ -228,7 +258,8 @@ class AppCategory {
       required this.colorValue,
       this.iconCodePoint = 0,
       this.orderIndex = 0,
-      this.parentId});
+      this.parentId,
+      this.excludeFromTotals = false});
 
   Map<String, dynamic> toMap() => {
         'id': id,
@@ -238,18 +269,20 @@ class AppCategory {
         'icon_code_point': iconCodePoint,
         'order_index': orderIndex,
         'parent_id': parentId,
+        'exclude_from_totals': excludeFromTotals ? 1 : 0,
       };
 
   static AppCategory fromMap(Map<String, dynamic> m) => AppCategory(
         id: (m['id'] as String?) ?? '',
         name: (m['name'] as String?) ?? 'Unknown',
         type: (m['type'] as String?) ?? 'expense',
-        colorValue: (m['color_value'] as int?) ?? 0xFF6750A4,
-        iconCodePoint: m['icon_code_point'] as int? ?? 0,
-        orderIndex: m['order_index'] as int? ?? 0,
+        colorValue: _readIntOrNull(m['color_value']) ?? 0xFF6750A4,
+        iconCodePoint: _readIntOrNull(m['icon_code_point']) ?? 0,
+        orderIndex: _readIntOrNull(m['order_index']) ?? 0,
         parentId: (m['parent_id'] as String?)?.isNotEmpty == true
             ? m['parent_id'] as String
             : null,
+        excludeFromTotals: _readBoolFlag(m['exclude_from_totals']),
       );
 
   AppCategory copyWith(
@@ -258,7 +291,8 @@ class AppCategory {
           int? iconCodePoint,
           int? orderIndex,
           String? parentId,
-          bool clearParentId = false}) =>
+          bool clearParentId = false,
+          bool? excludeFromTotals}) =>
       AppCategory(
           id: id,
           name: name ?? this.name,
@@ -266,7 +300,8 @@ class AppCategory {
           colorValue: colorValue ?? this.colorValue,
           iconCodePoint: iconCodePoint ?? this.iconCodePoint,
           orderIndex: orderIndex ?? this.orderIndex,
-          parentId: clearParentId ? null : (parentId ?? this.parentId));
+          parentId: clearParentId ? null : (parentId ?? this.parentId),
+          excludeFromTotals: excludeFromTotals ?? this.excludeFromTotals);
 }
 
 class AppTransaction {
@@ -337,9 +372,7 @@ class AppTransaction {
         description: (m['description'] as String?) ?? '',
         accountId: (m['account_id'] as String?) ?? '',
         categoryId: (m['category_id'] as String?) ?? '',
-        date: m['date'] != null
-            ? DateTime.parse(m['date'] as String)
-            : DateTime.now(),
+        date: _readDate(m['date']),
         note: (m['note'] as String?) ?? '',
         currency: (m['currency'] as String?) ?? '',
         transferGroupId: m['transfer_group_id'] as String?,
@@ -410,6 +443,7 @@ class RecurringPayment {
   String autoPayTime; // 'HH:mm'
   final String? toAccountId;
   final double? toAmount;
+  bool isPaused;
 
   bool get isTransfer => paymentType == 'transfer';
   bool get isInstallment => recurringType == 'installment';
@@ -447,6 +481,7 @@ class RecurringPayment {
     this.autoPayTime = '09:00',
     this.toAccountId,
     this.toAmount,
+    this.isPaused = false,
   });
 
   // Inclusive count: first → last
@@ -463,6 +498,29 @@ class RecurringPayment {
 
   double get remainingAmount => (remainingPayments ?? 0) * amount;
   double get totalAmount => (totalPayments ?? 0) * amount;
+
+  /// Normalized monthly equivalent amount for this recurring schedule.
+  /// Handles both plural and legacy singular [freqUnit] values.
+  /// Returns `0.0` when [freqVal] <= 0.
+  double monthlyEquivalent() {
+    if (freqVal <= 0) return 0.0;
+    switch (freqUnit.toLowerCase()) {
+      case 'days':
+      case 'day':
+        return amount * (30.44 / freqVal);
+      case 'weeks':
+      case 'week':
+        return amount * (4.3333 / freqVal);
+      case 'months':
+      case 'month':
+        return amount / freqVal;
+      case 'years':
+      case 'year':
+        return amount / (12.0 * freqVal);
+      default:
+        return 0.0;
+    }
+  }
 
   /// Localized frequency label for UI rendering.
   String localizedFrequencyLabel(AppLocalizations l10n) {
@@ -594,6 +652,7 @@ class RecurringPayment {
         'auto_pay_time': autoPayTime,
         'to_account_id': toAccountId,
         'to_amount': toAmount,
+        'is_paused': isPaused ? 1 : 0,
       };
 
   static RecurringPayment fromMap(Map<String, dynamic> m) => RecurringPayment(
@@ -603,29 +662,24 @@ class RecurringPayment {
         categoryId: (m['category_id'] as String?) ?? '',
         amount: (m['amount'] as num?)?.toDouble() ?? 0.0,
         paymentType: (m['payment_type'] as String?) ?? 'expense',
-        freqVal: (m['freq_val'] as int?) ?? 1,
+        freqVal: _readIntOrNull(m['freq_val']) ?? 1,
         freqUnit: (m['freq_unit'] as String?) ?? 'months',
-        startDate: m['start_date'] != null
-            ? DateTime.parse(m['start_date'] as String)
-            : DateTime.now(),
-        nextDate: m['next_date'] != null
-            ? DateTime.parse(m['next_date'] as String)
-            : DateTime.now(),
-        endDate: m['end_date'] != null
-            ? DateTime.parse(m['end_date'] as String)
-            : null,
-        paidPayments: m['paid_payments'] as int? ?? 0,
-        reminderEnabled: (m['reminder_enabled'] as int? ?? 0) == 1,
+        startDate: _readDate(m['start_date']),
+        nextDate: _readDate(m['next_date']),
+        endDate: _readDateOrNull(m['end_date']),
+        paidPayments: _readIntOrNull(m['paid_payments']) ?? 0,
+        reminderEnabled: _readBoolFlag(m['reminder_enabled']),
         reminderTime: (m['reminder_time'] as String?) ?? '09:00',
-        earlyReminderEnabled: (m['early_reminder_enabled'] as int? ?? 0) == 1,
+        earlyReminderEnabled: _readBoolFlag(m['early_reminder_enabled']),
         notes: (m['notes'] as String?) ?? '',
         recurringType: (m['recurring_type'] as String?) ?? 'subscription',
-        autoPayEnabled: (m['auto_pay_enabled'] as int? ?? 0) == 1,
+        autoPayEnabled: _readBoolFlag(m['auto_pay_enabled']),
         autoPayTime: (m['auto_pay_time'] as String?) ?? '09:00',
         toAccountId: (m['to_account_id'] as String?)?.isNotEmpty == true
             ? m['to_account_id'] as String
             : null,
         toAmount: (m['to_amount'] as num?)?.toDouble(),
+        isPaused: _readBoolFlag(m['is_paused']),
       );
 
   RecurringPayment copyWith({
@@ -653,6 +707,7 @@ class RecurringPayment {
     bool clearToAccountId = false,
     double? toAmount,
     bool clearToAmount = false,
+    bool? isPaused,
   }) =>
       RecurringPayment(
         id: id ?? this.id,
@@ -677,6 +732,7 @@ class RecurringPayment {
         toAccountId:
             clearToAccountId ? null : (toAccountId ?? this.toAccountId),
         toAmount: clearToAmount ? null : (toAmount ?? this.toAmount),
+        isPaused: isPaused ?? this.isPaused,
       );
 }
 
@@ -717,11 +773,9 @@ class WishlistItem {
         name: (m['name'] as String?) ?? '',
         targetPrice: (m['target_price'] as num?)?.toDouble() ?? 0.0,
         priority: (m['priority'] as String?) ?? 'low',
-        isPurchased: (m['is_purchased'] as int? ?? 0) == 1,
+        isPurchased: _readBoolFlag(m['is_purchased']),
         notes: (m['notes'] as String?) ?? '',
-        createdAt: m['created_at'] != null
-            ? DateTime.parse(m['created_at'] as String)
-            : DateTime.now(),
+        createdAt: _readDate(m['created_at']),
         goalId: m['goal_id'] as String?,
       );
 
@@ -775,11 +829,9 @@ class LendedPerson {
   static LendedPerson fromMap(Map<String, dynamic> m) => LendedPerson(
         id: (m['id'] as String?) ?? '',
         name: (m['name'] as String?) ?? 'Unknown',
-        colorValue: (m['color_value'] as int?) ?? 0xFF6750A4,
+        colorValue: _readIntOrNull(m['color_value']) ?? 0xFF6750A4,
         notes: (m['notes'] as String?) ?? '',
-        createdAt: m['created_at'] != null
-            ? DateTime.parse(m['created_at'] as String)
-            : DateTime.now(),
+        createdAt: _readDate(m['created_at']),
       );
 
   LendedPerson copyWith({String? name, int? colorValue, String? notes}) =>
@@ -847,15 +899,11 @@ class LendedMoney {
         amount: (m['amount'] as num?)?.toDouble() ?? 0.0,
         type: (m['type'] as String?) ?? 'lent',
         accountId: m['account_id'] as String?,
-        isSettled: (m['is_settled'] as int? ?? 0) == 1,
-        date: m['date'] != null
-            ? DateTime.parse(m['date'] as String)
-            : DateTime.now(),
-        dueDate: m['due_date'] != null
-            ? DateTime.parse(m['due_date'] as String)
-            : null,
+        isSettled: _readBoolFlag(m['is_settled']),
+        date: _readDate(m['date']),
+        dueDate: _readDateOrNull(m['due_date']),
         notes: (m['notes'] as String?) ?? '',
-        reminderEnabled: (m['reminder_enabled'] as int? ?? 0) == 1,
+        reminderEnabled: _readBoolFlag(m['reminder_enabled']),
         reminderTime: (m['reminder_time'] as String?) ?? '09:00',
         currency: (m['currency'] as String?) ?? '',
       );
@@ -923,9 +971,7 @@ class AssetItem {
         value: (m['value'] as num?)?.toDouble() ?? 0.0,
         currency: (m['currency'] as String?) ?? 'EGP',
         notes: (m['notes'] as String?) ?? '',
-        createdAt: m['created_at'] != null
-            ? DateTime.parse(m['created_at'] as String)
-            : DateTime.now(),
+        createdAt: _readDate(m['created_at']),
       );
 
   AssetItem copyWith({
@@ -991,10 +1037,8 @@ class Budget {
         categoryId: (m['category_id'] as String?) ?? '',
         amount: (m['amount'] as num?)?.toDouble() ?? 0.0,
         period: (m['period'] as String?) ?? 'monthly',
-        createdAt: m['created_at'] != null
-            ? DateTime.parse(m['created_at'] as String)
-            : DateTime.now(),
-        allowRollover: (m['allow_rollover'] as int? ?? 0) == 1,
+        createdAt: _readDate(m['created_at']),
+        allowRollover: _readBoolFlag(m['allow_rollover']),
       );
 }
 
@@ -1087,6 +1131,7 @@ class RecurringHistoryEntry {
   final DateTime date;
   final double amount;
   final String currency;
+  final String? transactionId;
 
   const RecurringHistoryEntry({
     required this.id,
@@ -1095,6 +1140,7 @@ class RecurringHistoryEntry {
     required this.date,
     required this.amount,
     required this.currency,
+    this.transactionId,
   });
 
   Map<String, dynamic> toMap() => {
@@ -1104,6 +1150,7 @@ class RecurringHistoryEntry {
         'date': date.toIso8601String(),
         'amount': amount,
         'currency': currency,
+        'transaction_id': transactionId,
       };
 
   static RecurringHistoryEntry fromMap(Map<String, dynamic> m) =>
@@ -1111,11 +1158,31 @@ class RecurringHistoryEntry {
         id: (m['id'] as String?) ?? '',
         recurringId: (m['recurring_id'] as String?) ?? '',
         action: (m['action'] as String?) ?? 'paid',
-        date: m['date'] != null
-            ? DateTime.parse(m['date'] as String)
-            : DateTime.now(),
+        date: _readDate(m['date']),
         amount: (m['amount'] as num?)?.toDouble() ?? 0.0,
         currency: (m['currency'] as String?) ?? 'EGP',
+        transactionId: m['transaction_id'] as String?,
+      );
+
+  RecurringHistoryEntry copyWith({
+    String? id,
+    String? recurringId,
+    String? action,
+    DateTime? date,
+    double? amount,
+    String? currency,
+    String? transactionId,
+    bool clearTransactionId = false,
+  }) =>
+      RecurringHistoryEntry(
+        id: id ?? this.id,
+        recurringId: recurringId ?? this.recurringId,
+        action: action ?? this.action,
+        date: date ?? this.date,
+        amount: amount ?? this.amount,
+        currency: currency ?? this.currency,
+        transactionId:
+            clearTransactionId ? null : (transactionId ?? this.transactionId),
       );
 }
 
@@ -1167,17 +1234,11 @@ class SavingsGoal {
         targetAmount: (m['target_amount'] as num?)?.toDouble() ?? 0.0,
         currentAmount: (m['current_amount'] as num?)?.toDouble() ?? 0.0,
         currency: (m['currency'] as String?) ?? 'EGP',
-        targetDate: m['target_date'] != null
-            ? DateTime.parse(m['target_date'] as String)
-            : null,
-        colorValue: (m['color_value'] as int?) ?? 0xFF6750A4,
-        isCompleted: (m['is_completed'] as int? ?? 0) == 1,
-        createdAt: m['created_at'] != null
-            ? DateTime.parse(m['created_at'] as String)
-            : DateTime.now(),
-        completedAt: m['completed_at'] != null
-            ? DateTime.parse(m['completed_at'] as String)
-            : null,
+        targetDate: _readDateOrNull(m['target_date']),
+        colorValue: _readIntOrNull(m['color_value']) ?? 0xFF6750A4,
+        isCompleted: _readBoolFlag(m['is_completed']),
+        createdAt: _readDate(m['created_at']),
+        completedAt: _readDateOrNull(m['completed_at']),
         wishlistItemId: m['wishlist_item_id'] as String?,
       );
 
@@ -1250,9 +1311,7 @@ class SavingsContribution {
         amount: (m['amount'] as num?)?.toDouble() ?? 0.0,
         accountId: (m['account_id'] as String?) ?? '',
         type: (m['type'] as String?) ?? 'contribution',
-        date: m['date'] != null
-            ? DateTime.parse(m['date'] as String)
-            : DateTime.now(),
+        date: _readDate(m['date']),
         note: (m['note'] as String?) ?? '',
       );
 
@@ -1354,23 +1413,17 @@ class Loan {
         name: (m['name'] as String?) ?? '',
         principal: (m['principal'] as num?)?.toDouble() ?? 0.0,
         currency: (m['currency'] as String?) ?? 'EGP',
-        startDate: m['start_date'] != null
-            ? DateTime.parse(m['start_date'] as String)
-            : DateTime.now(),
-        endDate: m['end_date'] != null
-            ? DateTime.parse(m['end_date'] as String)
-            : DateTime.now(),
+        startDate: _readDate(m['start_date']),
+        endDate: _readDate(m['end_date']),
         interestRate: (m['interest_rate'] as num?)?.toDouble(),
         accountId: m['account_id'] as String?,
         transferAccountId: m['transfer_account_id'] as String?,
-        reminderEnabled: (m['reminder_enabled'] as int? ?? 0) == 1,
-        reminderDay: m['reminder_day'] as int? ?? 1,
+        reminderEnabled: _readBoolFlag(m['reminder_enabled']),
+        reminderDay: _readIntOrNull(m['reminder_day']) ?? 1,
         reminderTime: (m['reminder_time'] as String?) ?? '09:00',
-        isSettled: (m['is_settled'] as int? ?? 0) == 1,
+        isSettled: _readBoolFlag(m['is_settled']),
         notes: (m['notes'] as String?) ?? '',
-        createdAt: m['created_at'] != null
-            ? DateTime.parse(m['created_at'] as String)
-            : DateTime.now(),
+        createdAt: _readDate(m['created_at']),
       );
 
   Loan copyWith({
@@ -1441,9 +1494,7 @@ class LoanPayment {
   static LoanPayment fromMap(Map<String, dynamic> m) => LoanPayment(
         id: (m['id'] as String?) ?? '',
         loanId: (m['loan_id'] as String?) ?? '',
-        date: m['date'] != null
-            ? DateTime.parse(m['date'] as String)
-            : DateTime.now(),
+        date: _readDate(m['date']),
         amount: (m['amount'] as num?)?.toDouble() ?? 0.0,
         currency: (m['currency'] as String?) ?? 'EGP',
         accountId: m['account_id'] as String?,
@@ -1512,12 +1563,10 @@ class TransactionPreset {
         categoryId: (m['category_id'] as String?) ?? '',
         currency: (m['currency'] as String?) ?? '',
         note: (m['note'] as String?) ?? '',
-        colorValue: (m['color_value'] as int?) ?? 0xFF2196F3,
-        iconCodePoint: (m['icon_code_point'] as int?) ?? 0,
-        orderIndex: (m['order_index'] as int?) ?? 0,
-        createdAt: m['created_at'] != null
-            ? DateTime.tryParse(m['created_at'] as String) ?? DateTime.now()
-            : DateTime.now(),
+        colorValue: _readIntOrNull(m['color_value']) ?? 0xFF2196F3,
+        iconCodePoint: _readIntOrNull(m['icon_code_point']) ?? 0,
+        orderIndex: _readIntOrNull(m['order_index']) ?? 0,
+        createdAt: _readDate(m['created_at']),
         toAccountId: (m['to_account_id'] as String?)?.isNotEmpty == true
             ? m['to_account_id'] as String
             : null,
@@ -1768,7 +1817,7 @@ class Certificate {
     DateTime candidate;
     switch (collectionType) {
       case 'daily':
-        candidate = anchorDay.add(const Duration(days: 1));
+        candidate = DateTime(anchorDay.year, anchorDay.month, anchorDay.day + 1);
         break;
       case 'yearly':
         final year = anchor.year + 1;
@@ -1807,8 +1856,7 @@ class Certificate {
     DateTime candidate;
     switch (collectionType) {
       case 'daily':
-        candidate = DateTime(anchor.year, anchor.month, anchor.day)
-            .add(const Duration(days: 1));
+        candidate = DateTime(anchor.year, anchor.month, anchor.day + 1);
         if (candidate.isBefore(today)) {
           candidate = today;
         }
@@ -1877,28 +1925,23 @@ class Certificate {
         name: (m['name'] as String?) ?? '',
         amount: (m['amount'] as num?)?.toDouble() ?? 0.0,
         currency: (m['currency'] as String?) ?? 'EGP',
-        startDate: m['start_date'] != null
-            ? DateTime.parse(m['start_date'] as String)
-            : DateTime.now(),
-        endDate: m['end_date'] != null
-            ? DateTime.parse(m['end_date'] as String)
-            : DateTime.now().add(const Duration(days: 365)),
+        startDate: _readDate(m['start_date']),
+        endDate: _readDate(
+          m['end_date'],
+          DateTime.now().add(const Duration(days: 365)),
+        ),
         interestRate: (m['interest_rate'] as num?)?.toDouble() ?? 0.0,
         collectionType: (m['collection_type'] as String?) ?? 'monthly',
-        collectionDay: (m['collection_day'] as int?) ?? 1,
+        collectionDay: _readIntOrNull(m['collection_day']) ?? 1,
         customPayoutAmount: (m['custom_payout_amount'] as num?)?.toDouble(),
         accountId: (m['account_id'] as String?) ?? '',
-        reminderEnabled: (m['reminder_enabled'] as int? ?? 0) == 1,
+        reminderEnabled: _readBoolFlag(m['reminder_enabled']),
         reminderTime: (m['reminder_time'] as String?) ?? '09:00',
-        reminderEarlyEnabled: (m['reminder_early_enabled'] as int? ?? 0) == 1,
+        reminderEarlyEnabled: _readBoolFlag(m['reminder_early_enabled']),
         notes: (m['notes'] as String?) ?? '',
-        isSettled: (m['is_settled'] as int? ?? 0) == 1,
-        createdAt: m['created_at'] != null
-            ? DateTime.parse(m['created_at'] as String)
-            : DateTime.now(),
-        lastCollectedDate: m['last_collected_date'] != null
-            ? DateTime.parse(m['last_collected_date'] as String)
-            : null,
+        isSettled: _readBoolFlag(m['is_settled']),
+        createdAt: _readDate(m['created_at']),
+        lastCollectedDate: _readDateOrNull(m['last_collected_date']),
         totalCollectedAmount:
             (m['total_collected_amount'] as num?)?.toDouble() ?? 0.0,
       );
@@ -2031,9 +2074,7 @@ class LendedPayment {
         accountId: (m['account_id'] as String?)?.isNotEmpty == true
             ? m['account_id'] as String
             : null,
-        date: m['date'] != null
-            ? DateTime.tryParse(m['date'] as String) ?? DateTime.now()
-            : DateTime.now(),
+        date: _readDate(m['date']),
         note: (m['note'] as String?) ?? '',
       );
 }
@@ -2162,22 +2203,15 @@ class Invoice {
         vendor: (m['vendor'] as String?) ?? '',
         amount: (m['amount'] as num?)?.toDouble() ?? 0.0,
         currency: (m['currency'] as String?) ?? 'EGP',
-        purchaseDate: m['purchase_date'] != null
-            ? DateTime.tryParse(m['purchase_date'] as String) ?? DateTime.now()
-            : DateTime.now(),
-        warrantyMonths: m['warranty_months'] as int?,
-        warrantyEndDate: m['warranty_end_date'] != null
-            ? DateTime.tryParse(m['warranty_end_date'] as String)
-            : null,
-        warrantyReminderEnabled:
-            (m['warranty_reminder_enabled'] as int? ?? 0) == 1,
+        purchaseDate: _readDate(m['purchase_date']),
+        warrantyMonths: _readIntOrNull(m['warranty_months']),
+        warrantyEndDate: _readDateOrNull(m['warranty_end_date']),
+        warrantyReminderEnabled: _readBoolFlag(m['warranty_reminder_enabled']),
         categoryTag: (m['category_tag'] as String?) ?? '',
         notes: (m['notes'] as String?) ?? '',
         filePaths: _decodePaths(m['file_paths']),
         mimeType: (m['mime_type'] as String?) ?? 'image/jpeg',
-        createdAt: m['created_at'] != null
-            ? DateTime.tryParse(m['created_at'] as String) ?? DateTime.now()
-            : DateTime.now(),
+        createdAt: _readDate(m['created_at']),
       );
 
   Invoice copyWith({
@@ -2214,6 +2248,52 @@ class Invoice {
         mimeType: mimeType ?? this.mimeType,
         createdAt: createdAt,
       );
+}
+
+/// Immutable snapshot of net-worth assets and liabilities in the main currency.
+class WealthSummary {
+  final double totalAssets;
+  final double totalLiabilities;
+  final double netWorth;
+  final double liquidAssets;
+  final double goldAssets;
+  final double fixedAssets;
+  final double certificates;
+  final double savingsGoals;
+  final double lentReceivables;
+  final double creditDebt;
+  final double loanDebt;
+  final double borrowedPayables;
+
+  const WealthSummary({
+    required this.totalAssets,
+    required this.totalLiabilities,
+    required this.netWorth,
+    required this.liquidAssets,
+    required this.goldAssets,
+    required this.fixedAssets,
+    this.certificates = 0.0,
+    required this.savingsGoals,
+    required this.lentReceivables,
+    required this.creditDebt,
+    required this.loanDebt,
+    required this.borrowedPayables,
+  });
+
+  static const WealthSummary zero = WealthSummary(
+    totalAssets: 0.0,
+    totalLiabilities: 0.0,
+    netWorth: 0.0,
+    liquidAssets: 0.0,
+    goldAssets: 0.0,
+    fixedAssets: 0.0,
+    certificates: 0.0,
+    savingsGoals: 0.0,
+    lentReceivables: 0.0,
+    creditDebt: 0.0,
+    loanDebt: 0.0,
+    borrowedPayables: 0.0,
+  );
 }
 
 

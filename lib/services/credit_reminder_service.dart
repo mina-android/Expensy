@@ -1,43 +1,37 @@
-import 'package:flutter/foundation.dart';
+// lib/services/credit_reminder_service.dart
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
-import 'package:timezone/data/latest_all.dart' as tz_data;
 import '../models/models.dart';
 import '../utils/service_localizations.dart';
 import 'date_scheduling.dart';
+import 'notification_core.dart';
 
 class CreditReminderService {
   static final CreditReminderService _instance = CreditReminderService._();
   factory CreditReminderService() => _instance;
   CreditReminderService._();
 
-  final _plugin = FlutterLocalNotificationsPlugin();
-  bool _initialized = false;
+  static const int rangeStart = 1000000;
+  static const int rangeEnd = 1799999;
 
   static const _channelId = 'expensy_credit';
-  static const _channelName = 'Credit Card Reminders';
-  static const _channelDesc = 'Reminders to pay credit card bills';
+  static String get _channelName =>
+      ServiceLocalizations.current.notifChannel_credit_name;
+  static String get _channelDesc =>
+      ServiceLocalizations.current.notifChannel_credit_desc;
+
+  bool _initialized = false;
 
   Future<void> initialize() async {
     if (_initialized) return;
-    try {
-      tz_data.initializeTimeZones();
-      const androidSettings =
-          AndroidInitializationSettings('ic_notification');
-      await _plugin
-          .initialize(settings: const InitializationSettings(android: androidSettings));
-      _initialized = true;
-
-      final android = _plugin.resolvePlatformSpecificImplementation<
-          AndroidFlutterLocalNotificationsPlugin>();
-      await android?.createNotificationChannel(const AndroidNotificationChannel(
-        _channelId,
-        _channelName,
-        description: _channelDesc,
-        importance: Importance.high,
-      ));
-    } catch (e) {
-      debugPrint('CreditReminderService initialize warning: $e');
-    }
+    final ready = await NotificationCore.ensureInitialized();
+    if (!ready) return;
+    await NotificationCore.createChannel(AndroidNotificationChannel(
+      _channelId,
+      _channelName,
+      description: _channelDesc,
+      importance: Importance.high,
+    ));
+    _initialized = true;
   }
 
   Future<void> _ensureInit() async {
@@ -46,129 +40,118 @@ class CreditReminderService {
 
   Future<bool> hasPermission() async {
     await _ensureInit();
-    if (!_initialized) return false;
-    final android = _plugin.resolvePlatformSpecificImplementation<
-        AndroidFlutterLocalNotificationsPlugin>();
-    return (await android?.areNotificationsEnabled()) ?? false;
+    return NotificationCore.hasPermission();
   }
 
-  int _notifId(String accountId) {
-    var hash = 0;
-    for (var i = 0; i < accountId.length; i++) {
-      hash = 31 * hash + accountId.codeUnitAt(i);
-    }
-    return 1000000 + ((hash & 0x0FFFFFFF) % 400000);
-  }
+  int _notifId(String accountId) =>
+      1000000 + (NotificationCore.stableHash(accountId) % 400000);
 
-  int _advanceId(String accountId) {
-    var hash = 0;
-    for (var i = 0; i < accountId.length; i++) {
-      hash = 31 * hash + accountId.codeUnitAt(i);
-    }
-    return 1400000 + ((hash & 0x0FFFFFFF) % 400000);
-  }
+  int _advanceId(String accountId) =>
+      1400000 + (NotificationCore.stableHash(accountId) % 400000);
 
-  NotificationDetails _buildDetails() {
-    return const NotificationDetails(
-      android: AndroidNotificationDetails(
-        _channelId,
-        _channelName,
-        channelDescription: _channelDesc,
-        importance: Importance.high,
-        priority: Priority.high,
-      ),
-    );
-  }
+  static NotificationDetails get _details => NotificationDetails(
+    android: AndroidNotificationDetails(
+      _channelId,
+      _channelName,
+      channelDescription: _channelDesc,
+      importance: Importance.high,
+      priority: Priority.high,
+    ),
+  );
 
   Future<void> scheduleReminder(Account acc, {int leadDays = 2}) async {
-    try {
-      if (acc.type != 'credit' ||
-          !acc.creditReminderEnabled ||
-          acc.dueDay == null) {
-        return;
-      }
-      await _ensureInit();
-      if (!_initialized) return;
-      if (acc.balance >= 0) {
-        await cancelReminder(acc.id);
-        return;
-      }
-      if (!(await hasPermission())) return;
+    await cancelReminder(acc.id);
+    if (acc.type != 'credit' ||
+        !acc.creditReminderEnabled ||
+        acc.dueDay == null ||
+        acc.balance >= 0) {
+      return;
+    }
+    await _ensureInit();
+    if (!(await hasPermission())) return;
+    await _scheduleOnly(acc, leadDays: leadDays);
+  }
 
-      final parts = acc.creditReminderTime.split(':');
-      final hour = int.tryParse(parts[0]) ?? 9;
-      final minute = parts.length > 1 ? (int.tryParse(parts[1]) ?? 0) : 0;
+  Future<void> _scheduleOnly(Account acc, {int leadDays = 2}) async {
+    if (acc.type != 'credit' ||
+        !acc.creditReminderEnabled ||
+        acc.dueDay == null ||
+        acc.balance >= 0) {
+      return;
+    }
 
-      final loc = ServiceLocalizations.current;
+    final parsed = NotificationCore.parseHourMinute(acc.creditReminderTime);
+    final loc = ServiceLocalizations.current;
 
-      // 1. On due date reminder
-      final tzDate = nextMonthlyReminderTzDate(
-        dueDay: acc.dueDay!,
-        daysBefore: 0,
-        hour: hour,
-        minute: minute,
+    // 1. On due date reminder
+    final tzDate = nextMonthlyReminderTzDate(
+      dueDay: acc.dueDay!,
+      daysBefore: 0,
+      hour: parsed.hour,
+      minute: parsed.minute,
+    );
+    if (tzDate != null) {
+      await NotificationCore.scheduleWithFallback(
+        id: _notifId(acc.id),
+        title: loc.notif_creditBillDueTodayTitle,
+        body: loc.notif_creditBillDueTodayBody(acc.name),
+        scheduledDate: tzDate,
+        notificationDetails: _details,
+        payload: 'credit:${acc.id}',
       );
-      if (tzDate != null) {
-        await _plugin.zonedSchedule(
-          id: _notifId(acc.id),
-          title: loc.notif_creditBillDueTodayTitle,
-          body: loc.notif_creditBillDueTodayBody(acc.name),
-          scheduledDate: tzDate,
-          notificationDetails: _buildDetails(),
-          androidScheduleMode: AndroidScheduleMode.exactAllowWhileIdle,
+    }
+
+    // 2. Early reminder (leadDays before due date)
+    if (acc.creditEarlyReminderEnabled && leadDays > 0) {
+      final advTzDate = nextMonthlyReminderTzDate(
+        dueDay: acc.dueDay!,
+        daysBefore: leadDays,
+        hour: parsed.hour,
+        minute: parsed.minute,
+      );
+      if (advTzDate != null) {
+        await NotificationCore.scheduleWithFallback(
+          id: _advanceId(acc.id),
+          title: loc.notif_creditBillDueSoonTitle,
+          body: loc.notif_creditBillDueSoonBody(acc.name),
+          scheduledDate: advTzDate,
+          notificationDetails: _details,
           payload: 'credit:${acc.id}',
         );
       }
-
-      // 2. Early reminder (leadDays before due date)
-      if (acc.creditEarlyReminderEnabled && leadDays > 0) {
-        final advTzDate = nextMonthlyReminderTzDate(
-          dueDay: acc.dueDay!,
-          daysBefore: leadDays,
-          hour: hour,
-          minute: minute,
-        );
-        if (advTzDate != null) {
-          await _plugin.zonedSchedule(
-            id: _advanceId(acc.id),
-            title: loc.notif_creditBillDueSoonTitle,
-            body: loc.notif_creditBillDueSoonBody(acc.name),
-            scheduledDate: advTzDate,
-            notificationDetails: _buildDetails(),
-            androidScheduleMode: AndroidScheduleMode.exactAllowWhileIdle,
-            payload: 'credit:${acc.id}',
-          );
-        }
-      }
-    } catch (_) {}
+    }
   }
 
   Future<void> cancelReminder(String accountId) async {
-    try {
-      await _ensureInit();
-      if (!_initialized) return;
-      await _plugin.cancel(id: _notifId(accountId));
-      await _plugin.cancel(id: _advanceId(accountId));
-    } catch (_) {}
+    await _ensureInit();
+    await NotificationCore.cancel(_notifId(accountId));
+    await NotificationCore.cancel(_advanceId(accountId));
+  }
+
+  Future<void> cancelAll() async {
+    await _ensureInit();
+    await NotificationCore.cancelRange(
+      rangeStart,
+      rangeEnd,
+      payloadPrefix: 'credit:',
+    );
   }
 
   Future<void> rescheduleAll(List<Account> accounts, {int leadDays = 2}) async {
-    try {
-      await _ensureInit();
-      if (!_initialized) return;
-      final pending = await _plugin.pendingNotificationRequests();
-      for (final req in pending) {
-        final inRange = req.id >= 1000000 && req.id <= 1799999;
-        final isPayload = (req.payload ?? '').startsWith('credit:');
-        if (inRange || isPayload) {
-          await _plugin.cancel(id: req.id);
-        }
+    await _ensureInit();
+    await NotificationCore.purgeRange(
+      rangeStart,
+      rangeEnd,
+      payloadPrefix: 'credit:',
+    );
+    if (!(await hasPermission())) return;
+    for (final acc in accounts) {
+      if (acc.type == 'credit' &&
+          acc.creditReminderEnabled &&
+          acc.dueDay != null &&
+          acc.balance < 0) {
+        await _scheduleOnly(acc, leadDays: leadDays);
       }
-      for (final acc in accounts) {
-        if (acc.type == 'credit' && acc.creditReminderEnabled) {
-          await scheduleReminder(acc, leadDays: leadDays);
-        }
-      }
-    } catch (_) {}
+    }
   }
 }

@@ -34,6 +34,19 @@ class ExchangeRateService {
   static const _goldApiFallback =
       'https://latest.currency-api.pages.dev/v1/currencies/xau.min.json';
 
+  /// Automatic fiat fallback using the same fawazahmed0 currency API hosts
+  /// when open.er-api.com is unavailable.
+  static const _fiatApiFallbackPrimary =
+      'https://cdn.jsdelivr.net/npm/@fawazahmed0/currency-api@latest/v1/currencies/usd.min.json';
+  static const _fiatApiFallbackSecondary =
+      'https://latest.currency-api.pages.dev/v1/currencies/usd.min.json';
+
+  bool _lastRefreshAttemptedGold = false;
+
+  /// Whether the most recent [forceRefresh] call already attempted a separate
+  /// XAU fetch (so callers avoid issuing a redundant retry immediately after).
+  bool get lastRefreshAttemptedGold => _lastRefreshAttemptedGold;
+
   // ── Public API ──────────────────────────────────────────────────────────
 
   /// Returns the cached rates map (may be stale or empty).
@@ -108,10 +121,34 @@ class ExchangeRateService {
 
   // ── Internals ───────────────────────────────────────────────────────────
 
-  /// Fetches main currency rates then injects XAU if not already present.
+  /// Fetches main currency rates (with automatic fawazahmed0 fallback) then
+  /// injects XAU if not already present.
   Future<Map<String, double>?> _fetchAndCache() async {
+    _lastRefreshAttemptedGold = false;
     final prefs = await SharedPreferences.getInstance();
     await prefs.setString(_attemptedKey, DateTime.now().toIso8601String());
+
+    Map<String, double>? rates = await _fetchPrimaryFiatRates();
+    rates ??= await _fetchFallbackFiatRates();
+    if (rates == null || rates.isEmpty) return null;
+
+    // XAU is not in the open.er-api.com free tier — fetch separately if missing.
+    final hasXau = rates.containsKey('XAU') && (rates['XAU'] ?? 0) > 0;
+    if (!hasXau) {
+      _lastRefreshAttemptedGold = true;
+      final xauRate = await _fetchGoldRate();
+      if (xauRate != null) rates['XAU'] = xauRate;
+    }
+
+    try {
+      await prefs.setString(_ratesKey, jsonEncode(rates));
+      await prefs.setString(_fetchedKey, DateTime.now().toIso8601String());
+    } catch (_) {}
+    return rates;
+  }
+
+  /// Fetches USD-pivot fiat rates from open.er-api.com.
+  Future<Map<String, double>?> _fetchPrimaryFiatRates() async {
     try {
       final resp = await http
           .get(Uri.parse(_apiUrl))
@@ -122,23 +159,44 @@ class ExchangeRateService {
       if (json['result'] != 'success') return null;
 
       final rawRates = json['rates'] as Map<String, dynamic>;
-      final rates = rawRates.map(
+      return rawRates.map(
         (k, v) => MapEntry(k, (v as num).toDouble()),
       );
-
-      // XAU is not in the open.er-api.com free tier — fetch separately.
-      final hasXau = rates.containsKey('XAU') && (rates['XAU'] ?? 0) > 0;
-      if (!hasXau) {
-        final xauRate = await _fetchGoldRate();
-        if (xauRate != null) rates['XAU'] = xauRate;
-      }
-
-      await prefs.setString(_ratesKey, jsonEncode(rates));
-      await prefs.setString(_fetchedKey, DateTime.now().toIso8601String());
-      return rates;
     } catch (_) {
       return null;
     }
+  }
+
+  /// Fetches USD-pivot rates from fawazahmed0 currency API (jsDelivr CDN +
+  /// Cloudflare Pages backup), mapping lowercase keys to uppercase ISO3.
+  Future<Map<String, double>?> _fetchFallbackFiatRates() async {
+    for (final url in [_fiatApiFallbackPrimary, _fiatApiFallbackSecondary]) {
+      try {
+        final resp =
+            await http.get(Uri.parse(url)).timeout(const Duration(seconds: 6));
+        if (resp.statusCode != 200) continue;
+
+        final data = jsonDecode(resp.body);
+        if (data is! Map) continue;
+
+        final usdMap = data['usd'];
+        if (usdMap is! Map) continue;
+
+        final rates = <String, double>{'USD': 1.0};
+        usdMap.forEach((k, v) {
+          final parsed = v is num
+              ? v.toDouble()
+              : double.tryParse(v?.toString() ?? '');
+          if (parsed != null && parsed.isFinite && parsed > 0) {
+            rates[k.toString().toUpperCase()] = parsed;
+          }
+        });
+        if (rates.length > 1) return rates;
+      } catch (_) {
+        continue;
+      }
+    }
+    return null;
   }
 
   /// Fetches the XAU rate from the fawaz currency API (primary + fallback).

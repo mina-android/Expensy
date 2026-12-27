@@ -4,7 +4,7 @@
 
 # Expensy
 
-[![Platform](https://img.shields.io/badge/Platform-Android-3DDC84?style=flat&logo=android&logoColor=white)](https://developer.android.com) [![Framework](https://img.shields.io/badge/Framework-Flutter-02569B?style=flat&logo=flutter&logoColor=white)](https://flutter.dev) [![Release](https://img.shields.io/badge/Release-v1.3.0-blue?style=flat)](https://github.com/mina-android/Expensy/releases) [![License](https://img.shields.io/badge/License-GPL--3.0-black?style=flat)](LICENSE)
+[![Platform](https://img.shields.io/badge/Platform-Android-3DDC84?style=flat&logo=android&logoColor=white)](https://developer.android.com) [![Framework](https://img.shields.io/badge/Framework-Flutter-02569B?style=flat&logo=flutter&logoColor=white)](https://flutter.dev) [![Release](https://img.shields.io/badge/Release-v1.4.0-blue?style=flat)](https://github.com/mina-android/Expensy/releases) [![License](https://img.shields.io/badge/License-GPL--3.0-black?style=flat)](LICENSE)
 
 <p align="center">
   A local-first personal finance tracker and budget manager for Android that keeps all financial records, accounts, and transaction history strictly on your physical device.
@@ -25,14 +25,15 @@
 ### Core Capabilities
 
 - **Account & Card Balance Management**: Manage liquid bank accounts, cash wallets, debit cards, credit cards, digital wallets, investments, and physical gold holdings. Debit cards inherit balances directly from linked bank accounts to prevent ledger duplication.
-- **Categories & Subcategories**: Organize expenses and income with a clean `Parent › Subcategory` hierarchy, a two-tier progressive category picker, and automatic parent roll-up across budgets and reports.
+- **Categories & Subcategories**: Organize expenses and income with a clean `Parent › Subcategory` hierarchy, **87 category icons**, a two-tier progressive category picker, automatic parent roll-up across budgets and reports, and an optional **Exclude from totals** toggle (inherits to subcategories, hides spend strictly from Budgets, Safe-to-Spend pacing, Insights Spending Forecast, and Daily Spendings while retaining full monthly/Wrapped/account totals).
 - **Term Deposits & Certificates of Deposit**: Record fixed-term deposits with customizable yield collection frequencies (daily, monthly, yearly) crediting linked accounts automatically, complete with early redemption calculations.
-- **Budgeting with Roll-Over Tracking**: Establish category or subcategory budgets where unused allocations carry forward into subsequent billing cycles, complemented by a Safe-to-Spend daily allowance pacer.
+- **Budgeting with Roll-Over Tracking**: Establish category or subcategory budgets with configurable monthly cycle days (`1–30`, leap-year-safe clamping) where unused allocations carry forward into subsequent billing cycles, complemented by a Safe-to-Spend daily allowance pacer.
 - **Fast Transaction Logging**: Register routine transactions using configurable one-tap presets, split transactions across multiple categories/subcategories, a dedicated `Transfer` category for internal transfers, and an integrated expression-evaluating numeric keypad.
-- **Recurring Bills, Installments, Debt & Goals**: Track recurring subscriptions and installments (with background auto-pay and skip/pay progress tracking), incoming/outgoing loans, lent/borrowed contacts, wishlists, and savings goals.
-- **Insights, Statistics & Expensy Wrapped**: Explore monthly spending trends, category-matched pie charts with subcategory drill-down, a financial calendar, and a story-style Expensy Wrapped summary.
-- **Data Export, Encrypted Backups & Migration**: Export Excel (`.xlsx`) workbooks (with `Category` and `Subcategory` columns) and formatted PDF financial statements, create self-contained `.zip` or encrypted (`.enc`) backups (including invoice scans/PDFs, with legacy `.json` restore support), selective restore, and scheduled SAF auto-backup, or migrate directly from **TrackWallet (`.csv`)** and **GreenStash (`.json`)**.
-- **Multi-Language & Material You**: Supports Material You dynamic colors, pitch-black AMOLED mode, and 12 languages including English, Arabic, Bangla (`বাংলা`), French, German, Hindi, Spanish, Portuguese, Chinese, Japanese, Russian, and Italian.
+- **Recurring Bills, Installments, Debt & Goals**: Track recurring subscriptions and installments (with pause/resume, variable-amount overrides, background auto-pay, and skip/pay undo including regular tx, transfer legs, and final-installment recovery), incoming/outgoing loans, lent/borrowed contacts with partial repayments, wishlists, and savings goals.
+- **Insights, Calendar, Statistics & Expensy Wrapped**: Explore monthly spending trends, category-matched pie charts with subcategory drill-down, a financial calendar and yearly forecast surfacing Certificates and Credit Card due dates, and a story-style Expensy Wrapped monthly recap with month browsing and PNG export.
+- **Invoices Vault, Offline Arabic OCR, Search & Sorting**: Scan and store multi-page receipts with warranty reminders using offline ML Kit Latin + bundled **Tesseract Arabic (`ara.traineddata`)** OCR, EXIF normalization, smart 152-currency/date/total parsing, unified `FintechSearchBar`, and transaction/invoice filtering with biometric/PIN-gated balance reveal.
+- **Data Export, Encrypted Backups & Migration**: Export Excel (`.xlsx`), PDF, and CSV statements (with `currencyDecimals` precision, transfer/subcategory round-trip support, and unified `r=16` inputs / `r=14, h=48` buttons); create self-contained `.zip` or password-encrypted (`.enc`) manual, selective, and scheduled SAF auto-backups (with cross-isolate UUID locking, atomic temp-dir invoice swap, smart backup nudges, and legacy `.json` restore); restore via **Full Replace**, **Selective Restore**, or **Merge Restore** (skip-by-ID, keeps existing balances); undo restores/imports/factory resets across app restarts; or migrate directly from **TrackWallet (`.csv`)**, **GreenStash (`.json`)**, and **Generic CSV** (with duplicate skipping and preview diagnostics).
+- **Multi-Language, 152 Currencies & Material You**: Supports **152 sovereign currencies** (with ISO 4217 `0/2/3`-decimal formatting and Fawaz FX fallback), Material You dynamic colors, pitch-black AMOLED mode, biometric/PIN app lock, and 12 languages at 100% coverage (`1,740` keys each): English, Arabic (RTL), Bangla (`বাংলা`), French, German, Hindi, Spanish, Portuguese, Chinese, Japanese, Russian, and Italian.
 
 ### Architecture & Data Handling
 
@@ -88,10 +89,10 @@ Official release packages are published under the [GitHub Releases](https://gith
 
 | Platform | Architecture | Package Type | Download Link | Notes |
 | :--- | :--- | :--- | :--- | :--- |
-| **Android** | arm64-v8a | `.apk` | [Download (v1.3.0)](https://github.com/mina-android/Expensy/releases/latest) | Modern 64-bit devices (recommended) |
-| **Android** | armeabi-v7a | `.apk` | [Download (v1.3.0)](https://github.com/mina-android/Expensy/releases/latest) | Legacy 32-bit devices |
-| **Android** | x86_64 | `.apk` | [Download (v1.3.0)](https://github.com/mina-android/Expensy/releases/latest) | Android emulators and Intel-based tablets |
-| **Android** | Universal | `.apk` | [Download (v1.3.0)](https://github.com/mina-android/Expensy/releases/latest) | Combined installer supporting all architectures |
+| **Android** | arm64-v8a | `.apk` | [Download (v1.4.0)](https://github.com/mina-android/Expensy/releases/latest) | Modern 64-bit devices (recommended) |
+| **Android** | armeabi-v7a | `.apk` | [Download (v1.4.0)](https://github.com/mina-android/Expensy/releases/latest) | Legacy 32-bit devices |
+| **Android** | x86_64 | `.apk` | [Download (v1.4.0)](https://github.com/mina-android/Expensy/releases/latest) | Android emulators and Intel-based tablets |
+| **Android** | Universal | `.apk` | [Download (v1.4.0)](https://github.com/mina-android/Expensy/releases/latest) | Combined installer supporting all architectures |
 
 ---
 

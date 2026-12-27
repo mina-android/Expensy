@@ -43,9 +43,11 @@ class ExpressionEvaluator {
     for (int i = 0; i < expr.length; i++) {
       final char = expr[i];
       if (char == '+' || char == '-' || char == '*' || char == '/') {
-        // Handle negative numbers at start or after another operator
-        if (char == '-' && (current.isEmpty && (tokens.isEmpty || _isOp(tokens.last)))) {
-          current.write(char);
+        // Handle unary +/- at start or after another operator
+        if ((char == '-' || char == '+') &&
+            current.isEmpty &&
+            (tokens.isEmpty || _isOp(tokens.last))) {
+          if (char == '-') current.write(char);
           continue;
         }
         if (current.isNotEmpty) {
@@ -90,7 +92,9 @@ class ExpressionEvaluator {
 
     // Pass 2: handle + and -
     if (pass1.isEmpty) return null;
-    double total = double.tryParse(pass1[0]) ?? 0.0;
+    final first = double.tryParse(pass1[0]);
+    if (first == null) return null;
+    double total = first;
     int j = 1;
     while (j < pass1.length) {
       final op = pass1[j];
@@ -411,18 +415,36 @@ class AppNumericKeypad extends StatelessWidget {
       );
     }
 
-    return Material(
-      color: bgColor,
-      borderRadius: BorderRadius.circular(compact ? 10 : 12),
-      clipBehavior: Clip.antiAlias,
-      child: InkWell(
-        onTap: () => _onKeyPress(context, key),
-        splashColor: cs.primary.withValues(alpha: 0.2),
-        highlightColor: cs.primary.withValues(alpha: 0.1),
-        child: Container(
-          height: compact ? 36 : 44,
-          alignment: Alignment.center,
-          child: content,
+    final String semanticLabel = switch (key) {
+      'C' => 'Clear',
+      '⌫' => 'Backspace',
+      '=' => 'Equals',
+      '+' => 'Plus',
+      '-' => 'Minus',
+      '×' => 'Multiply',
+      '÷' => 'Divide',
+      '%' => 'Percent',
+      '.' => 'Decimal point',
+      _ => key,
+    };
+
+    return Semantics(
+      button: true,
+      label: semanticLabel,
+      excludeSemantics: true,
+      child: Material(
+        color: bgColor,
+        borderRadius: BorderRadius.circular(compact ? 10 : 12),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: () => _onKeyPress(context, key),
+          splashColor: cs.primary.withValues(alpha: 0.2),
+          highlightColor: cs.primary.withValues(alpha: 0.1),
+          child: Container(
+            height: compact ? 44 : 48,
+            alignment: Alignment.center,
+            child: content,
+          ),
         ),
       ),
     );

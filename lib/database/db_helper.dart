@@ -6,7 +6,10 @@ import '../models/models.dart';
 /// by delegating all CRUD and aggregate operations directly to [AppDatabase.instance]
 /// (Drift backed by SQLite in a background isolate).
 class DBHelper {
-  static int get schemaVersion => AppDatabase.currentSchemaVersion;
+  /// Closes and discards the active database singleton so the next query opens
+  /// a fresh connection (clears any cached Drift migration error after a lock).
+  static Future<void> resetInstance() => AppDatabase.resetInstance();
+
   // ── Accounts ─────────────────────────────────────────────────────────
   static Future<List<Account>> getAccounts() =>
       AppDatabase.instance.getAccounts();
@@ -19,9 +22,6 @@ class DBHelper {
 
   static Future<void> updateAccountOrder(List<String> accountIds) =>
       AppDatabase.instance.updateAccountOrder(accountIds);
-
-  static Future<void> deleteAccount(String id) =>
-      AppDatabase.instance.deleteAccount(id);
 
   // ── Categories ───────────────────────────────────────────────────────
   static Future<List<AppCategory>> getCategories() =>
@@ -52,6 +52,15 @@ class DBHelper {
         accountBalanceDeltas: accountBalanceDeltas,
       );
 
+  static Future<void> batchImportSavingsGoalsAndContributions({
+    required List<SavingsGoal> goals,
+    required List<SavingsContribution> contributions,
+  }) =>
+      AppDatabase.instance.batchImportSavingsGoalsAndContributions(
+        goals: goals,
+        contributions: contributions,
+      );
+
   // ── Transactions ─────────────────────────────────────────────────────
   static Future<List<AppTransaction>> getTransactions(
           {int? limit, int offset = 0}) =>
@@ -62,12 +71,6 @@ class DBHelper {
           {int? limit, int offset = 0}) =>
       AppDatabase.instance.getTransactionsForAccount(accountId,
           limit: limit, offset: offset);
-
-  static Future<void> insertTransaction(AppTransaction t) =>
-      AppDatabase.instance.insertTransaction(t);
-
-  static Future<void> updateTransaction(AppTransaction t) =>
-      AppDatabase.instance.updateTransaction(t);
 
   static Future<void> deleteTransaction(String id) =>
       AppDatabase.instance.deleteTransaction(id);
@@ -265,6 +268,16 @@ class DBHelper {
           Map<String, dynamic> data, Set<String> tables) =>
       AppDatabase.instance.importSelective(data, tables);
 
+  static Future<MergeRestoreResult> mergeBackup(
+    Map<String, dynamic> data, {
+    double Function(AppTransaction tx, Account balanceAccount)?
+        resolveBalanceAmount,
+  }) =>
+      AppDatabase.instance.mergeBackup(
+        data,
+        resolveBalanceAmount: resolveBalanceAmount,
+      );
+
   // ── Atomic Balances & Transactions ────────────────────────────────────
   static Future<void> applyTransactionWithBalance(
           AppTransaction t, double balanceDelta) =>
@@ -312,12 +325,16 @@ class DBHelper {
   static Future<void> restoreAccountSnapshot(
     Account account,
     List<AppTransaction> transactions,
-    List<TransactionSplit> splits,
-  ) =>
+    List<TransactionSplit> splits, {
+    Map<String, String> counterpartTransferGroupIds = const {},
+    Map<String, String> paidViaParentAccountIds = const {},
+  }) =>
       AppDatabase.instance.restoreAccountSnapshot(
         account,
         transactions,
         splits,
+        counterpartTransferGroupIds: counterpartTransferGroupIds,
+        paidViaParentAccountIds: paidViaParentAccountIds,
       );
 
   // ── Certificates ──────────────────────────────────────────────────────
@@ -353,9 +370,6 @@ class DBHelper {
 
   static Future<void> deleteLendedPayment(String id) =>
       AppDatabase.instance.deleteLendedPayment(id);
-
-  static Future<void> deleteLendedPaymentsFor(String lendedId) =>
-      AppDatabase.instance.deleteLendedPaymentsFor(lendedId);
 
   // ── Invoices Vault ────────────────────────────────────────────────────
   static Future<List<Invoice>> getInvoices() =>

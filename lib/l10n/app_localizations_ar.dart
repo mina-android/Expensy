@@ -9,9 +9,6 @@ class AppLocalizationsAr extends AppLocalizations {
   AppLocalizationsAr([String locale = 'ar']) : super(locale);
 
   @override
-  String get appTitle => 'نفقة';
-
-  @override
   String get settings_title => 'الإعدادات';
 
   @override
@@ -46,9 +43,6 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get settings_accentColor => 'لون التمييز';
-
-  @override
-  String get settings_accentColorSubtitle => 'اختر اللون الأساسي للتطبيق';
 
   @override
   String get settings_appFont => 'خط التطبيق';
@@ -156,12 +150,6 @@ class AppLocalizationsAr extends AppLocalizations {
   String get recurring_noRecurringIncome => 'لا يوجد دخل متكرر';
 
   @override
-  String get recurring_addExpense => 'إضافة مصروف';
-
-  @override
-  String get recurring_addIncome => 'إضافة دخل';
-
-  @override
   String get recurring_tapPlusToAddOne => 'انقر على + لإضافة واحد';
 
   @override
@@ -172,11 +160,6 @@ class AppLocalizationsAr extends AppLocalizations {
   @override
   String recurring_paidPayments(Object paid, Object total) {
     return 'تَمَّ سداد $paid/$total';
-  }
-
-  @override
-  String recurring_totalAmount(Object amount) {
-    return 'الإجمالي: $amount';
   }
 
   @override
@@ -203,14 +186,6 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get recurring_pay => 'دفع';
-
-  @override
-  String get recurring_del => 'حذف';
-
-  @override
-  String recurring_historyCount(Object count) {
-    return 'السجل ($count)';
-  }
 
   @override
   String get recurring_paymentHistory => 'سجل الدفعات';
@@ -344,9 +319,6 @@ class AppLocalizationsAr extends AppLocalizations {
   String get accounts_saveChanges => 'حفظ التغييرات';
 
   @override
-  String get accounts_addAccountBtn => 'إضافة حساب';
-
-  @override
   String get accounts_fetchingGoldPrice => 'جاري جلب سعر الذهب...';
 
   @override
@@ -372,9 +344,6 @@ class AppLocalizationsAr extends AppLocalizations {
   @override
   String get lended_person_tapPlusToLog =>
       'انقر على + لتسجيل الأموال التي أقرضتها أو اقترضتها';
-
-  @override
-  String get lended_person_name => 'الاسم';
 
   @override
   String get lended_person_notesOptional => 'ملاحظات (اختياري)';
@@ -505,9 +474,6 @@ class AppLocalizationsAr extends AppLocalizations {
   String get onboarding_continue => 'متابعة';
 
   @override
-  String get onboarding_getStarted => 'البدء';
-
-  @override
   String get onboarding_yourPersonalTracker =>
       'متتبع أموالك الشخصي وبدون إنترنت بنسبة 100%.\nهل لديك بالفعل نسخة احتياطية من جهاز آخر أو تثبيت سابق؟';
 
@@ -536,9 +502,6 @@ class AppLocalizationsAr extends AppLocalizations {
   String get onboarding_savings => 'مدخرات';
 
   @override
-  String get onboarding_credit => 'ائتمان';
-
-  @override
   String get onboarding_wallet => 'محفظة';
 
   @override
@@ -546,7 +509,7 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get backup_replaceDataWarning =>
-      'سيؤدي هذا إلى استبدال كافة بياناتك الحالية بالنسخة الاحتياطية.\nلا يمكن التراجع عن هذا الإجراء.';
+      'سيؤدي هذا إلى استبدال كافة بياناتك الحالية بالنسخة الاحتياطية.\nيتم حفظ لقطة أمان لتتمكن من التراجع عن هذه الاستعادة.';
 
   @override
   String get backup_whatsIncluded => 'ما الذي يتضمنه';
@@ -608,27 +571,27 @@ class AppLocalizationsAr extends AppLocalizations {
   String get backup_settings => 'الإعدادات';
 
   @override
-  String backup_backupSavedSuccessfully(Object savedPath) {
+  String backup_backupSavedSuccessfully(String savedPath) {
     return 'تم حفظ النسخة الاحتياطية بنجاح:\n$savedPath';
   }
 
   @override
-  String backup_backupFailed(Object error) {
+  String backup_backupFailed(String error) {
     return 'فشل النسخ الاحتياطي: $error';
   }
 
   @override
-  String backup_upgradedFrom(Object originalVersion, Object schemaVersion) {
+  String backup_upgradedFrom(String originalVersion, String schemaVersion) {
     return ' (تم الترقية من v$originalVersion → v$schemaVersion)';
   }
 
   @override
-  String backup_dataRestoredSuccessfully(Object vLabel) {
+  String backup_dataRestoredSuccessfully(String vLabel) {
     return 'تمت استعادة البيانات بنجاح!$vLabel';
   }
 
   @override
-  String backup_restoreFailed(Object error) {
+  String backup_restoreFailed(String error) {
     return 'فشلت الاستعادة: $error';
   }
 
@@ -664,17 +627,17 @@ class AppLocalizationsAr extends AppLocalizations {
   String get budget_monthlyLabel => 'شهرياً';
 
   @override
-  String budget_overAmount(Object amount) {
+  String budget_overAmount(String amount) {
     return 'تجاوز بـ $amount';
   }
 
   @override
-  String budget_leftAmount(Object amount) {
+  String budget_leftAmount(String amount) {
     return 'متبقي $amount';
   }
 
   @override
-  String budget_percentUsed(Object percent) {
+  String budget_percentUsed(String percent) {
     return 'تم استخدام $percent%';
   }
 
@@ -688,17 +651,17 @@ class AppLocalizationsAr extends AppLocalizations {
   String get budget_budgetAmount => 'مبلغ الميزانية';
 
   @override
-  String budget_previewFor(Object catName) {
+  String budget_previewFor(String catName) {
     return 'معاينة لـ \"$catName\"';
   }
 
   @override
-  String budget_spentAmount(Object amount) {
+  String budget_spentAmount(String amount) {
     return 'المنفق: $amount';
   }
 
   @override
-  String budget_ofAmount(Object amount) {
+  String budget_ofAmount(String amount) {
     return 'من $amount';
   }
 
@@ -822,11 +785,6 @@ class AppLocalizationsAr extends AppLocalizations {
   String get calendar_today => 'اليوم';
 
   @override
-  String calendar_averageDaily(Object amount) {
-    return 'المتوسط اليومي: $amount';
-  }
-
-  @override
   String get wrapped_title => 'ملخص إكسبنسي';
 
   @override
@@ -923,7 +881,7 @@ class AppLocalizationsAr extends AppLocalizations {
   String get insights_dailyAverage => 'المتوسط اليومي';
 
   @override
-  String insights_perDayBasedOn(Object days) {
+  String insights_perDayBasedOn(String days) {
     return 'يوميًا · استنادًا إلى $days يومًا هذا الشهر';
   }
 
@@ -931,17 +889,17 @@ class AppLocalizationsAr extends AppLocalizations {
   String get insights_incomeVsExpenses => 'الدخل مقابل المصروفات';
 
   @override
-  String insights_incomeAmount(Object amount) {
+  String insights_incomeAmount(String amount) {
     return 'الدخل $amount';
   }
 
   @override
-  String insights_expensesAmount(Object amount) {
+  String insights_expensesAmount(String amount) {
     return 'المصروفات $amount';
   }
 
   @override
-  String insights_percentSaved(Object percent) {
+  String insights_percentSaved(String percent) {
     return 'تم توفير $percent% هذا الشهر';
   }
 
@@ -949,7 +907,7 @@ class AppLocalizationsAr extends AppLocalizations {
   String get insights_topSpendingCategories => 'أعلى فئات الإنفاق';
 
   @override
-  String insights_percentOfTotal(Object percent) {
+  String insights_percentOfTotal(String percent) {
     return '$percent% من الإجمالي';
   }
 
@@ -1005,17 +963,12 @@ class AppLocalizationsAr extends AppLocalizations {
   String get statistics_net => 'الصافي';
 
   @override
-  String statistics_6MonthOverviewAccount(Object accountName) {
+  String statistics_6MonthOverviewAccount(String accountName) {
     return 'نظرة عامة على 6 أشهر · $accountName';
   }
 
   @override
   String get statistics_6MonthOverview => 'نظرة عامة على 6 أشهر';
-
-  @override
-  String statistics_percentOfBudget(Object percent) {
-    return '$percent% من الميزانية';
-  }
 
   @override
   String get add_transaction_editTransaction => 'تعديل المعاملة';
@@ -1027,7 +980,7 @@ class AppLocalizationsAr extends AppLocalizations {
   String get add_transaction_amount => 'المبلغ';
 
   @override
-  String add_transaction_conversionPreview(Object accountName, Object amount) {
+  String add_transaction_conversionPreview(String amount, String accountName) {
     return '≈ سيتم خصم $amount من $accountName';
   }
 
@@ -1065,7 +1018,7 @@ class AppLocalizationsAr extends AppLocalizations {
   String get more_wishlist => 'قائمة الرغبات';
 
   @override
-  String more_wishlistSub(num count) {
+  String more_wishlistSub(int count) {
     String _temp0 = intl.Intl.pluralLogic(
       count,
       locale: localeName,
@@ -1079,7 +1032,7 @@ class AppLocalizationsAr extends AppLocalizations {
   String get more_lentMoney => 'الأموال المقرضة';
 
   @override
-  String more_lentMoneySub(Object count) {
+  String more_lentMoneySub(int count) {
     return '$count معلقة';
   }
 
@@ -1087,7 +1040,7 @@ class AppLocalizationsAr extends AppLocalizations {
   String get more_assets => 'الأصول';
 
   @override
-  String more_assetsSub(num count) {
+  String more_assetsSub(int count) {
     String _temp0 = intl.Intl.pluralLogic(
       count,
       locale: localeName,
@@ -1101,7 +1054,7 @@ class AppLocalizationsAr extends AppLocalizations {
   String get more_categories => 'الفئات';
 
   @override
-  String more_categoriesSub(num count) {
+  String more_categoriesSub(int count) {
     String _temp0 = intl.Intl.pluralLogic(
       count,
       locale: localeName,
@@ -1127,9 +1080,6 @@ class AppLocalizationsAr extends AppLocalizations {
   String get more_settings => 'الإعدادات';
 
   @override
-  String get more_settingsSub => 'السمة والعملة والتفضيلات';
-
-  @override
   String get more_sectionTools => 'الأدوات المالية';
 
   @override
@@ -1139,21 +1089,10 @@ class AppLocalizationsAr extends AppLocalizations {
   String get more_sectionPreferences => 'التفضيلات والبيانات';
 
   @override
-  String home_greeting(Object name) {
-    return 'مرحباً، $name 👋';
-  }
-
-  @override
-  String get home_there => 'بك';
-
-  @override
   String get home_income => 'الدخل';
 
   @override
   String get home_expenses => 'المصروفات';
-
-  @override
-  String get home_net => 'الصافي';
 
   @override
   String get wishlist_noItems => 'لا توجد عناصر في قائمة الرغبات';
@@ -1224,9 +1163,6 @@ class AppLocalizationsAr extends AppLocalizations {
   }
 
   @override
-  String get wishlist_viewGoal => 'عرض هدف الادخار';
-
-  @override
   String savings_linkedWishlist(String item) {
     return 'مرتبط بقائمة الرغبات: $item';
   }
@@ -1259,7 +1195,7 @@ class AppLocalizationsAr extends AppLocalizations {
   String get lended_noActiveRecords => 'لا توجد سجلات نشطة';
 
   @override
-  String lended_activeRecords(num count) {
+  String lended_activeRecords(int count) {
     String _temp0 = intl.Intl.pluralLogic(
       count,
       locale: localeName,
@@ -1325,41 +1261,38 @@ class AppLocalizationsAr extends AppLocalizations {
   String get currency_converter_rateAgeJustNow => 'الآن';
 
   @override
-  String currency_converter_rateAgeMins(Object minutes) {
+  String currency_converter_rateAgeMins(int minutes) {
     return 'منذ $minutes دقيقة';
   }
 
   @override
-  String currency_converter_rateAgeHours(Object hours) {
+  String currency_converter_rateAgeHours(int hours) {
     return 'منذ $hours ساعة';
   }
 
   @override
-  String currency_converter_rateAgeDays(Object days) {
+  String currency_converter_rateAgeDays(int days) {
     return 'منذ $days يوم';
   }
 
   @override
-  String currency_converter_commonConversions(Object fromCurrency) {
+  String currency_converter_commonConversions(String fromCurrency) {
     return 'التحويلات الشائعة من $fromCurrency';
   }
 
   @override
-  String transfer_fromAcc(Object currency) {
+  String transfer_fromAcc(String currency) {
     return 'من ($currency)';
   }
 
   @override
-  String transfer_toAcc(Object currency) {
+  String transfer_toAcc(String currency) {
     return 'إلى ($currency)';
   }
 
   @override
   String get transfer_exchangeRatesNotLoaded =>
       'لم يتم تحميل أسعار الصرف — سيتم تحويل المبلغ كما هو';
-
-  @override
-  String get transfer_amount => 'المبلغ';
 
   @override
   String get transfer_noteOptional => 'ملاحظة (اختياري)';
@@ -1371,7 +1304,7 @@ class AppLocalizationsAr extends AppLocalizations {
   String get export_to => 'إلى';
 
   @override
-  String export_txCount(num count) {
+  String export_txCount(int count) {
     String _temp0 = intl.Intl.pluralLogic(
       count,
       locale: localeName,
@@ -1382,12 +1315,9 @@ class AppLocalizationsAr extends AppLocalizations {
   }
 
   @override
-  String export_saved(Object path) {
+  String export_saved(String path) {
     return 'تم الحفظ: $path';
   }
-
-  @override
-  String get export_complete => 'اكتمل التصدير';
 
   @override
   String get export_exporting => 'جاري التصدير...';
@@ -1396,7 +1326,7 @@ class AppLocalizationsAr extends AppLocalizations {
   String get export_exportAsExcel => 'تصدير كـ Excel';
 
   @override
-  String shared_widgets_deleteConfirm(Object name) {
+  String shared_widgets_deleteConfirm(String name) {
     return 'هل تريد حذف \"$name\"؟ لا يمكن التراجع عن هذا الإجراء.';
   }
 
@@ -1430,13 +1360,6 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get accounts_excludeFromTotalBala => 'استبعاد من إجمالي الرصيد';
-
-  @override
-  String get accounts_dontLinkToCard => 'عدم الربط ببطاقة';
-
-  @override
-  String get accounts_dontLinkToCardDesc =>
-      'إدارة رصيد هذا الحساب يدويًا ومنع البطاقات من الارتباط به';
 
   @override
   String get accounts_color => 'اللون';
@@ -1638,13 +1561,7 @@ class AppLocalizationsAr extends AppLocalizations {
   String get home_goodEvening => 'مساء الخير';
 
   @override
-  String get home_transferAction => 'تحويل';
-
-  @override
   String get home_converterAction => 'محول';
-
-  @override
-  String get home_insightsAction => 'تحليلات';
 
   @override
   String get home_calendarAction => 'التقويم';
@@ -1678,12 +1595,6 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get lended_person_deletePerson => 'حذف الشخص';
-
-  @override
-  String get lended_person_editPerson => 'تعديل الشخص';
-
-  @override
-  String get lended_person_color => 'اللون';
 
   @override
   String get lended_person_saveChanges => 'حفظ التغييرات';
@@ -1923,9 +1834,6 @@ class AppLocalizationsAr extends AppLocalizations {
   }
 
   @override
-  String get recurring_recurringType => 'نوع التكرار';
-
-  @override
   String get recurring_subscription => 'اشتراك';
 
   @override
@@ -1950,24 +1858,6 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get backup_dailyAutoBackup => 'النسخ الاحتياطي التلقائي اليومي';
-
-  @override
-  String backup_runsDailyAt(String time) {
-    return 'يعمل يومياً الساعة $time';
-  }
-
-  @override
-  String backup_lastBackup(String time) {
-    return 'آخر نسخة احتياطية: $time';
-  }
-
-  @override
-  String backup_savingTo(String path) {
-    return 'الحفظ في: $path';
-  }
-
-  @override
-  String get backup_changeTime => 'تغيير الوقت';
 
   @override
   String get backup_changeFolder => 'تغيير المجلد';
@@ -2031,7 +1921,7 @@ class AppLocalizationsAr extends AppLocalizations {
   String get more_loans => 'القروض';
 
   @override
-  String more_loansSub(num count) {
+  String more_loansSub(int count) {
     String _temp0 = intl.Intl.pluralLogic(
       count,
       locale: localeName,
@@ -2102,7 +1992,7 @@ class AppLocalizationsAr extends AppLocalizations {
   String get loans_settled => 'تم تسديده';
 
   @override
-  String loans_durationMonths(num count) {
+  String loans_durationMonths(int count) {
     String _temp0 = intl.Intl.pluralLogic(
       count,
       locale: localeName,
@@ -2123,9 +2013,6 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get loans_monthlyObligation => 'الالتزام الشهري';
-
-  @override
-  String get insights_loans => 'القروض';
 
   @override
   String get backup_loans => 'القروض';
@@ -2202,17 +2089,11 @@ class AppLocalizationsAr extends AppLocalizations {
       'هل أنت متأكد من حذف هذا القرض وجميع دفعاته؟';
 
   @override
-  String get loans_deletePayment => 'حذف الدفعة';
-
-  @override
   String get loans_confirmDeletePayment =>
       'هل أنت متأكد من حذف سجل هذه الدفعة؟';
 
   @override
   String get split_transactions_title => 'تقسيم الفئات';
-
-  @override
-  String get split_transactions_badge => 'مقسمة';
 
   @override
   String get split_transactions_addSplit => 'إضافة تقسيم';
@@ -2290,9 +2171,6 @@ class AppLocalizationsAr extends AppLocalizations {
   String get netWorth_debtRatio => 'نسبة الديون';
 
   @override
-  String get netWorth_quickActions => 'إجراءات سريعة';
-
-  @override
   String get netWorth_history => 'سجل اللقطات';
 
   @override
@@ -2353,25 +2231,6 @@ class AppLocalizationsAr extends AppLocalizations {
   String get onboarding_skipForNow => 'التخطي الآن';
 
   @override
-  String get onboarding_addCard => 'إضافة بطاقة';
-
-  @override
-  String get onboarding_skipCardDesc =>
-      'يمكنك تخطي هذا إذا كنت لا ترغب في إضافة بطاقة الآن.';
-
-  @override
-  String get onboarding_cardNameLabel => 'اسم البطاقة (مثال: فيزا بلاتينيوم)';
-
-  @override
-  String get onboarding_debitCard => 'بطاقة خصم';
-
-  @override
-  String get onboarding_creditLimit => 'الحد الائتماني';
-
-  @override
-  String get onboarding_amountUsed => 'المبلغ المستخدم';
-
-  @override
   String get accounts_cardHolderOptional => 'اسم حامل البطاقة (اختياري)';
 
   @override
@@ -2403,14 +2262,6 @@ class AppLocalizationsAr extends AppLocalizations {
       'الحساب البنكي المرتبط (اختياري)';
 
   @override
-  String get accounts_excludeCardBalance =>
-      'استبعاد رصيد البطاقة من رصيد الحساب';
-
-  @override
-  String get accounts_excludeCardBalanceDesc =>
-      'لن تتم إضافة رصيد هذه البطاقة إلى حسابها البنكي المرتبط.';
-
-  @override
   String get accounts_cardHolderHeader => 'حامل البطاقة';
 
   @override
@@ -2427,10 +2278,7 @@ class AppLocalizationsAr extends AppLocalizations {
       'تلقي تنبيه مسبق قبل يومين من تاريخ الاستحقاق';
 
   @override
-  String get accounts_targetSaved => 'المستهدف / المدخر';
-
-  @override
-  String transactions_selectedCount(num count) {
+  String transactions_selectedCount(int count) {
     String _temp0 = intl.Intl.pluralLogic(
       count,
       locale: localeName,
@@ -2463,9 +2311,6 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get transactions_applyFilters => 'تطبيق التصفية';
-
-  @override
-  String get presets_new => 'جديد';
 
   @override
   String get presets_presetName => 'اسم القالب (مثال: قهوة الصباح)';
@@ -2571,9 +2416,6 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get common_recordDeleted => 'تم حذف السجل';
-
-  @override
-  String get common_paymentDeleted => 'تم حذف الدفعة';
 
   @override
   String get loans_skippedInstallment => 'تم تخطي قسط القرض';
@@ -2690,10 +2532,6 @@ class AppLocalizationsAr extends AppLocalizations {
   String get certificates_noCertificates => 'لا توجد شهادات حتى الآن';
 
   @override
-  String get certificates_noCertificatesDesc =>
-      'تتبع الشهادات والودائع ذات العائد المرتفع والأرباح التلقائية.';
-
-  @override
   String get certificates_active => 'نشطة';
 
   @override
@@ -2808,16 +2646,14 @@ class AppLocalizationsAr extends AppLocalizations {
   String get categories_noneRoot => 'بدون (فئة رئيسية)';
 
   @override
-  String get categories_loadDefaults => 'تحميل الفئات الفرعية الافتراضية';
+  String get categories_ignoredBadge => 'متجاهَل';
 
   @override
-  String categories_defaultsLoaded(int count) {
-    return 'تم تحميل $count فئة فرعية افتراضية';
-  }
+  String get categories_excludeFromTotals => 'استبعاد من الإجماليات';
 
   @override
-  String get categories_defaultsAlreadyLoaded =>
-      'الفئات الفرعية الافتراضية محملة بالفعل';
+  String get categories_excludeFromTotalsSub =>
+      'إخفاء من الميزانيات وإجماليات الإنفاق اليومي';
 
   @override
   String get statistics_byCategory => 'حسب الفئة';
@@ -3090,9 +2926,6 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get calendar_repayment => 'سداد';
-
-  @override
-  String get calendar_transfersDue => 'التحويلات المتكررة المستحقة';
 
   @override
   String accounts_subtitleCount(int count) {
@@ -3999,4 +3832,2184 @@ class AppLocalizationsAr extends AppLocalizations {
   String notif_recurringExpenseDueSoonBody(String amount) {
     return 'دفعة بقيمة $amount مستحقة خلال يومين';
   }
+
+  @override
+  String get currency_USD => 'دولار أمريكي';
+
+  @override
+  String get currency_EUR => 'يورو';
+
+  @override
+  String get currency_GBP => 'جنيه إسترليني';
+
+  @override
+  String get currency_BRL => 'ريال برازيلي';
+
+  @override
+  String get currency_PEN => 'سول بيروفي';
+
+  @override
+  String get currency_MXN => 'بيزو مكسيكي';
+
+  @override
+  String get currency_COP => 'بيزو كولومبي';
+
+  @override
+  String get currency_CLP => 'بيزو تشيلي';
+
+  @override
+  String get currency_ARS => 'بيزو أرجنتيني';
+
+  @override
+  String get currency_CAD => 'دولار كندي';
+
+  @override
+  String get currency_AUD => 'دولار أسترالي';
+
+  @override
+  String get currency_EGP => 'جنيه مصري';
+
+  @override
+  String get currency_SAR => 'ريال سعودي';
+
+  @override
+  String get currency_AED => 'درهم إماراتي';
+
+  @override
+  String get currency_KWD => 'دينار كويتي';
+
+  @override
+  String get currency_QAR => 'ريال قطري';
+
+  @override
+  String get currency_BHD => 'دينار بحريني';
+
+  @override
+  String get currency_OMR => 'ريال عماني';
+
+  @override
+  String get currency_JOD => 'دينار أردني';
+
+  @override
+  String get currency_MAD => 'درهم مغربي';
+
+  @override
+  String get currency_TND => 'دينار تونسي';
+
+  @override
+  String get currency_LYD => 'دينار ليبي';
+
+  @override
+  String get currency_DZD => 'دينار جزائري';
+
+  @override
+  String get currency_SDG => 'جنيه سوداني';
+
+  @override
+  String get currency_NGN => 'نايرا نيجيرية';
+
+  @override
+  String get currency_GHS => 'سيدي غاني';
+
+  @override
+  String get currency_KES => 'شلن كيني';
+
+  @override
+  String get currency_ZAR => 'راند جنوب أفريقي';
+
+  @override
+  String get currency_ETB => 'بير إثيوبي';
+
+  @override
+  String get currency_TZS => 'شلن تنزاني';
+
+  @override
+  String get currency_UGX => 'شلن أوغندي';
+
+  @override
+  String get currency_RWF => 'فرنك رواندي';
+
+  @override
+  String get currency_XOF => 'فرنك غرب أفريقي';
+
+  @override
+  String get currency_XAF => 'فرنك وسط أفريقي';
+
+  @override
+  String get currency_MZN => 'متكال موزمبيقي';
+
+  @override
+  String get currency_ZMW => 'كواتشا زامبية';
+
+  @override
+  String get currency_JPY => 'ين ياباني';
+
+  @override
+  String get currency_CNY => 'يوان صيني';
+
+  @override
+  String get currency_INR => 'روبية هندية';
+
+  @override
+  String get currency_KRW => 'وون كوري جنوبي';
+
+  @override
+  String get currency_IDR => 'روبية إندونيسية';
+
+  @override
+  String get currency_MYR => 'رينغيت ماليزي';
+
+  @override
+  String get currency_SGD => 'دولار سنغافوري';
+
+  @override
+  String get currency_THB => 'بات تايلاندي';
+
+  @override
+  String get currency_VND => 'دونغ فيتنامي';
+
+  @override
+  String get currency_PHP => 'بيزو فلبيني';
+
+  @override
+  String get currency_PKR => 'روبية باكستانية';
+
+  @override
+  String get currency_BDT => 'تاكا بنغلاديشية';
+
+  @override
+  String get currency_LKR => 'روبية سريلانكية';
+
+  @override
+  String get currency_NPR => 'روبية نيبالية';
+
+  @override
+  String get currency_MMK => 'كيات ميانماري';
+
+  @override
+  String get currency_TWD => 'دولار تايواني';
+
+  @override
+  String get currency_HKD => 'دولار هونغ كونغ';
+
+  @override
+  String get currency_ILS => 'شيكل إسرائيلي';
+
+  @override
+  String get currency_TRY => 'ليرة تركية';
+
+  @override
+  String get currency_CHF => 'فرنك سويسري';
+
+  @override
+  String get currency_SEK => 'كرونة سويدية';
+
+  @override
+  String get currency_NOK => 'كرونة نرويجية';
+
+  @override
+  String get currency_DKK => 'كرونة دنماركية';
+
+  @override
+  String get currency_PLN => 'زلوتي بولندي';
+
+  @override
+  String get currency_CZK => 'كرونة تشيكية';
+
+  @override
+  String get currency_HUF => 'فورنت مجري';
+
+  @override
+  String get currency_RON => 'ليو روماني';
+
+  @override
+  String get currency_BGN => 'ليف بلغاري';
+
+  @override
+  String get currency_RUB => 'روبل روسي';
+
+  @override
+  String get currency_UAH => 'هريفنيا أوكرانية';
+
+  @override
+  String get currency_GEL => 'لاري جورجي';
+
+  @override
+  String get currency_AFN => 'أفغاني أفغاني';
+
+  @override
+  String get currency_ALL => 'ليك ألباني';
+
+  @override
+  String get currency_AMD => 'درام أرميني';
+
+  @override
+  String get currency_AOA => 'كوانزا أنغولي';
+
+  @override
+  String get currency_AWG => 'فلورين أروبي';
+
+  @override
+  String get currency_AZN => 'مانات أذربيجاني';
+
+  @override
+  String get currency_BAM => 'مارك البوسنة والهرسك القابل للتحويل';
+
+  @override
+  String get currency_BBD => 'دولار بربادوسي';
+
+  @override
+  String get currency_BIF => 'فرنك بوروندي';
+
+  @override
+  String get currency_BMD => 'دولار برمودي';
+
+  @override
+  String get currency_BND => 'دولار بروناي';
+
+  @override
+  String get currency_BOB => 'بوليفيانو بوليفي';
+
+  @override
+  String get currency_BSD => 'دولار باهامي';
+
+  @override
+  String get currency_BTN => 'نغولتروم بوتاني';
+
+  @override
+  String get currency_BWP => 'بولا بوتسواني';
+
+  @override
+  String get currency_BYN => 'روبل بيلاروسي';
+
+  @override
+  String get currency_BZD => 'دولار بليزي';
+
+  @override
+  String get currency_CDF => 'فرنك كونغولي';
+
+  @override
+  String get currency_CRC => 'كولون كوستاريكي';
+
+  @override
+  String get currency_CUP => 'بيزو كوبي';
+
+  @override
+  String get currency_CVE => 'إسكودو الرأس الأخضر';
+
+  @override
+  String get currency_DJF => 'فرنك جيبوتي';
+
+  @override
+  String get currency_DOP => 'بيزو دومينيكاني';
+
+  @override
+  String get currency_ERN => 'ناكفا إريتري';
+
+  @override
+  String get currency_FJD => 'دولار فيجي';
+
+  @override
+  String get currency_GIP => 'جنيه جبل طارق';
+
+  @override
+  String get currency_GMD => 'دالاسي غامبي';
+
+  @override
+  String get currency_GNF => 'فرنك غيني';
+
+  @override
+  String get currency_GTQ => 'كيتزال غواتيمالي';
+
+  @override
+  String get currency_GYD => 'دولار غياني';
+
+  @override
+  String get currency_HNL => 'ليمبيرا هندوراسي';
+
+  @override
+  String get currency_HTG => 'غورد هايتي';
+
+  @override
+  String get currency_IQD => 'دينار عراقي';
+
+  @override
+  String get currency_IRR => 'ريال إيراني';
+
+  @override
+  String get currency_ISK => 'كرونا آيسلندية';
+
+  @override
+  String get currency_JMD => 'دولار جامايكي';
+
+  @override
+  String get currency_KGS => 'سوم قيرغيزستاني';
+
+  @override
+  String get currency_KHR => 'ريال كمبودي';
+
+  @override
+  String get currency_KMF => 'فرنك قمري';
+
+  @override
+  String get currency_KYD => 'دولار جزر كايمان';
+
+  @override
+  String get currency_KZT => 'تنغي كازاخستاني';
+
+  @override
+  String get currency_LAK => 'كيب لاوسي';
+
+  @override
+  String get currency_LBP => 'ليرة لبنانية';
+
+  @override
+  String get currency_LRD => 'دولار ليبيري';
+
+  @override
+  String get currency_LSL => 'لوتي ليسوتو';
+
+  @override
+  String get currency_MDL => 'ليو مولدوفي';
+
+  @override
+  String get currency_MGA => 'أرياري مدغشقري';
+
+  @override
+  String get currency_MKD => 'دينار مقدوني';
+
+  @override
+  String get currency_MNT => 'توغريك منغولي';
+
+  @override
+  String get currency_MOP => 'باتاكا ماكاوي';
+
+  @override
+  String get currency_MRU => 'أوقية موريتانية';
+
+  @override
+  String get currency_MUR => 'روبية موريشيوسية';
+
+  @override
+  String get currency_MVR => 'روفية مالديفية';
+
+  @override
+  String get currency_MWK => 'كواشا ملاوية';
+
+  @override
+  String get currency_NAD => 'دولار ناميبي';
+
+  @override
+  String get currency_NIO => 'كوردوبا نيكاراغوي';
+
+  @override
+  String get currency_NZD => 'دولار نيوزيلندي';
+
+  @override
+  String get currency_PAB => 'بالبوا بنمي';
+
+  @override
+  String get currency_PGK => 'كينا بابوا غينيا الجديدة';
+
+  @override
+  String get currency_PYG => 'غواراني باراغواي';
+
+  @override
+  String get currency_RSD => 'دينار صربي';
+
+  @override
+  String get currency_SBD => 'دولار جزر سليمان';
+
+  @override
+  String get currency_SCR => 'روبية سيشيلية';
+
+  @override
+  String get currency_SHP => 'جنيه سانت هيلينا';
+
+  @override
+  String get currency_SLE => 'ليون سيراليوني';
+
+  @override
+  String get currency_SOS => 'شلن صومالي';
+
+  @override
+  String get currency_SRD => 'دولار سورينامي';
+
+  @override
+  String get currency_SSP => 'جنيه جنوب سوداني';
+
+  @override
+  String get currency_STN => 'دوبرا ساو تومي وبرينسيب';
+
+  @override
+  String get currency_SYP => 'ليرة سورية';
+
+  @override
+  String get currency_SZL => 'ليلانجيني سوازيلندي';
+
+  @override
+  String get currency_TJS => 'سوموني طاجيكستاني';
+
+  @override
+  String get currency_TMT => 'مانات تركمانستاني';
+
+  @override
+  String get currency_TOP => 'بانغا تونغي';
+
+  @override
+  String get currency_TTD => 'دولار ترينيداد وتوباغو';
+
+  @override
+  String get currency_UYU => 'بيزو أوروغواي';
+
+  @override
+  String get currency_UZS => 'سوم أوزبكستاني';
+
+  @override
+  String get currency_VES => 'بوليفار فنزويلي';
+
+  @override
+  String get currency_VUV => 'فاتو فانواتي';
+
+  @override
+  String get currency_WST => 'تالا ساموي';
+
+  @override
+  String get currency_XCD => 'دولار شرق الكاريبي';
+
+  @override
+  String get currency_XCG => 'غيلدر كاريبي';
+
+  @override
+  String get currency_XPF => 'فرنك سي إف بي';
+
+  @override
+  String get currency_YER => 'ريال يمني';
+
+  @override
+  String get currency_ZWG => 'ذهب زيمبابوي';
+
+  @override
+  String get seed_violet => 'بنفسجي';
+
+  @override
+  String get seed_blue => 'أزرق';
+
+  @override
+  String get seed_green => 'أخضر';
+
+  @override
+  String get seed_rose => 'وردي داكن';
+
+  @override
+  String get seed_amber => 'كهرماني';
+
+  @override
+  String get seed_teal => 'أزرق مخضر';
+
+  @override
+  String get seed_orange => 'برتقالي';
+
+  @override
+  String get seed_indigo => 'نيلي';
+
+  @override
+  String get seed_cyan => 'سماوي فاتح';
+
+  @override
+  String get seed_pink => 'وردي';
+
+  @override
+  String get seed_lime => 'ليموني';
+
+  @override
+  String get seed_deep_purple => 'أرجواني داكن';
+
+  @override
+  String get seed_crimson => 'قرمزي';
+
+  @override
+  String get seed_midnight => 'منتصف الليل';
+
+  @override
+  String get seed_forest => 'أخضر غابات';
+
+  @override
+  String get seed_mint => 'نعناعي';
+
+  @override
+  String get seed_olive => 'زيتوني';
+
+  @override
+  String get seed_sage => 'مريمية';
+
+  @override
+  String get seed_sky => 'أزرق سماوي';
+
+  @override
+  String get seed_navy => 'كحلي';
+
+  @override
+  String get seed_cobalt => 'كوبالت';
+
+  @override
+  String get seed_ocean => 'أزرق محيطي';
+
+  @override
+  String get seed_coral => 'مرجاني';
+
+  @override
+  String get seed_gold => 'ذهبي';
+
+  @override
+  String get seed_slate => 'رمادي أردوازي';
+
+  @override
+  String get seed_magenta => 'أرجواني فاقع';
+
+  @override
+  String get seed_turquoise => 'فيروزي';
+
+  @override
+  String get seed_brown => 'بني';
+
+  @override
+  String get seed_lavender => 'خزامى';
+
+  @override
+  String get catIcon_bank => 'بنك';
+
+  @override
+  String get catIcon_cash => 'نقد';
+
+  @override
+  String get catIcon_card => 'بطاقة';
+
+  @override
+  String get catIcon_savings => 'مدخرات';
+
+  @override
+  String get catIcon_investment => 'استثمار';
+
+  @override
+  String get catIcon_exchange => 'صرف';
+
+  @override
+  String get catIcon_wallet => 'محفظة';
+
+  @override
+  String get catIcon_money => 'مال';
+
+  @override
+  String get catIcon_receipt => 'إيصال';
+
+  @override
+  String get catIcon_bill => 'فاتورة';
+
+  @override
+  String get catIcon_dollar => 'دولار';
+
+  @override
+  String get catIcon_gift => 'هدية';
+
+  @override
+  String get catIcon_food => 'طعام';
+
+  @override
+  String get catIcon_coffee => 'قهوة';
+
+  @override
+  String get catIcon_fastFood => 'وجبات سريعة';
+
+  @override
+  String get catIcon_grocery => 'بقالة';
+
+  @override
+  String get catIcon_home => 'منزل';
+
+  @override
+  String get catIcon_house => 'بيت';
+
+  @override
+  String get catIcon_electricity => 'كهرباء';
+
+  @override
+  String get catIcon_water => 'مياه';
+
+  @override
+  String get catIcon_internet => 'إنترنت';
+
+  @override
+  String get catIcon_gas => 'غاز';
+
+  @override
+  String get catIcon_car => 'سيارة';
+
+  @override
+  String get catIcon_bus => 'حافلة';
+
+  @override
+  String get catIcon_flight => 'طيران';
+
+  @override
+  String get catIcon_taxi => 'تاكسي';
+
+  @override
+  String get catIcon_bike => 'دراجة';
+
+  @override
+  String get catIcon_train => 'قطار';
+
+  @override
+  String get catIcon_shopping => 'تسوق';
+
+  @override
+  String get catIcon_cart => 'عربة تسوق';
+
+  @override
+  String get catIcon_clothes => 'ملابس';
+
+  @override
+  String get catIcon_electronics => 'إلكترونيات';
+
+  @override
+  String get catIcon_health => 'صحة';
+
+  @override
+  String get catIcon_medical => 'طبي';
+
+  @override
+  String get catIcon_hospital => 'مستشفى';
+
+  @override
+  String get catIcon_gym => 'نادي رياضي';
+
+  @override
+  String get catIcon_spa => 'سبا';
+
+  @override
+  String get catIcon_movie => 'سينما';
+
+  @override
+  String get catIcon_gaming => 'ألعاب';
+
+  @override
+  String get catIcon_music => 'موسيقى';
+
+  @override
+  String get catIcon_book => 'كتاب';
+
+  @override
+  String get catIcon_school => 'مدرسة';
+
+  @override
+  String get catIcon_sports => 'رياضة';
+
+  @override
+  String get catIcon_travel => 'سفر';
+
+  @override
+  String get catIcon_work => 'عمل';
+
+  @override
+  String get catIcon_business => 'أعمال';
+
+  @override
+  String get catIcon_laptop => 'حاسوب محمول';
+
+  @override
+  String get catIcon_people => 'أشخاص';
+
+  @override
+  String get catIcon_handshake => 'صفقة';
+
+  @override
+  String get catIcon_label => 'وسم';
+
+  @override
+  String get catIcon_star => 'نجمة';
+
+  @override
+  String get catIcon_trophy => 'كأس';
+
+  @override
+  String get catIcon_category => 'فئة';
+
+  @override
+  String get catIcon_pets => 'حيوانات أليفة';
+
+  @override
+  String get catIcon_child => 'طفل';
+
+  @override
+  String get catIcon_phone => 'هاتف';
+
+  @override
+  String get catIcon_subscription => 'اشتراك';
+
+  @override
+  String get catIcon_insurance => 'تأمين';
+
+  @override
+  String get catIcon_tax => 'ضريبة';
+
+  @override
+  String get catIcon_rent => 'إيجار';
+
+  @override
+  String get catIcon_salary => 'راتب';
+
+  @override
+  String get catIcon_charity => 'صدقة';
+
+  @override
+  String get catIcon_laundry => 'غسيل';
+
+  @override
+  String get catIcon_parking => 'مواقف';
+
+  @override
+  String get catIcon_ev => 'سيارة كهربائية';
+
+  @override
+  String get catIcon_repairs => 'إصلاحات';
+
+  @override
+  String get catIcon_salon => 'صالون';
+
+  @override
+  String get catIcon_bakery => 'مخبز';
+
+  @override
+  String get catIcon_drinks => 'مشروبات';
+
+  @override
+  String get catIcon_pharmacy => 'صيدلية';
+
+  @override
+  String get catIcon_dentist => 'طبيب أسنان';
+
+  @override
+  String get catIcon_streaming => 'بث';
+
+  @override
+  String get catIcon_camera => 'كاميرا';
+
+  @override
+  String get catIcon_cloud => 'سحابة';
+
+  @override
+  String get catIcon_shipping => 'شحن';
+
+  @override
+  String get catIcon_cleaning => 'تنظيف';
+
+  @override
+  String get catIcon_garden => 'حديقة';
+
+  @override
+  String get catIcon_furniture => 'أثاث';
+
+  @override
+  String get catIcon_hotel => 'فندق';
+
+  @override
+  String get catIcon_beach => 'شاطئ';
+
+  @override
+  String get catIcon_security => 'أمان';
+
+  @override
+  String get catIcon_certificate => 'شهادة';
+
+  @override
+  String get catIcon_hobby => 'هواية';
+
+  @override
+  String get catIcon_news => 'أخبار';
+
+  @override
+  String get catIcon_family => 'عائلة';
+
+  @override
+  String get catIcon_emergency => 'طوارئ';
+
+  @override
+  String get catIcon_refund => 'استرداد';
+
+  @override
+  String get notifChannel_recurring_name => 'تذكيرات المدفوعات المتكررة';
+
+  @override
+  String get notifChannel_recurring_desc =>
+      'تذكيرات للفواتير والمصروفات المتكررة';
+
+  @override
+  String get notifChannel_lended_name => 'تذكيرات الإقراض والاقتراض';
+
+  @override
+  String get notifChannel_lended_desc =>
+      'تذكيرات بمواعيد استحقاق المبالغ المقرضة والمقترضة';
+
+  @override
+  String get notifChannel_budget_name => 'تنبيهات الميزانية والأهداف';
+
+  @override
+  String get notifChannel_budget_desc =>
+      'تنبيهات فورية عند تجاوز الميزانية أو اكتمال الأهداف.';
+
+  @override
+  String get notifChannel_daily_name => 'تذكير المعاملات اليومي';
+
+  @override
+  String get notifChannel_daily_desc => 'تذكير مسائي لتسجيل مصروفاتك اليومية.';
+
+  @override
+  String get notifChannel_loans_name => 'تذكيرات أقساط القروض';
+
+  @override
+  String get notifChannel_loans_desc => 'تذكيرات عند استحقاق قسط قرض';
+
+  @override
+  String get notifChannel_credit_name => 'تذكيرات بطاقات الائتمان';
+
+  @override
+  String get notifChannel_credit_desc => 'تذكيرات لدفع مستحقات بطاقات الائتمان';
+
+  @override
+  String get notifChannel_certificates_name => 'تذكيرات الودائع والشهادات';
+
+  @override
+  String get notifChannel_certificates_desc =>
+      'تذكيرات عند استحقاق عائد شهادة أو وديعة';
+
+  @override
+  String get notifChannel_invoices_name => 'تذكيرات الضمان';
+
+  @override
+  String get notifChannel_invoices_desc => 'تذكيرات قبل انتهاء ضمان المشتريات';
+
+  @override
+  String get notifChannel_backup_name => 'تنبيهات النسخ الاحتياطي التلقائي';
+
+  @override
+  String get notifChannel_backup_desc =>
+      'إشعارات حالة النسخ الاحتياطي التلقائي وتنبيهات الأخطاء';
+
+  @override
+  String notif_budgetWarningTitle(int percent) {
+    return 'تحذير الميزانية: تم استخدام $percent%';
+  }
+
+  @override
+  String notif_budgetWarningBody(
+      int percent, String period, String category, String remaining) {
+    return 'لقد استخدمت $percent% من ميزانية $category ($period) والمتبقي $remaining.';
+  }
+
+  @override
+  String notif_warrantyExpiresTodayTitle(String title) {
+    return 'ينتهي الضمان اليوم: $title';
+  }
+
+  @override
+  String notif_warrantyExpiresTodayVendorBody(String vendor) {
+    return 'ينتهي ضمانك من $vendor اليوم.';
+  }
+
+  @override
+  String get notif_warrantyExpiresTodayBody => 'تنتهي فترة الضمان اليوم.';
+
+  @override
+  String notif_warrantyExpiringSoonTitle(String title) {
+    return 'الضمان ينتهي قريبًا: $title';
+  }
+
+  @override
+  String notif_warrantyExpiringSoonBody(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count يوم متبقٍ على انتهاء الضمان.',
+      many: '$count يومًا متبقيًا على انتهاء الضمان.',
+      few: '$count أيام متبقية على انتهاء الضمان.',
+      two: 'يومان متبقيان على انتهاء الضمان.',
+      one: 'يوم واحد متبقٍ على انتهاء الضمان.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get common_clear => 'مسح';
+
+  @override
+  String get common_delete => 'حذف';
+
+  @override
+  String get common_share => 'مشاركة';
+
+  @override
+  String common_karatUnit(int karat) {
+    return 'عيار $karat';
+  }
+
+  @override
+  String common_gramUnit(String grams) {
+    return '$grams جم';
+  }
+
+  @override
+  String common_goldSpec(int karat, String grams) {
+    return 'عيار $karat · $grams جم';
+  }
+
+  @override
+  String get common_paused => 'متوقف مؤقتًا';
+
+  @override
+  String get common_pausedCaps => 'متوقف مؤقتًا';
+
+  @override
+  String get common_completedCaps => 'مكتمل';
+
+  @override
+  String get common_pause => 'إيقاف مؤقت';
+
+  @override
+  String get common_resume => 'استئناف';
+
+  @override
+  String get common_sort => 'ترتيب';
+
+  @override
+  String get keypad_showTooltip => 'إظهار لوحة المفاتيح';
+
+  @override
+  String get keypad_hideTooltip => 'إخفاء لوحة المفاتيح';
+
+  @override
+  String get settings_securityAppLock => 'الأمان وقفل التطبيق';
+
+  @override
+  String get settings_appLockTitle => 'قفل التطبيق (PIN / البصمة)';
+
+  @override
+  String get settings_appLockProtectedSub => 'محمي برمز PIN';
+
+  @override
+  String get settings_appLockProtectedBiometricSub => 'محمي برمز PIN والبصمة';
+
+  @override
+  String get settings_appLockDisabledSub => 'طلب المصادقة عند فتح Expensy';
+
+  @override
+  String get settings_pinSaveFailed => 'تعذر حفظ رمز PIN. استخدم 4–6 أرقام.';
+
+  @override
+  String get settings_changePin => 'تغيير رمز PIN';
+
+  @override
+  String get settings_pinUpdated => 'تم تحديث رمز PIN.';
+
+  @override
+  String get settings_biometricUnlock => 'فتح بالبصمة';
+
+  @override
+  String get settings_hideInRecentApps => 'إخفاء في التطبيقات الأخيرة';
+
+  @override
+  String get settings_hideInRecentAppsSub =>
+      'إخفاء معاينة الشاشة في مبدّل التطبيقات';
+
+  @override
+  String get settings_autoLockTimeout => 'مهلة القفل التلقائي';
+
+  @override
+  String get settings_timeoutImmediately => 'فورًا';
+
+  @override
+  String get settings_timeout1Min => 'دقيقة واحدة';
+
+  @override
+  String get settings_timeout5Min => '5 دقائق';
+
+  @override
+  String get settings_timeout15Min => '15 دقيقة';
+
+  @override
+  String get settings_compactLists => 'كثافة قائمة مضغوطة';
+
+  @override
+  String get settings_compactListsSub =>
+      'صفوف أضيق في المعاملات والمدفوعات المتكررة';
+
+  @override
+  String get settings_smartCategorySuggestions => 'اقتراحات الفئات الذكية';
+
+  @override
+  String get settings_smartCategorySuggestionsSub =>
+      'اقتراح الفئة السابقة عند كتابة الوصف';
+
+  @override
+  String get settings_displayFinancialCycle => 'العرض والدورة المالية';
+
+  @override
+  String get settings_monthlyCycleStartDay => 'يوم بداية الدورة الشهرية';
+
+  @override
+  String settings_monthlyCycleStartDaySub(int day) {
+    return 'مواءمة الميزانيات مع يوم الراتب (يوم $day)';
+  }
+
+  @override
+  String settings_dayNumber(int day) {
+    return 'اليوم $day';
+  }
+
+  @override
+  String get settings_numberFormatting => 'تنسيق الأرقام';
+
+  @override
+  String get settings_compactFormatExample => '1.3K';
+
+  @override
+  String get settings_defaultStartTab => 'التبويب الافتراضي عند البدء';
+
+  @override
+  String get settings_budgetAlertThreshold => 'حد تنبيه الميزانية';
+
+  @override
+  String get settings_rateSyncPolicy => 'سياسة مزامنة أسعار الصرف';
+
+  @override
+  String get settings_rateSyncAppOpen => 'عند فتح التطبيق';
+
+  @override
+  String get settings_rateSyncWifiOnly => 'عبر Wi-Fi فقط';
+
+  @override
+  String get settings_rateSyncManual => 'يدوي';
+
+  @override
+  String get settings_reminderControls => 'إعدادات التذكيرات';
+
+  @override
+  String get settings_recurringBills => 'الفواتير المتكررة';
+
+  @override
+  String get settings_creditCardDueDates => 'مواعيد استحقاق البطاقات';
+
+  @override
+  String get settings_loanInstallments => 'أقساط القروض';
+
+  @override
+  String get settings_certificatePayouts => 'عوائد الشهادات';
+
+  @override
+  String get settings_lentBorrowedDues => 'مستحقات الإقراض والاقتراض';
+
+  @override
+  String get settings_invoiceWarranties => 'ضمانات الفواتير';
+
+  @override
+  String get settings_dangerZone => 'منطقة الخطر';
+
+  @override
+  String get settings_resetAllData => 'إعادة تعيين جميع البيانات';
+
+  @override
+  String get settings_resetAllDataSub =>
+      'يمسح جميع السجلات وصور الفواتير (يحفظ نسخة احتياطية محلية أولاً)';
+
+  @override
+  String get settings_resetAllDataConfirmTitle => 'إعادة تعيين جميع البيانات؟';
+
+  @override
+  String get settings_resetAllDataConfirmBody =>
+      'سيؤدي هذا إلى مسح جميع الحسابات والمعاملات والميزانيات والقروض والشهادات وسجلات الإقراض والفواتير والإعدادات نهائيًا. سيتم إنشاء لقطة أمان محلية قبل الإعادة.';
+
+  @override
+  String get settings_resetEverything => 'إعادة تعيين الكل';
+
+  @override
+  String get settings_confirmFactoryReset => 'تأكيد إعادة ضبط المصنع';
+
+  @override
+  String get settings_confirmFactoryResetSub =>
+      'قم بالمصادقة لمسح جميع بيانات Expensy';
+
+  @override
+  String get settings_allDataReset => 'تمت إعادة تعيين جميع البيانات.';
+
+  @override
+  String get settings_enterPinToConfirm => 'أدخل رمز PIN';
+
+  @override
+  String get settings_enterPinHint => 'أكد برمز PIN الخاص بك';
+
+  @override
+  String settings_pinCooldown(int seconds) {
+    return 'محاولات كثيرة جدًا. انتظر $seconds ث.';
+  }
+
+  @override
+  String get settings_incorrectPin => 'رمز PIN غير صحيح';
+
+  @override
+  String get settings_verify => 'تحقق';
+
+  @override
+  String get appLock_unlockTitle => 'فتح قفل Expensy';
+
+  @override
+  String get appLock_biometricSubtitle => 'استخدم البصمة للوصول إلى أموالك';
+
+  @override
+  String get appLock_authContinue => 'قم بالمصادقة للمتابعة';
+
+  @override
+  String get appLock_usePin => 'استخدام رمز PIN';
+
+  @override
+  String get auth_revealBalancesTitle => 'إظهار الأرصدة';
+
+  @override
+  String get auth_revealBalancesSub =>
+      'قم بالمصادقة لإظهار المبالغ المالية المخفية';
+
+  @override
+  String get appLock_useBiometrics => 'استخدام البصمة';
+
+  @override
+  String get appLock_lockedTitle => 'تطبيق Expensy مقفل';
+
+  @override
+  String appLock_tooManyAttempts(int seconds) {
+    return 'محاولات كثيرة جدًا. حاول مجددًا خلال $seconds ث';
+  }
+
+  @override
+  String appLock_incorrectPinAttempts(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'رمز PIN غير صحيح ($count محاولة فاشلة)',
+      many: 'رمز PIN غير صحيح ($count محاولة فاشلة)',
+      few: 'رمز PIN غير صحيح ($count محاولات فاشلة)',
+      two: 'رمز PIN غير صحيح (محاولتان فاشلتان)',
+      one: 'رمز PIN غير صحيح (محاولة فاشلة واحدة)',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get appLock_enterPinToContinue => 'أدخل رمز PIN للمتابعة';
+
+  @override
+  String get appLock_submitPin => 'إرسال رمز PIN';
+
+  @override
+  String get appLock_deleteLastDigit => 'حذف آخر رقم';
+
+  @override
+  String get appLock_setPinTitle => 'تعيين رمز PIN لقفل التطبيق';
+
+  @override
+  String get appLock_newPinLabel => 'رمز PIN جديد (4–6 أرقام)';
+
+  @override
+  String get appLock_confirmPinLabel => 'تأكيد رمز PIN';
+
+  @override
+  String get appLock_pinLengthError => 'يجب أن يتكون رمز PIN من 4–6 أرقام';
+
+  @override
+  String get appLock_pinMismatchError => 'رمزا PIN غير متطابقين';
+
+  @override
+  String get appLock_savePin => 'حفظ رمز PIN';
+
+  @override
+  String get invoices_title => 'خزنة الفواتير';
+
+  @override
+  String get invoices_navLabel => 'الفواتير';
+
+  @override
+  String invoices_navSub(int count) {
+    return '$count محفوظة';
+  }
+
+  @override
+  String invoices_scanError(String error) {
+    return 'تعذر مسح الفاتورة: $error';
+  }
+
+  @override
+  String get invoices_scannerUnavailable =>
+      'ماسح الكاميرا غير متاح. يمكنك الاستيراد من المعرض أو ملف PDF بدلاً من ذلك.';
+
+  @override
+  String get invoices_sortNewest => 'الأحدث أولاً';
+
+  @override
+  String get invoices_sortWarrantyAsc => 'الأقرب لانتهاء الضمان';
+
+  @override
+  String get invoices_sortAmountDesc => 'الأعلى مبلغًا';
+
+  @override
+  String get invoices_sortBy => 'ترتيب الفواتير';
+
+  @override
+  String get invoices_searchTooltip => 'بحث في الفواتير';
+
+  @override
+  String get invoices_closeSearchTooltip => 'إغلاق البحث';
+
+  @override
+  String get invoices_sortTooltip => 'ترتيب الفواتير';
+
+  @override
+  String get invoices_searchHint =>
+      'ابحث بالعنوان أو المتجر أو الوسم أو الملاحظات…';
+
+  @override
+  String get invoices_clearSearchTooltip => 'مسح البحث';
+
+  @override
+  String get invoices_warranties => 'الضمانات';
+
+  @override
+  String get invoices_expiringSoon => 'تنتهي خلال ≤30 يوم';
+
+  @override
+  String get invoices_filterExpired => 'منتهية';
+
+  @override
+  String get invoices_emptyTitle => 'لا توجد فواتير محفوظة بعد';
+
+  @override
+  String get invoices_noMatches => 'لا توجد فواتير مطابقة';
+
+  @override
+  String get invoices_emptySub =>
+      'اضغط + لمسح إيصال بالكاميرا أو استيراد صورة أو ملف PDF.';
+
+  @override
+  String get invoices_noMatchesSub =>
+      'جرّب عنوانًا أو متجرًا أو وسمًا مختلفًا.';
+
+  @override
+  String get invoices_scanInvoice => 'مسح فاتورة';
+
+  @override
+  String get invoices_fromGallery => 'من المعرض';
+
+  @override
+  String get invoices_importPdf => 'استيراد PDF';
+
+  @override
+  String invoices_warrantyDaysLeft(int days) {
+    return 'الضمان: متبقٍ $days يوم';
+  }
+
+  @override
+  String get invoices_warrantyExpired => 'انتهى الضمان';
+
+  @override
+  String get invoices_editInvoice => 'تعديل الفاتورة';
+
+  @override
+  String get invoices_deleteInvoice => 'حذف الفاتورة';
+
+  @override
+  String get invoices_deleteConfirm => 'حذف هذه الفاتورة ونسختها الممسوحة؟';
+
+  @override
+  String get invoices_pdfDocument => 'مستند فاتورة PDF';
+
+  @override
+  String get invoices_pdfDocumentAttached => 'مستند PDF مرفق';
+
+  @override
+  String get invoices_pdfMissing => 'ملف PDF غير موجود على الجهاز';
+
+  @override
+  String get invoices_pdfOpenFailed => 'تعذر فتح فاتورة PDF.';
+
+  @override
+  String get invoices_openPrint => 'فتح / طباعة';
+
+  @override
+  String get invoices_pdfShareFailed => 'تعذر مشاركة فاتورة PDF.';
+
+  @override
+  String get invoices_vendor => 'المتجر / البائع';
+
+  @override
+  String get invoices_purchaseDate => 'تاريخ الشراء';
+
+  @override
+  String invoices_purchaseDateValue(String date) {
+    return 'تاريخ الشراء: $date';
+  }
+
+  @override
+  String get invoices_tag => 'وسم';
+
+  @override
+  String get invoices_warrantyStatus => 'حالة الضمان';
+
+  @override
+  String invoices_daysRemaining(int days) {
+    return 'متبقٍ $days يوم';
+  }
+
+  @override
+  String invoices_validUntil(String date) {
+    return 'سارٍ حتى $date';
+  }
+
+  @override
+  String get invoices_titleRequiredError => 'يرجى إدخال عنوان لهذه الفاتورة.';
+
+  @override
+  String get invoices_priceInvalidError => 'يرجى إدخال سعر صحيح غير سالب.';
+
+  @override
+  String invoices_saveFailed(String error) {
+    return 'فشل حفظ الفاتورة: $error';
+  }
+
+  @override
+  String get invoices_saveInvoice => 'حفظ الفاتورة';
+
+  @override
+  String get invoices_ocrAutoFilled =>
+      'تمت التعبئة تلقائيًا عبر OCR دون إنترنت — يرجى المراجعة قبل الحفظ.';
+
+  @override
+  String get invoices_itemTitleLabel => 'عنوان المنتج / الفاتورة *';
+
+  @override
+  String get invoices_totalPriceLabel => 'السعر الإجمالي';
+
+  @override
+  String get invoices_warrantyHeader => 'الضمان';
+
+  @override
+  String get invoices_warranty6Months => '6 أشهر';
+
+  @override
+  String get invoices_warranty1Year => 'سنة واحدة';
+
+  @override
+  String get invoices_warranty2Years => 'سنتان';
+
+  @override
+  String get invoices_warranty3Years => '3 سنوات';
+
+  @override
+  String get invoices_warrantyReminderTitle => 'تذكير انتهاء الضمان';
+
+  @override
+  String invoices_warrantyReminderSub(String date) {
+    return 'ينتهي $date (تنبيه قبل 7 أيام وفي اليوم نفسه)';
+  }
+
+  @override
+  String get invoices_categoryTagLabel => 'وسم الفئة (اختياري)';
+
+  @override
+  String get invoices_categoryTagHint => 'إلكترونيات، أجهزة، سيارة...';
+
+  @override
+  String get invoices_notesSerialLabel => 'ملاحظات / الرقم التسلسلي';
+
+  @override
+  String get invoices_removePage => 'إزالة الصفحة';
+
+  @override
+  String get backup_csvNeedsRows => 'يحتاج ملف CSV إلى صف عناوين وصفوف بيانات.';
+
+  @override
+  String backup_csvImported(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'تم استيراد $count معاملة من CSV.',
+      many: 'تم استيراد $count معاملة من CSV.',
+      few: 'تم استيراد $count معاملات من CSV.',
+      two: 'تم استيراد معاملتين من CSV.',
+      one: 'تم استيراد معاملة واحدة من CSV.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String backup_csvReadFailed(String error) {
+    return 'فشل قراءة CSV: $error';
+  }
+
+  @override
+  String get backup_csvTemplateSaved => 'تم حفظ قالب CSV.';
+
+  @override
+  String backup_csvTemplateFailed(String error) {
+    return 'فشل حفظ القالب: $error';
+  }
+
+  @override
+  String get backup_lentRepayments => 'سدادات الإقراض';
+
+  @override
+  String get backup_invoicesVault => 'خزنة الفواتير';
+
+  @override
+  String get backup_encryptEnc => 'تشفير النسخة الاحتياطية (.enc)';
+
+  @override
+  String get backup_importGenericCsv => 'استيراد ملف CSV عام';
+
+  @override
+  String get backup_csvTemplateHeader => 'قالب CSV';
+
+  @override
+  String get backup_csvTemplateDesc =>
+      'احفظ ملف CSV جاهزًا للتعبئة مع صفوف مثال لتسهيل الاستيراد.';
+
+  @override
+  String get backup_downloadCsvTemplate => 'تنزيل قالب CSV';
+
+  @override
+  String get backup_saveCsvTemplateTitle => 'حفظ قالب CSV';
+
+  @override
+  String get backup_mapperSkip => '— تخطي —';
+
+  @override
+  String backup_mapperColumn(int index) {
+    return 'العمود $index';
+  }
+
+  @override
+  String get backup_mapperTab => 'جدولة';
+
+  @override
+  String get backup_mapperTitle => 'مطابقة أعمدة CSV';
+
+  @override
+  String backup_mapperSubtitle(String fileName, int count, String delimiter) {
+    return '$fileName · $count صفوف (الفاصل: \"$delimiter\")';
+  }
+
+  @override
+  String get backup_mapperTypeLabel => 'النوع (دخل/مصروف)';
+
+  @override
+  String get backup_mapperRequiredError => 'يرجى تحديد عمودي التاريخ والمبلغ.';
+
+  @override
+  String backup_mapperImportFailed(String error) {
+    return 'فشل الاستيراد: $error';
+  }
+
+  @override
+  String backup_mapperImportRows(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'استيراد $count صف',
+      many: 'استيراد $count صفًا',
+      few: 'استيراد $count صفوف',
+      two: 'استيراد صفين',
+      one: 'استيراد صف واحد',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get backup_zipEncodeFailed => 'فشل ترميز أرشيف النسخة الاحتياطية ZIP.';
+
+  @override
+  String get backup_zipMissingJson =>
+      'أرشيف غير صالح: لم يتم العثور على backup.json داخل ملف ZIP.';
+
+  @override
+  String get backup_zipReadJsonFailed =>
+      'أرشيف غير صالح: تعذر قراءة backup.json.';
+
+  @override
+  String get backup_encFileTooShort => 'الملف تالف أو قصير جدًا.';
+
+  @override
+  String get backup_encInvalidFormat =>
+      'تنسيق نسخة احتياطية غير صالح أو غير معروف.';
+
+  @override
+  String get backup_encCorrupted => 'نسخة احتياطية مشفرة تالفة.';
+
+  @override
+  String get backup_encWrongPassword =>
+      'كلمة مرور غير صحيحة أو ملف نسخة احتياطية تالف.';
+
+  @override
+  String backup_valNewerVersion(int version, int currentVersion) {
+    return 'إصدار النسخة الاحتياطية $version أحدث من إصدار التطبيق الحالي ($currentVersion).';
+  }
+
+  @override
+  String backup_valOrphanPayments(int count) {
+    return 'تم العثور على $count سجلات سداد جزئي دون سجل إقراض/اقتراض رئيسي.';
+  }
+
+  @override
+  String backup_valOrphanSplits(int count) {
+    return 'تم العثور على $count تقسيمات معاملات دون معاملة رئيسية.';
+  }
+
+  @override
+  String backup_valOrphanHistory(int count) {
+    return 'تم العثور على $count سجلات سجل متكرر دون دفعة متكررة رئيسية.';
+  }
+
+  @override
+  String backup_valMissingTxAccounts(int count) {
+    return '$count معاملات تشير إلى حسابات غير موجودة في هذه النسخة الاحتياطية.';
+  }
+
+  @override
+  String backup_valMissingRecAccounts(int count) {
+    return '$count قواعد متكررة تشير إلى حسابات غير موجودة في هذه النسخة الاحتياطية.';
+  }
+
+  @override
+  String backup_valMissingPresetAccounts(int count) {
+    return '$count قوالب سريعة تشير إلى حسابات غير موجودة في هذه النسخة الاحتياطية.';
+  }
+
+  @override
+  String backup_valOrphanSubcategories(int count) {
+    return '$count فئات فرعية تشير إلى فئة رئيسية مفقودة وسيتم ترقيتها عند الاستعادة.';
+  }
+
+  @override
+  String get export_asCsv => 'تصدير كـ CSV';
+
+  @override
+  String get export_formatCsv => 'قيم مفصولة بفواصل (.csv)';
+
+  @override
+  String get export_formatCsvOption => 'CSV';
+
+  @override
+  String get export_typeHeader => 'النوع';
+
+  @override
+  String get export_noTransactionsInRange =>
+      'لا توجد معاملات في هذا النطاق الزمني';
+
+  @override
+  String get export_excelEncodeFailed => 'فشل ترميز ملف Excel';
+
+  @override
+  String get recurring_sortDueAsc => 'الاستحقاق القادم (الأقرب أولاً)';
+
+  @override
+  String get recurring_sortDueDesc => 'الاستحقاق القادم (الأبعد أولاً)';
+
+  @override
+  String get recurring_sortAmountDesc => 'المبلغ (الأعلى ← الأقل)';
+
+  @override
+  String get recurring_sortAmountAsc => 'المبلغ (الأقل ← الأعلى)';
+
+  @override
+  String get recurring_sortFrequency => 'التكرار (يومي ← سنوي)';
+
+  @override
+  String get recurring_sortNameAsc => 'الاسم (أ ← ي)';
+
+  @override
+  String get recurring_sortTitle => 'ترتيب المدفوعات المتكررة';
+
+  @override
+  String get recurring_payCustomAmount => 'دفع مبلغ مخصص';
+
+  @override
+  String recurring_amountWithCurrency(String currency) {
+    return 'المبلغ ($currency)';
+  }
+
+  @override
+  String get recurring_invalidPositiveAmount => 'أدخل مبلغًا موجبًا صحيحًا';
+
+  @override
+  String get recurring_payNow => 'ادفع الآن';
+
+  @override
+  String recurring_paidAmount(String amount) {
+    return 'تم دفع $amount';
+  }
+
+  @override
+  String get recurring_accountRequired => 'يرجى اختيار حساب.';
+
+  @override
+  String get recurring_frequencyMinError => 'يجب أن يكون التكرار 1 على الأقل.';
+
+  @override
+  String get recurring_categoryRequired => 'يرجى اختيار فئة.';
+
+  @override
+  String get recurring_skippedRestored => 'تمت استعادة الدفعة المتخطاة.';
+
+  @override
+  String get recurring_undoPaidTitle => 'التراجع عن الدفعة المدفوعة؟';
+
+  @override
+  String get recurring_undoPaidConfirm =>
+      'يؤدي ذلك إلى حذف المعاملة المرتبطة (إن وجدت)، واستعادة رصيد الحساب، وإرجاع تاريخ الاستحقاق القادم.';
+
+  @override
+  String get recurring_paidRestored => 'تمت استعادة الدفعة المدفوعة.';
+
+  @override
+  String get installment_congratulations => 'تهانينا! 🎉';
+
+  @override
+  String installment_completedMessage(String name) {
+    return 'لقد أكملت جميع أقساط \"$name\".';
+  }
+
+  @override
+  String get installment_totalPaidCaps => 'إجمالي المدفوع';
+
+  @override
+  String get installment_paymentsCaps => 'الدفعات';
+
+  @override
+  String get installment_completedFooter =>
+      'تمت إزالة هذا القسط من قائمتك المتكررة النشطة. تبقى جميع معاملاتك السابقة محفوظة بأمان في السجل.';
+
+  @override
+  String get installment_awesome => 'رائع!';
+
+  @override
+  String get transactions_sortTooltip => 'ترتيب المعاملات';
+
+  @override
+  String get transactions_sortTitle => 'ترتيب المعاملات';
+
+  @override
+  String get transactions_sortNewest => 'الأحدث أولاً';
+
+  @override
+  String get transactions_sortOldest => 'الأقدم أولاً';
+
+  @override
+  String get transactions_sortHighest => 'الأعلى مبلغًا';
+
+  @override
+  String get transactions_sortLowest => 'الأقل مبلغًا';
+
+  @override
+  String get transactions_presetAllTime => 'كل الوقت';
+
+  @override
+  String get transactions_presetThisMonth => 'هذا الشهر';
+
+  @override
+  String get transactions_presetLastMonth => 'الشهر الماضي';
+
+  @override
+  String get transactions_presetLast30 => 'آخر 30 يومًا';
+
+  @override
+  String get transactions_presetCustomRange => 'نطاق مخصص';
+
+  @override
+  String get transactions_certificateProtected =>
+      'معاملات الشهادات محمية ولا يمكن حذفها من هنا.';
+
+  @override
+  String transactions_deletedSkippedCerts(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'تم تخطي $count معاملة شهادة',
+      many: 'تم تخطي $count معاملة شهادة',
+      few: 'تم تخطي $count معاملات شهادات',
+      two: 'تم تخطي معاملتي شهادة',
+      one: 'تم تخطي معاملة شهادة واحدة',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get add_transaction_duplicateAction => 'تكرار (تسجيل مجددًا)';
+
+  @override
+  String get add_transaction_saveAsPreset => 'حفظ كقالب سريع';
+
+  @override
+  String get add_transaction_makeRecurring => 'جعلها متكررة';
+
+  @override
+  String add_transaction_useSuggestedCategory(String category) {
+    return 'استخدام $category';
+  }
+
+  @override
+  String get home_showBalancesTooltip => 'إظهار الأرصدة';
+
+  @override
+  String get home_hideBalancesTooltip => 'إخفاء الأرصدة';
+
+  @override
+  String get more_backupNudgeNeverTitle => 'احفظ نسخة احتياطية لبياناتك';
+
+  @override
+  String get more_backupNudgeOldTitle =>
+      'مرّ أكثر من 30 يومًا على آخر نسخة احتياطية';
+
+  @override
+  String get more_backupNudgeBody =>
+      'بياناتك المالية موجودة على هذا الجهاز فقط. احفظ نسخة محلية لإبقائها آمنة.';
+
+  @override
+  String get more_dismiss => 'تجاهل';
+
+  @override
+  String get accounts_amountOwedToggle => 'المبلغ المستحق';
+
+  @override
+  String get accounts_overpaidToggle => 'رصيد فائض (+)';
+
+  @override
+  String get accounts_creditOverpaymentBalance => 'رصيد ائتمان / دفع فائض';
+
+  @override
+  String get accounts_creditOverpaymentHelper =>
+      'يُحفظ كرصيد دائن موجب على هذه البطاقة.';
+
+  @override
+  String get budget_refundGoalTitle => 'استرداد الرصيد المدخر؟';
+
+  @override
+  String budget_refundGoalBody(String amount) {
+    return 'لا يزال هذا الهدف يحتوي على $amount. اختر حسابًا لاسترداد الأموال إليه:';
+  }
+
+  @override
+  String get budget_refundToAccount => 'استرداد إلى حساب';
+
+  @override
+  String get budget_discardFunds => 'تجاهل الأموال';
+
+  @override
+  String get budget_refundAndDelete => 'استرداد وحذف';
+
+  @override
+  String savings_exceedsBalance(String amount) {
+    return 'يتجاوز الرصيد المدخر ($amount)';
+  }
+
+  @override
+  String lended_paidAmountLabel(String amount) {
+    return 'مدفوع $amount';
+  }
+
+  @override
+  String lended_leftAmountLabel(String amount) {
+    return 'متبقٍ $amount';
+  }
+
+  @override
+  String lended_repaymentsHeader(int count) {
+    return 'السدادات ($count)';
+  }
+
+  @override
+  String get lended_deleteRepaymentTooltip => 'حذف السداد';
+
+  @override
+  String get lended_deleteRepaymentConfirm => 'حذف هذا السداد الجزئي؟';
+
+  @override
+  String get lended_repaymentDeleted => 'تم حذف السداد';
+
+  @override
+  String get lended_payPart => 'دفع جزء';
+
+  @override
+  String get lended_settleConfirm => 'تحديد هذا السجل كمسدّد بالكامل؟';
+
+  @override
+  String get lended_deleteRecordConfirm => 'حذف هذا السجل؟';
+
+  @override
+  String lended_amountBelowPaid(String amount) {
+    return 'لا يمكن أن يكون أقل من المدفوع ($amount)';
+  }
+
+  @override
+  String get lended_clearDueDateTooltip => 'مسح تاريخ الاستحقاق';
+
+  @override
+  String get lended_recordPartialPayment => 'تسجيل دفعة جزئية';
+
+  @override
+  String lended_remainingAmountLabel(String amount) {
+    return 'المتبقي: $amount';
+  }
+
+  @override
+  String lended_paymentAmountLabel(String currency) {
+    return 'مبلغ الدفعة ($currency)';
+  }
+
+  @override
+  String get lended_accountOptional => 'الحساب (اختياري)';
+
+  @override
+  String get lended_noAccountLinked => 'لا يوجد حساب مرتبط';
+
+  @override
+  String get lended_positiveAmountError => 'أدخل مبلغًا موجبًا';
+
+  @override
+  String lended_exceedsRemainingError(String amount) {
+    return 'لا يمكن تجاوز المتبقي $amount';
+  }
+
+  @override
+  String lended_paymentRecorded(String amount) {
+    return 'تم تسجيل دفعة بمبلغ $amount';
+  }
+
+  @override
+  String get lended_savePayment => 'حفظ الدفعة';
+
+  @override
+  String get loans_skippedEntry => 'تم التخطي';
+
+  @override
+  String loans_overpaymentWarning(String amount) {
+    return 'المبلغ يتجاوز الرصيد المتبقي ($amount).';
+  }
+
+  @override
+  String certificates_percentPerAnnum(String rate) {
+    return '$rate% سنويًا';
+  }
+
+  @override
+  String certificates_earlyRedeemBanner(String date) {
+    return 'تستحق هذه الشهادة في $date. قد يترتب على الاسترداد المبكر غرامات بنكية أو فقدان العائد المتبقي.';
+  }
+
+  @override
+  String certificates_earlyRedeemWarning(String date) {
+    return 'تحذير: الاسترداد قبل تاريخ الاستحقاق ($date) قد يترتب عليه غرامات كسر الشهادة.';
+  }
+
+  @override
+  String get wishlist_useLinkedGoalFunds => 'استخدام أموال الهدف المرتبط';
+
+  @override
+  String wishlist_useLinkedGoalFundsSub(String amount, String goalName) {
+    return 'تجنب الخصم المزدوج ($amount مدخرة في $goalName)';
+  }
+
+  @override
+  String wishlist_convertedPreview(String amount, String accountName) {
+    return '≈ $amount من $accountName';
+  }
+
+  @override
+  String wishlist_rateUnavailable(String fromCurrency, String toCurrency) {
+    return 'سعر الصرف غير متاح لـ $fromCurrency ← $toCurrency';
+  }
+
+  @override
+  String get assets_deleteConfirm => 'حذف هذا الأصل؟';
+
+  @override
+  String categories_usageSubcategories(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count فئة فرعية',
+      many: '$count فئة فرعية',
+      few: '$count فئات فرعية',
+      two: 'فئتان فرعيتان',
+      one: 'فئة فرعية واحدة',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String categories_usageBudgets(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count ميزانية',
+      many: '$count ميزانية',
+      few: '$count ميزانيات',
+      two: 'ميزانيتان',
+      one: 'ميزانية واحدة',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String categories_usageRecurring(int count) {
+    return '$count متكرر';
+  }
+
+  @override
+  String categories_usagePresets(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count قالب',
+      many: '$count قالبًا',
+      few: '$count قوالب',
+      two: 'قالبان',
+      one: 'قالب واحد',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String categories_usageTransactions(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count معاملة',
+      many: '$count معاملة',
+      few: '$count معاملات',
+      two: 'معاملتان',
+      one: 'معاملة واحدة',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String categories_usageSplits(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count تقسيم',
+      many: '$count تقسيمًا',
+      few: '$count تقسيمات',
+      two: 'تقسيمان',
+      one: 'تقسيم واحد',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get categories_deleteConfirm => 'حذف هذه الفئة؟';
+
+  @override
+  String categories_deleteUsedConfirm(String details) {
+    return 'مستخدمة في: $details. سيتم حذف ميزانيات هذه الفئة.';
+  }
+
+  @override
+  String get categories_deleteSubConfirm => 'حذف هذه الفئة الفرعية؟';
+
+  @override
+  String categories_deleteSubUsedConfirm(String details) {
+    return 'مستخدمة في: $details. سيتم حذف ميزانيات هذه الفئة الفرعية.';
+  }
+
+  @override
+  String get onboarding_accountNameRequired =>
+      'أدخل اسم الحساب أو اضغط تخطي حاليًا.';
+
+  @override
+  String creditCard_crossCurrencyDeduction(String amount, String accountName) {
+    return 'سيتم خصم ≈ $amount من $accountName';
+  }
+
+  @override
+  String get netWorth_range7D => '7 أيام';
+
+  @override
+  String get netWorth_range30D => '30 يومًا';
+
+  @override
+  String get netWorth_range90D => '90 يومًا';
+
+  @override
+  String get netWorth_range1Y => 'سنة';
+
+  @override
+  String get netWorth_rangeAll => 'الكل';
+
+  @override
+  String get calendar_certMaturity => 'استحقاق';
+
+  @override
+  String get calendar_certPayout => 'عائد';
+
+  @override
+  String get calendar_creditCardsDue => 'مستحقات البطاقات';
+
+  @override
+  String get wrapped_saveReceiptDialogTitle => 'حفظ إيصال الملخص';
+
+  @override
+  String get wrapped_receiptSaved => 'تم حفظ صورة الإيصال.';
+
+  @override
+  String wrapped_receiptSaveFailed(String error) {
+    return 'فشل حفظ الإيصال: $error';
+  }
+
+  @override
+  String get wrapped_saveReceiptPng => 'حفظ الإيصال كـ PNG';
+
+  @override
+  String get currency_converter_logExpense => 'تسجيل كمصروف';
+
+  @override
+  String get backup_createEncTitle => 'تشفير النسخة الاحتياطية';
+
+  @override
+  String get backup_createEncDesc =>
+      'عيّن كلمة مرور لحماية أرشيف النسخة الاحتياطية بتشفير AES-GCM-256. إذا نسيتها فلن يمكن استعادة النسخة.';
+
+  @override
+  String get backup_createEncAction => 'تشفير وحفظ';
+
+  @override
+  String get backup_wrongPasswordRetry =>
+      'كلمة المرور غير صحيحة. يرجى المحاولة مرة أخرى.';
+
+  @override
+  String get backup_mergeRestore => 'استعادة بالدمج';
+
+  @override
+  String get backup_mergeRestoreDesc =>
+      'يضيف السجلات الجديدة من النسخة الاحتياطية مع الإبقاء على البيانات والأرصدة المحلية الحالية كما هي.';
+
+  @override
+  String backup_mergeRestoredSummary(int inserted, int skipped) {
+    return 'اكتمل الدمج: تمت إضافة $inserted سجل جديد، وتخطي $skipped سجل موجود.';
+  }
+
+  @override
+  String backup_missingPrereqWarning(String deps) {
+    return 'مفقود في النسخة الاحتياطية: $deps. الاستعادة بدونه قد تترك سجلات غير مرتبطة.';
+  }
+
+  @override
+  String get backup_emptyBackupMessage =>
+      'لا تحتوي هذه النسخة الاحتياطية على أي سجلات قابلة للاستعادة.';
+
+  @override
+  String get backup_undoAvailableBanner =>
+      'تم حفظ البيانات السابقة — يمكنك التراجع عن آخر استعادة.';
+
+  @override
+  String get backup_undoRestoreBtn => 'التراجع عن الاستعادة';
+
+  @override
+  String get backup_confirmDisableAutoTitle =>
+      'إيقاف النسخ الاحتياطي التلقائي؟';
+
+  @override
+  String get backup_confirmDisableAutoBody =>
+      'سيؤدي هذا إلى إزالة مجلد النسخ الاحتياطي المحدد ومسح كلمة مرور التشفير. ستحتاج إلى إعدادهما مجددًا عند إعادة التفعيل.';
+
+  @override
+  String get backup_confirmDisableEncTitle => 'تعطيل تشفير النسخ التلقائي؟';
+
+  @override
+  String get backup_confirmDisableEncBody =>
+      'سيتم حفظ النسخ التلقائية القادمة بدون تشفير وسيتم مسح كلمة مرور التشفير المحفوظة.';
+
+  @override
+  String get backup_disableAction => 'تعطيل';
+
+  @override
+  String get backup_autoPending => 'لم يتم تشغيل أي نسخ احتياطي تلقائي بعد.';
+
+  @override
+  String backup_autoNextRun(String time) {
+    return 'التشغيل المجدول التالي: $time';
+  }
+
+  @override
+  String backup_autoSkipped(String reason) {
+    return 'تم تخطي النسخ التلقائي: $reason';
+  }
+
+  @override
+  String backup_folderSelectFailed(String error) {
+    return 'تعذر اختيار المجلد: $error';
+  }
+
+  @override
+  String get backup_csvDateFormat => 'تنسيق التاريخ';
+
+  @override
+  String get backup_csvDateAuto => 'تلقائي';
+
+  @override
+  String get backup_csvDateDmy => 'DD/MM/YYYY';
+
+  @override
+  String get backup_csvDateMdy => 'MM/DD/YYYY';
+
+  @override
+  String get backup_csvDateYmd => 'YYYY-MM-DD';
+
+  @override
+  String get backup_csvFallbackAccount => 'الحساب الافتراضي';
+
+  @override
+  String get backup_csvDuplicateColError =>
+      'يجب تعيين كل حقل مطلوب إلى عمود مختلف.';
+
+  @override
+  String backup_csvPreviewHeader(int valid, int skipped, int duplicates) {
+    return 'معاينة · $valid صالح، $skipped متخطى، $duplicates مكرر';
+  }
+
+  @override
+  String backup_csvImportSummary(int imported, int skipped, int duplicates) {
+    return 'تم استيراد $imported صف (تخطي $skipped، مكرر $duplicates).';
+  }
+
+  @override
+  String backup_greenStashImportedSummary(int count, int contributions) {
+    return 'تم استيراد $count هدف و$contributions مساهمة من GreenStash.';
+  }
+
+  @override
+  String backup_trackWalletImportedSummary(
+      int imported, int skipped, int duplicates) {
+    return 'تم استيراد $imported معاملة من TrackWallet (تخطي $skipped، مكرر $duplicates).';
+  }
+
+  @override
+  String get backup_csvEncodingHint =>
+      'تعذر قراءة ترميز الملف. يرجى حفظ ملف CSV بترميز UTF-8 والمحاولة مجددًا.';
+
+  @override
+  String get backup_csvNoAccountError =>
+      'يرجى إنشاء حساب غير ذهبي قبل استيراد معاملات CSV.';
+
+  @override
+  String get export_csvRoundTripNote =>
+      'يُعد CSV مثاليًا لجداول البيانات وإعادة الاستيراد الأساسية. استخدم النسخ الاحتياطي (.zip / .enc) لنسخة كاملة بدون فقدان.';
+
+  @override
+  String get export_asCsvLabel => 'تصدير كملف CSV (.csv)';
 }

@@ -9,6 +9,7 @@ import '../models/models.dart';
 import '../providers/app_provider.dart';
 import '../l10n/app_localizations.dart';
 import '../widgets/shared_widgets.dart';
+import '../widgets/fintech_components.dart';
 import '../utils/snackbar.dart';
 import '../theme/app_theme.dart';
 import '../widgets/installment_completed_dialog.dart';
@@ -61,7 +62,8 @@ class _RecurringDetailScreenState extends State<RecurringDetailScreen> {
     final toAcc =
         r.toAccountId != null ? app.accountById(r.toAccountId!) : null;
     final nativeCur = acc?.currency ?? app.settings.currency;
-    String nativeFmt(double v) => formatAmount(v, nativeCur);
+    final hide = app.settings.hideBalance;
+    String nativeFmt(double v) => formatAmountMasked(v, nativeCur, hide);
     final catColor =
         r.isTransfer ? cs.primary : (cat != null ? Color(cat.colorValue) : cs.primary);
     final total = r.totalPayments;
@@ -73,9 +75,13 @@ class _RecurringDetailScreenState extends State<RecurringDetailScreen> {
     final today = DateTime(now.year, now.month, now.day);
     final nextDay = DateTime(r.nextDate.year, r.nextDate.month, r.nextDate.day);
     final days = nextDay.difference(today).inDays;
-    final overdue = !r.isEnded && !r.isInstallmentEnded && days < 0;
+    final overdue = !r.isEnded && !r.isInstallmentEnded && !r.isPaused && days < 0;
 
-    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final brightness = Theme.of(context).brightness;
+    final isDark = brightness == Brightness.dark;
+    final success = successColor(brightness);
+    final danger = dangerColor(brightness);
+    final warning = warningColor(brightness);
     final upcoming = r.upcomingPaymentDates;
 
     // Render Scaffold layout container.
@@ -83,92 +89,41 @@ class _RecurringDetailScreenState extends State<RecurringDetailScreen> {
       appBar: AppBar(
         title: Text(r.name, style: const TextStyle(fontWeight: FontWeight.w800)),
         actions: [
+          if (!r.isEnded && !r.isInstallmentEnded)
+            IconButton(
+              tooltip: r.isPaused ? l10n.common_resume : l10n.common_pause,
+              icon: Icon(
+                r.isPaused ? Icons.play_arrow_rounded : Icons.pause_rounded,
+              ),
+              onPressed: () async {
+                await app.toggleRecurringPaused(r.id);
+              },
+            ),
           IconButton(
+            tooltip: l10n.recurring_editRecurring,
             icon: const Icon(Icons.edit_outlined),
             onPressed: () {
               openRecurringSheet(context, existing: r);
             },
           ),
           IconButton(
+            tooltip: l10n.shared_widgets_delete_,
             icon: const Icon(Icons.delete_outline),
-            onPressed: () {
-              showDialog(
-                context: context,
-                builder: (c) => AlertDialog(
-                  icon: Container(
-                    width: 48,
-                    height: 48,
-                    decoration: BoxDecoration(
-                      color: cs.error.withValues(alpha: 0.12),
-                      shape: BoxShape.circle,
-                    ),
-                    child: Icon(Icons.delete_outline_rounded,
-                        color: cs.error, size: 26),
-                  ),
-                  title:
-                      Text(l10n.recurring_del, textAlign: TextAlign.center),
-                  content: Text(l10n.recurring_confirmDelete,
-                      textAlign: TextAlign.center),
-                  actionsAlignment: MainAxisAlignment.center,
-                  actions: [
-                    Row(
-                      children: [
-                        Expanded(
-                          child: OutlinedButton(
-                            style: OutlinedButton.styleFrom(
-                              minimumSize: const Size.fromHeight(46),
-                              side: BorderSide(
-                                  color: cs.outlineVariant
-                                      .withValues(alpha: 0.6)),
-                              shape: RoundedRectangleBorder(
-                                  borderRadius: BorderRadius.circular(14)),
-                            ),
-                            onPressed: () => Navigator.pop(c),
-                            child: Text(l10n.shared_widgets_cancel),
-                          ),
-                        ),
-                        const SizedBox(width: 10),
-                        Expanded(
-                          child: FilledButton(
-                            style: FilledButton.styleFrom(
-                              backgroundColor: cs.error,
-                              foregroundColor: cs.onError,
-                              minimumSize: const Size.fromHeight(46),
-                              shape: RoundedRectangleBorder(
-                                  borderRadius: BorderRadius.circular(14)),
-                            ),
-                            onPressed: () async {
-                              final messenger = ScaffoldMessenger.of(context);
-                              final deletedMsg = l10n.common_itemDeleted(r.name);
-                              Navigator.pop(c); // close dialog
-                              final undo =
-                                  await app.deleteRecurringWithUndo(r.id);
-                              if (context.mounted) {
-                                Navigator.pop(context); // close screen
-                                showAppSnackbar(
-                                  context,
-                                  deletedMsg,
-                                  onUndo: undo,
-                                );
-                              } else {
-                                messenger.showSnackBar(
-                                  SnackBar(
-                                    content: Text(deletedMsg),
-                                    action: SnackBarAction(
-                                      label: 'Undo',
-                                      onPressed: undo,
-                                    ),
-                                  ),
-                                );
-                              }
-                            },
-                            child: Text(l10n.shared_widgets_delete_),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ],
-                ),
+            onPressed: () async {
+              final ok = await showDeleteConfirm(
+                context,
+                r.name,
+                l10n.recurring_confirmDelete,
+              );
+              if (!ok || !context.mounted) return;
+              final deletedMsg = l10n.common_itemDeleted(r.name);
+              final undo = await app.deleteRecurringWithUndo(r.id);
+              if (!context.mounted) return;
+              Navigator.pop(context); // close screen
+              showAppSnackbar(
+                context,
+                deletedMsg,
+                onUndo: undo,
               );
             },
           ),
@@ -203,42 +158,22 @@ class _RecurringDetailScreenState extends State<RecurringDetailScreen> {
                           color: cs.onSurface.withValues(alpha: 0.6),
                         ),
                       ),
-                      Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                        decoration: BoxDecoration(
-                          color: (r.isEnded || r.isInstallmentEnded)
-                              ? kSuccessColor.withValues(alpha: 0.12)
-                              : (overdue
-                                  ? kDangerColor.withValues(alpha: 0.12)
-                                  : kSuccessColor.withValues(alpha: 0.12)),
-                          borderRadius: BorderRadius.circular(10),
-                          border: Border.all(
-                            color: (r.isEnded || r.isInstallmentEnded)
-                                ? kSuccessColor.withValues(alpha: 0.25)
+                      StatusBadge(
+                        label: (r.isEnded || r.isInstallmentEnded)
+                            ? l10n.common_completedCaps
+                            : (r.isPaused
+                                ? l10n.common_pausedCaps
                                 : (overdue
-                                    ? kDangerColor.withValues(alpha: 0.25)
-                                    : kSuccessColor.withValues(alpha: 0.25)),
-                          ),
-                        ),
-                        child: Text(
-                          (r.isEnded || r.isInstallmentEnded)
-                              ? 'COMPLETED'
-                              : (overdue
-                                  ? l10n.recurring_overdue.toUpperCase()
-                                  : (days == 0
-                                      ? l10n.recurring_dueToday.toUpperCase()
-                                      : l10n.recurring_dueInDays(days.toString()).toUpperCase())),
-                          style: TextStyle(
-                            fontSize: 10,
-                            fontWeight: FontWeight.w800,
-                            letterSpacing: 0.5,
-                            color: (r.isEnded || r.isInstallmentEnded)
-                                ? kSuccessColor
-                                : (overdue
-                                    ? kDangerColor
-                                    : kSuccessColor),
-                          ),
-                        ),
+                                    ? l10n.recurring_overdue.toUpperCase()
+                                    : (days == 0
+                                        ? l10n.recurring_dueToday.toUpperCase()
+                                        : l10n.recurring_dueInDays(days.toString()).toUpperCase()))),
+                        color: (r.isEnded || r.isInstallmentEnded)
+                            ? success
+                            : (r.isPaused
+                                ? warning
+                                : (overdue ? danger : success)),
+                        icon: r.isPaused ? Icons.pause_rounded : null,
                       ),
                     ],
                   ),
@@ -466,8 +401,8 @@ class _RecurringDetailScreenState extends State<RecurringDetailScreen> {
             ),
           ),
 
-          // Quick Pay / Skip action bar for ongoing subscriptions (no endDate)
-          if (r.endDate == null && !r.isEnded && !r.isInstallmentEnded)
+          // Quick Pay / Custom Amount / Skip action bar for ongoing subscriptions (no endDate)
+          if (r.endDate == null && !r.isEnded && !r.isInstallmentEnded && !r.isPaused)
             Padding(
               padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
               child: Row(
@@ -476,13 +411,11 @@ class _RecurringDetailScreenState extends State<RecurringDetailScreen> {
                     child: OutlinedButton.icon(
                       style: OutlinedButton.styleFrom(
                         minimumSize: const Size.fromHeight(44),
-                        foregroundColor: skipWarningColor(Theme.of(context).brightness),
+                        foregroundColor: skipWarningColor(brightness),
                         side: BorderSide(
-                          color: skipWarningColor(Theme.of(context).brightness)
+                          color: skipWarningColor(brightness)
                               .withValues(alpha: 0.4),
                         ),
-                        shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(14)),
                       ),
                       icon: const Icon(Icons.skip_next_rounded, size: 18),
                       label: Text(l10n.recurring_skipBtn),
@@ -508,14 +441,28 @@ class _RecurringDetailScreenState extends State<RecurringDetailScreen> {
                     child: FilledButton.icon(
                       style: FilledButton.styleFrom(
                         minimumSize: const Size.fromHeight(44),
-                        shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(14)),
                       ),
                       icon: const Icon(Icons.check_circle_outline_rounded, size: 18),
                       label: Text(l10n.recurring_pay),
+                      onLongPress: () async {
+                        final paid = await showPayCustomAmountSheet(context, r, app);
+                        if (paid && mounted) await _loadHistory();
+                      },
                       onPressed: () async {
                         try {
-                          await app.markRecurringPaid(r);
+                          final res = await app.markRecurringPaid(r);
+                          if (!context.mounted) return;
+                          final undoCb = res.undo == null
+                              ? null
+                              : () async {
+                                  await res.undo!();
+                                  if (mounted) await _loadHistory();
+                                };
+                          showAppSnackbar(
+                            context,
+                            l10n.recurring_paidAmount(nativeFmt(r.amount)),
+                            onUndo: undoCb,
+                          );
                           await _loadHistory();
                         } on RatesUnavailableException catch (e) {
                           if (context.mounted) {
@@ -546,20 +493,9 @@ class _RecurringDetailScreenState extends State<RecurringDetailScreen> {
                     ),
                   ),
                   if (upcoming.isNotEmpty)
-                    Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-                      decoration: BoxDecoration(
-                        color: cs.primary.withValues(alpha: 0.12),
-                        borderRadius: BorderRadius.circular(12),
-                      ),
-                      child: Text(
-                        l10n.recurring_remainingCount(upcoming.length),
-                        style: TextStyle(
-                          fontSize: 10,
-                          fontWeight: FontWeight.w700,
-                          color: cs.primary,
-                        ),
-                      ),
+                    StatusBadge(
+                      label: l10n.recurring_remainingCount(upcoming.length),
+                      color: cs.primary,
                     ),
                 ],
               ),
@@ -608,11 +544,28 @@ class _RecurringDetailScreenState extends State<RecurringDetailScreen> {
                         recurring: r,
                         fmt: nativeFmt,
                         isFirst: i == 0,
+                        onPayCustom: () async {
+                          final paid = await showPayCustomAmountSheet(context, r, app);
+                          if (paid && mounted) await _loadHistory();
+                        },
                         onPay: () async {
                           try {
-                            final celebration = await app.markRecurringPaid(r);
-                            if (celebration != null && context.mounted) {
-                              await InstallmentCompletedDialog.show(context, celebration);
+                            final res = await app.markRecurringPaid(r);
+                            if (!context.mounted) return;
+                            final undoCb = res.undo == null
+                                ? null
+                                : () async {
+                                    await res.undo!();
+                                    if (mounted) await _loadHistory();
+                                  };
+                            showAppSnackbar(
+                              context,
+                              l10n.recurring_paidAmount(nativeFmt(r.amount)),
+                              onUndo: undoCb,
+                            );
+                            if (res.celebration != null) {
+                              await InstallmentCompletedDialog.show(
+                                  context, res.celebration!);
                               if (context.mounted) Navigator.pop(context);
                               return;
                             }
@@ -624,56 +577,27 @@ class _RecurringDetailScreenState extends State<RecurringDetailScreen> {
                           }
                         },
                         onSkip: () async {
+                          final skipColor = skipWarningColor(brightness);
                           final ok = await showDialog<bool>(
                             context: context,
-                            builder: (ctx) => AlertDialog(
-                              icon: Container(
-                                width: 48,
-                                height: 48,
-                                decoration: BoxDecoration(
-                                  color: skipWarningColor(Theme.of(context).brightness).withValues(alpha: 0.12),
-                                  shape: BoxShape.circle,
-                                ),
-                                child: Icon(Icons.skip_next_rounded,
-                                    color: skipWarningColor(Theme.of(context).brightness), size: 26),
-                              ),
-                              title: Text(l10n.recurring_skipNextPayment, textAlign: TextAlign.center),
-                              content: Text(
-                                l10n.recurring_nextDate(DateFormat('d MMM yyyy').format(r.calcNextDate())),
-                                textAlign: TextAlign.center,
-                              ),
-                              actionsAlignment: MainAxisAlignment.center,
+                            builder: (ctx) => FintechDialog(
+                              icon: Icon(Icons.skip_next_rounded,
+                                  color: skipColor, size: 26),
+                              title: l10n.recurring_skipNextPayment,
+                              content: l10n.recurring_nextDate(
+                                  formatAppDate(r.calcNextDate())),
                               actions: [
-                                Row(
-                                  children: [
-                                    Expanded(
-                                      child: OutlinedButton(
-                                        style: OutlinedButton.styleFrom(
-                                          minimumSize: const Size.fromHeight(46),
-                                          side: BorderSide(
-                                              color: cs.outlineVariant.withValues(alpha: 0.6)),
-                                          shape: RoundedRectangleBorder(
-                                              borderRadius: BorderRadius.circular(14)),
-                                        ),
-                                        onPressed: () => Navigator.pop(ctx, false),
-                                        child: Text(l10n.recurring_cancel),
-                                      ),
-                                    ),
-                                    const SizedBox(width: 10),
-                                    Expanded(
-                                      child: FilledButton(
-                                        style: FilledButton.styleFrom(
-                                          backgroundColor: skipWarningColor(Theme.of(context).brightness),
-                                          foregroundColor: Colors.white,
-                                          minimumSize: const Size.fromHeight(46),
-                                          shape: RoundedRectangleBorder(
-                                              borderRadius: BorderRadius.circular(14)),
-                                        ),
-                                        onPressed: () => Navigator.pop(ctx, true),
-                                        child: Text(l10n.recurring_skip),
-                                      ),
-                                    ),
-                                  ],
+                                TextButton(
+                                  onPressed: () => Navigator.pop(ctx, false),
+                                  child: Text(l10n.recurring_cancel),
+                                ),
+                                FilledButton(
+                                  style: FilledButton.styleFrom(
+                                    backgroundColor: skipColor,
+                                    foregroundColor: onColorFor(skipColor),
+                                  ),
+                                  onPressed: () => Navigator.pop(ctx, true),
+                                  child: Text(l10n.recurring_skip),
                                 ),
                               ],
                             ),
@@ -681,7 +605,18 @@ class _RecurringDetailScreenState extends State<RecurringDetailScreen> {
                           if (ok == true && context.mounted) {
                             final res = await app.skipNextRecurring(r);
                             if (!context.mounted) return;
+                            final undoCb = res.undo == null
+                                ? null
+                                : () async {
+                                    await res.undo!();
+                                    if (mounted) await _loadHistory();
+                                  };
                             if (res.celebration != null) {
+                              showAppSnackbar(
+                                context,
+                                l10n.recurring_paymentSkipped,
+                                onUndo: undoCb,
+                              );
                               await InstallmentCompletedDialog.show(
                                   context, res.celebration!);
                               if (context.mounted) Navigator.pop(context);
@@ -690,12 +625,7 @@ class _RecurringDetailScreenState extends State<RecurringDetailScreen> {
                             showAppSnackbar(
                               context,
                               l10n.recurring_paymentSkipped,
-                              onUndo: res.undo == null
-                                  ? null
-                                  : () async {
-                                      await res.undo!();
-                                      await _loadHistory();
-                                    },
+                              onUndo: undoCb,
                             );
                             await _loadHistory();
                           }
@@ -750,12 +680,35 @@ class _RecurringDetailScreenState extends State<RecurringDetailScreen> {
                   for (int i = 0; i < _history!.length; i++)
                     _HistoryRow(
                       entry: _history![i],
-                      canUndoSkip: i == 0 && _history![i].action == 'skipped',
-                      onUndoSkip: () async {
-                        await app.undoSkippedRecurring(r, _history![i]);
-                        await _loadHistory();
-                        if (context.mounted) {
-                          showAppSnackbar(context, 'Skipped payment restored.');
+                      canUndo: i == 0 &&
+                          (_history![i].action == 'skipped' ||
+                              _history![i].action == 'paid'),
+                      onUndo: () async {
+                        final entry = _history![i];
+                        if (entry.action == 'paid') {
+                          final ok = await FintechDialog.show(
+                            context,
+                            icon: Icon(Icons.undo_rounded,
+                                color: cs.primary, size: 26),
+                            title: l10n.recurring_undoPaidTitle,
+                            content: l10n.recurring_undoPaidConfirm,
+                            cancelText: l10n.recurring_cancel,
+                            confirmText: l10n.common_undo,
+                          );
+                          if (ok != true || !context.mounted) return;
+                          await app.undoPaidRecurring(r, entry);
+                          await _loadHistory();
+                          if (context.mounted) {
+                            showAppSnackbar(
+                                context, l10n.recurring_paidRestored);
+                          }
+                        } else {
+                          await app.undoSkippedRecurring(r, entry);
+                          await _loadHistory();
+                          if (context.mounted) {
+                            showAppSnackbar(
+                                context, l10n.recurring_skippedRestored);
+                          }
                         }
                       },
                     ),
@@ -777,6 +730,7 @@ class _UpcomingRow extends StatelessWidget {
   final String Function(double) fmt;
   final bool isFirst;
   final VoidCallback onPay;
+  final VoidCallback onPayCustom;
   final VoidCallback onSkip;
 
   const _UpcomingRow({
@@ -786,6 +740,7 @@ class _UpcomingRow extends StatelessWidget {
     required this.fmt,
     required this.isFirst,
     required this.onPay,
+    required this.onPayCustom,
     required this.onSkip,
   });
 
@@ -875,28 +830,13 @@ class _UpcomingRow extends StatelessWidget {
                           ),
                           if (isFirst) ...[
                             const SizedBox(width: 6),
-                            Container(
-                              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                              decoration: BoxDecoration(
-                                color: overdue
-                                    ? kDangerColor.withValues(alpha: 0.12)
-                                    : kSuccessColor.withValues(alpha: 0.12),
-                                borderRadius: BorderRadius.circular(6),
-                              ),
-                              child: Text(
-                                overdue
-                                    ? l10n.recurring_overdue
-                                    : (days == 0
-                                        ? l10n.recurring_dueToday
-                                        : l10n.recurring_dueInDays(days.toString())),
-                                style: TextStyle(
-                                  fontSize: 9,
-                                  fontWeight: FontWeight.w800,
-                                  color: overdue
-                                      ? kDangerColor
-                                      : kSuccessColor,
-                                ),
-                              ),
+                            StatusBadge(
+                              label: overdue
+                                  ? l10n.recurring_overdue
+                                  : (days == 0
+                                      ? l10n.recurring_dueToday
+                                      : l10n.recurring_dueInDays(days.toString())),
+                              color: overdue ? kDangerColor : kSuccessColor,
                             ),
                           ],
                         ],
@@ -940,9 +880,6 @@ class _UpcomingRow extends StatelessWidget {
                       side: BorderSide(
                         color: skipWarningColor(Theme.of(context).brightness).withValues(alpha: 0.5),
                       ),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(10),
-                      ),
                     ),
                     icon: Icon(Icons.skip_next_rounded, size: 16, color: skipWarningColor(Theme.of(context).brightness)),
                     label: Text(
@@ -962,9 +899,6 @@ class _UpcomingRow extends StatelessWidget {
                       minimumSize: const Size(0, 34),
                       backgroundColor: cs.primary,
                       foregroundColor: cs.onPrimary,
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(10),
-                      ),
                     ),
                     icon: const Icon(Icons.check_circle_outline_rounded, size: 16),
                     label: Text(
@@ -975,6 +909,7 @@ class _UpcomingRow extends StatelessWidget {
                       ),
                     ),
                     onPressed: onPay,
+                    onLongPress: onPayCustom,
                   ),
                 ],
               ),
@@ -990,12 +925,12 @@ class _UpcomingRow extends StatelessWidget {
 // Encapsulates UI state and rendering logic for _HistoryRow.
 class _HistoryRow extends StatelessWidget {
   final RecurringHistoryEntry entry;
-  final bool canUndoSkip;
-  final VoidCallback? onUndoSkip;
+  final bool canUndo;
+  final VoidCallback? onUndo;
   const _HistoryRow({
     required this.entry,
-    this.canUndoSkip = false,
-    this.onUndoSkip,
+    this.canUndo = false,
+    this.onUndo,
   });
 
   @override
@@ -1046,16 +981,17 @@ class _HistoryRow extends StatelessWidget {
         trailing: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            if (canUndoSkip && onUndoSkip != null)
+            if (canUndo && onUndo != null)
               TextButton(
                 style: TextButton.styleFrom(
                   visualDensity: VisualDensity.compact,
                   padding: const EdgeInsets.symmetric(horizontal: 8),
                 ),
-                onPressed: onUndoSkip,
-                child: const Text(
-                  'Undo',
-                  style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700),
+                onPressed: onUndo,
+                child: Text(
+                  l10n.common_undo,
+                  style: const TextStyle(
+                      fontSize: 12, fontWeight: FontWeight.w700),
                 ),
               ),
             Text(

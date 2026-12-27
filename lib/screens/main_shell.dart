@@ -66,78 +66,86 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
   }
 
   void _handleNotificationPayload(String payload) {
-    if (!mounted) return;
-    final app = context.read<AppProvider>();
-    final sep = payload.indexOf(':');
-    if (sep == -1) return;
-    final kind = payload.substring(0, sep);
-    final id = payload.substring(sep + 1);
-    String fmt(double v) => formatAmount(v, app.settings.currency);
+    AppLockGate.runWhenUnlocked(() {
+      if (!mounted) return;
+      final app = context.read<AppProvider>();
+      final sep = payload.indexOf(':');
+      if (sep == -1) return;
+      final kind = payload.substring(0, sep);
+      final id = payload.substring(sep + 1);
+      String fmt(double v) => formatAmount(v, app.settings.currency);
 
-    switch (kind) {
-      case 'recurring':
-        final r = app.recurring.where((x) => x.id == id).firstOrNull;
-        if (r != null) {
-          Navigator.push(
-            context,
-            ExpensyRoute(builder: (_) => RecurringDetailScreen(recurring: r, fmt: fmt)),
-          );
-        }
-        break;
-      case 'credit':
-        final acc = app.accountById(id);
-        if (acc != null) {
-          app.accountsTabNotifier.value = 1;
-          setState(() => _index = 3);
-          showModalBottomSheet(
-            context: context,
-            isScrollControlled: true,
-            builder: (_) => CreditCardSettlementSheet(cardAccount: acc),
-          );
-        }
-        break;
-      case 'loan':
-        final l = app.loans.where((x) => x.id == id).firstOrNull;
-        if (l != null) {
-          Navigator.push(
-            context,
-            ExpensyRoute(builder: (_) => LoanDetailScreen(loan: l)),
-          );
-        }
-        break;
-      case 'cert':
-        final c = app.certificates.where((x) => x.id == id).firstOrNull;
-        if (c != null) {
-          Navigator.push(
-            context,
-            ExpensyRoute(builder: (_) => CertificateDetailScreen(certificate: c)),
-          );
-        }
-        break;
-      case 'lended':
-        final entry = app.lended.where((x) => x.id == id).firstOrNull;
-        final person =
-            entry != null ? app.personById(entry.personId) : null;
-        if (person != null) {
-          Navigator.push(
-            context,
-            ExpensyRoute(builder: (_) => LendedPersonScreen(person: person)),
-          );
-        }
-        break;
-      case 'invoice':
-        final inv = app.invoices.where((x) => x.id == id).firstOrNull;
-        if (inv != null) {
-          Navigator.push(
-            context,
-            ExpensyRoute(builder: (_) => InvoiceDetailScreen(invoice: inv)),
-          );
-        }
-        break;
-    }
+      switch (kind) {
+        case 'recurring':
+          final r = app.recurring.where((x) => x.id == id).firstOrNull;
+          if (r != null) {
+            Navigator.push(
+              context,
+              ExpensyRoute(
+                builder: (_) => RecurringDetailScreen(recurring: r, fmt: fmt),
+              ),
+            );
+          }
+          break;
+        case 'credit':
+          final acc = app.accountById(id);
+          if (acc != null) {
+            app.accountsTabNotifier.value = 1;
+            app.tabIndexNotifier.value = 3;
+            setState(() => _index = 3);
+            showModalBottomSheet(
+              context: context,
+              isScrollControlled: true,
+              builder: (_) => CreditCardSettlementSheet(cardAccount: acc),
+            );
+          }
+          break;
+        case 'loan':
+          final l = app.loans.where((x) => x.id == id).firstOrNull;
+          if (l != null) {
+            Navigator.push(
+              context,
+              ExpensyRoute(builder: (_) => LoanDetailScreen(loan: l)),
+            );
+          }
+          break;
+        case 'cert':
+          final c = app.certificates.where((x) => x.id == id).firstOrNull;
+          if (c != null) {
+            Navigator.push(
+              context,
+              ExpensyRoute(
+                builder: (_) => CertificateDetailScreen(certificate: c),
+              ),
+            );
+          }
+          break;
+        case 'lended':
+          final entry = app.lended.where((x) => x.id == id).firstOrNull;
+          final person =
+              entry != null ? app.personById(entry.personId) : null;
+          if (person != null) {
+            Navigator.push(
+              context,
+              ExpensyRoute(builder: (_) => LendedPersonScreen(person: person)),
+            );
+          }
+          break;
+        case 'invoice':
+          final inv = app.invoices.where((x) => x.id == id).firstOrNull;
+          if (inv != null) {
+            Navigator.push(
+              context,
+              ExpensyRoute(builder: (_) => InvoiceDetailScreen(invoice: inv)),
+            );
+          }
+          break;
+      }
+    });
   }
 
   bool _showingCelebration = false;
+  DateTime? _lastResumedCatchUp;
 
   @override
   // Helper method `didChangeAppLifecycleState`: handles user action or computes derived UI state.
@@ -147,9 +155,15 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
       app.startAutoPayTimer();
       app.checkAndProcessAutoPay();
       app.checkAndProcessCertificates();
-      app.recordNetWorthSnapshot();
-      app.runAutoBackupCatchUp();
-    } else if (state == AppLifecycleState.paused || state == AppLifecycleState.detached) {
+      final now = DateTime.now();
+      if (_lastResumedCatchUp == null ||
+          now.difference(_lastResumedCatchUp!) >= const Duration(seconds: 30)) {
+        _lastResumedCatchUp = now;
+        app.recordNetWorthSnapshot();
+        app.runAutoBackupCatchUp();
+      }
+    } else if (state == AppLifecycleState.paused ||
+        state == AppLifecycleState.detached) {
       app.pauseAutoPayTimer();
     }
   }
@@ -172,6 +186,7 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
   @override
   // Disposes controllers and listeners to prevent memory leaks.
   void dispose() {
+    NotificationBootstrap.onNotificationTap = null;
     WidgetsBinding.instance.removeObserver(this);
     try {
       final app = context.read<AppProvider>();
@@ -207,31 +222,14 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
     }
   }
 
-  // Helper method `_getTabColor`: handles user action or computes derived UI state.
-  static Color _getTabColor(int index, bool isDark) {
-    switch (index) {
-      case 0: // Home
-        return isDark ? const Color(0xFF64B5F6) : const Color(0xFF1972E8);
-      case 1: // Transactions
-        return isDark ? const Color(0xFF81C784) : kSuccessColor;
-      case 2: // Recurring
-        return isDark ? const Color(0xFFBA68C8) : const Color(0xFF8E24AA);
-      case 3: // Accounts
-        return isDark ? const Color(0xFFFFB74D) : const Color(0xFFF57C00);
-      case 4: // Budgets
-        return isDark ? const Color(0xFFF06292) : const Color(0xFFD81B60);
-      case 5: // More
-        return isDark ? const Color(0xFF4DB6AC) : kCertificateColor;
-      default:
-        return isDark ? const Color(0xFF64B5F6) : const Color(0xFF1972E8);
-    }
-  }
-
   @override
   // Builds the widget subtree using theme-adaptive colors and localization.
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
-    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final brightness = Theme.of(context).brightness;
+    final isDark = brightness == Brightness.dark;
+    final cs = Theme.of(context).colorScheme;
+    final amoled = isAmoledSurface(cs);
 
     final overlayStyle = SystemUiOverlayStyle(
       statusBarColor: Colors.transparent,
@@ -241,8 +239,7 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
       systemNavigationBarIconBrightness: isDark ? Brightness.light : Brightness.dark,
     );
 
-    return AppLockGate(
-      child: AnnotatedRegion<SystemUiOverlayStyle>(
+    return AnnotatedRegion<SystemUiOverlayStyle>(
       value: overlayStyle,
       child: PopScope(
         canPop: _index == 0,
@@ -258,20 +255,16 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
         child: Scaffold(
           extendBody: true,
           body: FadeIndexedStack(index: _index, children: _screens),
-        bottomNavigationBar: NavBarFrame(
-              child: Container(
+          bottomNavigationBar: NavBarFrame(
+            child: Container(
               decoration: BoxDecoration(
-                color: isAmoledSurface(Theme.of(context).colorScheme)
-                    ? Colors.black
-                    : null,
+                color: amoled ? Colors.black : null,
                 borderRadius: BorderRadius.circular(22),
                 border: Border.fromBorderSide(
-                  isAmoledSurface(Theme.of(context).colorScheme)
-                      ? popupBorderSide(Theme.of(context).colorScheme)
+                  amoled
+                      ? popupBorderSide(cs)
                       : BorderSide(
-                          color: isDark
-                              ? Colors.white.withValues(alpha: 0.12)
-                              : Colors.black.withValues(alpha: 0.08),
+                          color: hairlineBorderColor(cs),
                           width: 1.2,
                         ),
                 ),
@@ -299,7 +292,9 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
                     child: NavigationBarTheme(
                       data: NavigationBarThemeData(
                         height: 64,
-                        indicatorColor: _getTabColor(_index, isDark)
+                        backgroundColor: amoled ? Colors.transparent : null,
+                        surfaceTintColor: Colors.transparent,
+                        indicatorColor: tabAccentColor(_index, brightness)
                             .withValues(alpha: isDark ? 0.22 : 0.16),
                         indicatorShape: const RoundedSquareBorder(
                           borderRadius: 14,
@@ -311,94 +306,102 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
                         }),
                       ),
                       child: NavigationBar(
-                    labelBehavior: NavigationDestinationLabelBehavior.alwaysHide,
-                    selectedIndex: _index,
-                    animationDuration: const Duration(milliseconds: 120),
-                    onDestinationSelected: (i) {
-                      AppHaptics.tap(context, HapticStrength.selection);
-                      final app = context.read<AppProvider>();
-                      setState(() {
-                        _index = i;
-                        app.tabIndexNotifier.value = i;
-                      });
-                    },
-                    destinations: [
-                      NavigationDestination(
-                        icon: Icon(
-                          Icons.home_outlined,
-                          color: _getTabColor(0, isDark).withValues(alpha: 0.6),
-                        ),
-                        selectedIcon: Icon(
-                          Icons.home,
-                          color: _getTabColor(0, isDark),
-                        ),
-                        label: l10n.main_home,
+                        backgroundColor: amoled ? Colors.transparent : null,
+                        surfaceTintColor: Colors.transparent,
+                        elevation: 0,
+                        labelBehavior: NavigationDestinationLabelBehavior.alwaysHide,
+                        selectedIndex: _index,
+                        animationDuration: const Duration(milliseconds: 120),
+                        onDestinationSelected: (i) {
+                          AppHaptics.tap(context, HapticStrength.selection);
+                          final app = context.read<AppProvider>();
+                          setState(() {
+                            _index = i;
+                            app.tabIndexNotifier.value = i;
+                          });
+                        },
+                        destinations: [
+                          NavigationDestination(
+                            icon: Icon(
+                              Icons.home_outlined,
+                              color: tabAccentColor(0, brightness)
+                                  .withValues(alpha: 0.6),
+                            ),
+                            selectedIcon: Icon(
+                              Icons.home,
+                              color: tabAccentColor(0, brightness),
+                            ),
+                            label: l10n.main_home,
+                          ),
+                          NavigationDestination(
+                            icon: Icon(
+                              Icons.receipt_long_outlined,
+                              color: tabAccentColor(1, brightness)
+                                  .withValues(alpha: 0.6),
+                            ),
+                            selectedIcon: Icon(
+                              Icons.receipt_long,
+                              color: tabAccentColor(1, brightness),
+                            ),
+                            label: l10n.main_transactions,
+                          ),
+                          NavigationDestination(
+                            icon: Icon(
+                              Icons.repeat_rounded,
+                              color: tabAccentColor(2, brightness)
+                                  .withValues(alpha: 0.6),
+                            ),
+                            selectedIcon: Icon(
+                              Icons.repeat_rounded,
+                              color: tabAccentColor(2, brightness),
+                            ),
+                            label: l10n.main_recurring,
+                          ),
+                          NavigationDestination(
+                            icon: Icon(
+                              Icons.account_balance_wallet_outlined,
+                              color: tabAccentColor(3, brightness)
+                                  .withValues(alpha: 0.6),
+                            ),
+                            selectedIcon: Icon(
+                              Icons.account_balance_wallet,
+                              color: tabAccentColor(3, brightness),
+                            ),
+                            label: l10n.main_accounts,
+                          ),
+                          NavigationDestination(
+                            icon: Icon(
+                              Icons.pie_chart_outline_rounded,
+                              color: tabAccentColor(4, brightness)
+                                  .withValues(alpha: 0.6),
+                            ),
+                            selectedIcon: Icon(
+                              Icons.pie_chart_rounded,
+                              color: tabAccentColor(4, brightness),
+                            ),
+                            label: l10n.main_budgets,
+                          ),
+                          NavigationDestination(
+                            icon: Icon(
+                              Icons.more_horiz_outlined,
+                              color: tabAccentColor(5, brightness)
+                                  .withValues(alpha: 0.6),
+                            ),
+                            selectedIcon: Icon(
+                              Icons.more_horiz,
+                              color: tabAccentColor(5, brightness),
+                            ),
+                            label: l10n.main_more,
+                          ),
+                        ],
                       ),
-                      NavigationDestination(
-                        icon: Icon(
-                          Icons.receipt_long_outlined,
-                          color: _getTabColor(1, isDark).withValues(alpha: 0.6),
-                        ),
-                        selectedIcon: Icon(
-                          Icons.receipt_long,
-                          color: _getTabColor(1, isDark),
-                        ),
-                        label: l10n.main_transactions,
-                      ),
-                      NavigationDestination(
-                        icon: Icon(
-                          Icons.repeat_rounded,
-                          color: _getTabColor(2, isDark).withValues(alpha: 0.6),
-                        ),
-                        selectedIcon: Icon(
-                          Icons.repeat_rounded,
-                          color: _getTabColor(2, isDark),
-                        ),
-                        label: l10n.main_recurring,
-                      ),
-                      NavigationDestination(
-                        icon: Icon(
-                          Icons.account_balance_wallet_outlined,
-                          color: _getTabColor(3, isDark).withValues(alpha: 0.6),
-                        ),
-                        selectedIcon: Icon(
-                          Icons.account_balance_wallet,
-                          color: _getTabColor(3, isDark),
-                        ),
-                        label: l10n.main_accounts,
-                      ),
-                      NavigationDestination(
-                        icon: Icon(
-                          Icons.pie_chart_outline_rounded,
-                          color: _getTabColor(4, isDark).withValues(alpha: 0.6),
-                        ),
-                        selectedIcon: Icon(
-                          Icons.pie_chart_rounded,
-                          color: _getTabColor(4, isDark),
-                        ),
-                        label: l10n.main_budgets,
-                      ),
-                      NavigationDestination(
-                        icon: Icon(
-                          Icons.more_horiz_outlined,
-                          color: _getTabColor(5, isDark).withValues(alpha: 0.6),
-                        ),
-                        selectedIcon: Icon(
-                          Icons.more_horiz,
-                          color: _getTabColor(5, isDark),
-                        ),
-                        label: l10n.main_more,
-                      ),
-                    ],
+                    ),
                   ),
                 ),
               ),
             ),
           ),
         ),
-      ),
-      ),
-      ),
       ),
     );
   }

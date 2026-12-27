@@ -6,6 +6,7 @@ import '../l10n/app_localizations.dart';
 import '../providers/app_provider.dart';
 import '../theme/app_theme.dart';
 import '../utils/haptics.dart';
+import '../widgets/fintech_components.dart';
 import '../widgets/shared_widgets.dart';
 import 'add_transaction_screen.dart';
 import '../widgets/split_transaction_sheet.dart';
@@ -64,13 +65,21 @@ class _FinancialCalendarScreenState extends State<FinancialCalendarScreen> {
     final l10n = AppLocalizations.of(context)!;
     final app = context.watch<AppProvider>();
     final cs = Theme.of(context).colorScheme;
-    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final brightness = Theme.of(context).brightness;
+    final isDark = brightness == Brightness.dark;
+    final okColor = successColor(brightness);
+    final errColor = dangerColor(brightness);
+    final warnColor = warningColor(brightness);
+    final assetCol = assetsColor(brightness);
     final cur = app.settings.currency;
+    final hide = app.settings.hideBalance;
     final now = DateTime.now();
 
-    final totalSpentMonth = app.monthTotalExpense(_selectedMonth);
-    final totalIncomeMonth = app.monthTotalIncome(_selectedMonth);
-    final zeroSpendDays = app.zeroSpendDaysCount(_selectedMonth, now);
+    // Single-pass memoized month data (cuts ~67 full scans -> 1!)
+    final monthData = app.calendarMonthData(_selectedMonth);
+    final totalSpentMonth = monthData.totalExpense;
+    final totalIncomeMonth = monthData.totalIncome;
+    final zeroSpendDays = monthData.zeroSpendDays(now);
 
     final daysInMonth = DateTime(_selectedMonth.year, _selectedMonth.month + 1, 0).day;
     final isCurrentMonth =
@@ -93,13 +102,15 @@ class _FinancialCalendarScreenState extends State<FinancialCalendarScreen> {
       (i) => DateFormat.E(localeName).format(weekdayBase.add(Duration(days: i))),
     );
 
-    // Selected day calculations
-    final selectedDayExpense = app.dayExpense(_selectedDay);
-    final selectedDayIncome = app.dayIncome(_selectedDay);
+    // Selected day calculations (reuse monthData for expense/income)
+    final selectedDayExpense = monthData.dayExpenses[_selectedDay.day] ?? 0.0;
+    final selectedDayIncome = monthData.dayIncomes[_selectedDay.day] ?? 0.0;
     final selectedDayTxs = app.transactionsForDay(_selectedDay);
     final selectedDayRecurring = app.recurringDueOnDay(_selectedDay);
     final selectedDayLoans = app.loansDueOnDay(_selectedDay);
     final selectedDayLended = app.lendedDueOnDay(_selectedDay);
+    final selectedDayCertificates = app.certificatesDueOnDay(_selectedDay);
+    final selectedDayCards = app.creditCardsDueOnDay(_selectedDay);
 
     final isSelectedDayPastOrToday = !_selectedDay.isAfter(DateTime(now.year, now.month, now.day));
     final isZeroSpendDay = isSelectedDayPastOrToday && selectedDayExpense <= 0.001;
@@ -121,34 +132,11 @@ class _FinancialCalendarScreenState extends State<FinancialCalendarScreen> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            // ── Month Navigation Header ──────────────────────────────────────
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-              decoration: BoxDecoration(
-                color: cs.surfaceContainer.withValues(alpha: isDark ? 0.35 : 0.55),
-                borderRadius: BorderRadius.circular(16),
-                border: Border.all(
-                  color: hairlineBorderColor(cs),
-                ),
-              ),
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  IconButton(
-                    icon: const Icon(Icons.chevron_left_rounded),
-                    onPressed: _prevMonth,
-                  ),
-                  Text(
-                    DateFormat.yMMMM(Localizations.localeOf(context).toString())
-                        .format(_selectedMonth),
-                    style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800),
-                  ),
-                  IconButton(
-                    icon: const Icon(Icons.chevron_right_rounded),
-                    onPressed: _nextMonth,
-                  ),
-                ],
-              ),
+            // ── Month Navigation Header (RTL-safe) ───────────────────────────
+            PeriodNavigatorBar(
+              label: DateFormat.yMMMM(localeName).format(_selectedMonth),
+              onPrevious: _prevMonth,
+              onNext: _nextMonth,
             ),
             const SizedBox(height: 12),
 
@@ -158,8 +146,8 @@ class _FinancialCalendarScreenState extends State<FinancialCalendarScreen> {
                 Expanded(
                   child: _SummaryPill(
                     label: l10n.home_expenses,
-                    amount: formatAmount(totalSpentMonth, cur),
-                    color: kDangerColor,
+                    amount: formatAmountMasked(totalSpentMonth, cur, hide),
+                    color: errColor,
                     icon: Icons.arrow_upward_rounded,
                   ),
                 ),
@@ -167,8 +155,8 @@ class _FinancialCalendarScreenState extends State<FinancialCalendarScreen> {
                 Expanded(
                   child: _SummaryPill(
                     label: l10n.home_income,
-                    amount: formatAmount(totalIncomeMonth, cur),
-                    color: kSuccessColor,
+                    amount: formatAmountMasked(totalIncomeMonth, cur, hide),
+                    color: okColor,
                     icon: Icons.arrow_downward_rounded,
                   ),
                 ),
@@ -242,10 +230,12 @@ class _FinancialCalendarScreenState extends State<FinancialCalendarScreen> {
                             cellDate.day == now.day;
                         final isPastOrToday = !cellDate.isAfter(DateTime(now.year, now.month, now.day));
 
-                        final expense = app.dayExpense(cellDate);
+                        final expense = monthData.dayExpenses[dayNumber] ?? 0.0;
                         final hasBills = app.recurringDueOnDay(cellDate).isNotEmpty;
                         final hasLoans = app.loansDueOnDay(cellDate).isNotEmpty;
                         final hasLended = app.lendedDueOnDay(cellDate).isNotEmpty;
+                        final hasCerts = app.certificatesDueOnDay(cellDate).isNotEmpty;
+                        final hasCards = app.creditCardsDueOnDay(cellDate).isNotEmpty;
 
                         // Density tint
                         Color cellBg = Colors.transparent;
@@ -256,9 +246,9 @@ class _FinancialCalendarScreenState extends State<FinancialCalendarScreen> {
 
                         if (isPastOrToday) {
                           if (expense <= 0.001) {
-                            cellBg = kSuccessColor.withValues(alpha: isDark ? 0.2 : 0.1);
+                            cellBg = okColor.withValues(alpha: isDark ? 0.2 : 0.1);
                           } else if (expense > (avgDailyExpense * 1.5) && avgDailyExpense > 0) {
-                            cellBg = kDangerColor.withValues(alpha: isDark ? 0.25 : 0.15);
+                            cellBg = errColor.withValues(alpha: isDark ? 0.25 : 0.15);
                           } else {
                             cellBg = cs.surfaceContainerHighest.withValues(alpha: isDark ? 0.35 : 0.45);
                           }
@@ -296,17 +286,17 @@ class _FinancialCalendarScreenState extends State<FinancialCalendarScreen> {
                                   ),
                                 ),
                                 if (isPastOrToday && expense <= 0.001) ...[
-                                  const Icon(Icons.star_rounded, size: 9, color: kSuccessColor),
+                                  Icon(Icons.star_rounded, size: 9, color: okColor),
                                 ] else if (isPastOrToday && expense > 0) ...[
                                   Text(
-                                    formatAmount(expense, cur),
+                                    hide ? '•••' : formatAmount(expense, cur),
                                     maxLines: 1,
                                     overflow: TextOverflow.ellipsis,
                                     style: TextStyle(
                                       fontSize: 8.5,
                                       fontWeight: FontWeight.w700,
                                       color: expense > (avgDailyExpense * 1.5)
-                                          ? kDangerColor
+                                          ? errColor
                                           : cs.onSurface.withValues(alpha: 0.65),
                                     ),
                                   ),
@@ -320,8 +310,8 @@ class _FinancialCalendarScreenState extends State<FinancialCalendarScreen> {
                                           margin: const EdgeInsets.symmetric(horizontal: 1),
                                           width: 4,
                                           height: 4,
-                                          decoration: const BoxDecoration(
-                                            color: kAssetsColor,
+                                          decoration: BoxDecoration(
+                                            color: assetCol,
                                             shape: BoxShape.circle,
                                           ),
                                         ),
@@ -330,8 +320,8 @@ class _FinancialCalendarScreenState extends State<FinancialCalendarScreen> {
                                           margin: const EdgeInsets.symmetric(horizontal: 1),
                                           width: 4,
                                           height: 4,
-                                          decoration: const BoxDecoration(
-                                            color: kWarningColor,
+                                          decoration: BoxDecoration(
+                                            color: warnColor,
                                             shape: BoxShape.circle,
                                           ),
                                         ),
@@ -342,6 +332,26 @@ class _FinancialCalendarScreenState extends State<FinancialCalendarScreen> {
                                           height: 4,
                                           decoration: const BoxDecoration(
                                             color: kCertificateColor,
+                                            shape: BoxShape.circle,
+                                          ),
+                                        ),
+                                      if (hasCerts)
+                                        Container(
+                                          margin: const EdgeInsets.symmetric(horizontal: 1),
+                                          width: 4,
+                                          height: 4,
+                                          decoration: BoxDecoration(
+                                            color: okColor,
+                                            shape: BoxShape.circle,
+                                          ),
+                                        ),
+                                      if (hasCards)
+                                        Container(
+                                          margin: const EdgeInsets.symmetric(horizontal: 1),
+                                          width: 4,
+                                          height: 4,
+                                          decoration: BoxDecoration(
+                                            color: errColor,
                                             shape: BoxShape.circle,
                                           ),
                                         ),
@@ -379,7 +389,7 @@ class _FinancialCalendarScreenState extends State<FinancialCalendarScreen> {
                       children: [
                         Expanded(
                           child: Text(
-                            DateFormat.yMMMMEEEEd(Localizations.localeOf(context).toString())
+                            DateFormat.yMMMMEEEEd(localeName)
                                 .format(_selectedDay),
                             style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 14),
                           ),
@@ -392,6 +402,24 @@ class _FinancialCalendarScreenState extends State<FinancialCalendarScreen> {
                             color: cs.onSurface.withValues(alpha: 0.5),
                           ),
                         ),
+                        const SizedBox(width: 6),
+                        IconButton(
+                          visualDensity: VisualDensity.compact,
+                          tooltip: l10n.add_transaction_addTransaction,
+                          icon: Icon(Icons.add_circle_outline_rounded,
+                              color: cs.primary, size: 22),
+                          onPressed: () {
+                            AppHaptics.tap(context, HapticStrength.light);
+                            Navigator.push(
+                              context,
+                              ExpensySlideUpRoute(
+                                builder: (_) => AddTransactionScreen(
+                                  initialDate: _selectedDay,
+                                ),
+                              ),
+                            );
+                          },
+                        ),
                       ],
                     ),
                     const SizedBox(height: 8),
@@ -400,13 +428,13 @@ class _FinancialCalendarScreenState extends State<FinancialCalendarScreen> {
                     Row(
                       children: [
                         Text(
-                          '${l10n.home_expenses}: ${formatAmount(selectedDayExpense, cur)}',
-                          style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: kDangerColor),
+                          '${l10n.home_expenses}: ${formatAmountMasked(selectedDayExpense, cur, hide)}',
+                          style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: errColor),
                         ),
                         const SizedBox(width: 12),
                         Text(
-                          '${l10n.home_income}: ${formatAmount(selectedDayIncome, cur)}',
-                          style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: kSuccessColor),
+                          '${l10n.home_income}: ${formatAmountMasked(selectedDayIncome, cur, hide)}',
+                          style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: okColor),
                         ),
                       ],
                     ),
@@ -419,15 +447,15 @@ class _FinancialCalendarScreenState extends State<FinancialCalendarScreen> {
                         margin: const EdgeInsets.only(bottom: 12),
                         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
                         decoration: BoxDecoration(
-                          color: kSuccessColor.withValues(alpha: isDark ? 0.2 : 0.1),
+                          color: okColor.withValues(alpha: isDark ? 0.2 : 0.1),
                           borderRadius: BorderRadius.circular(12),
                           border: Border.all(
-                            color: kSuccessColor.withValues(alpha: 0.3),
+                            color: okColor.withValues(alpha: 0.3),
                           ),
                         ),
                         child: Row(
                           children: [
-                            const Icon(Icons.celebration_rounded, color: kSuccessColor, size: 22),
+                            Icon(Icons.celebration_rounded, color: okColor, size: 22),
                             const SizedBox(width: 10),
                             Expanded(
                               child: Column(
@@ -435,10 +463,10 @@ class _FinancialCalendarScreenState extends State<FinancialCalendarScreen> {
                                 children: [
                                   Text(
                                     l10n.calendar_zeroSpendDayTitle,
-                                    style: const TextStyle(
+                                    style: TextStyle(
                                       fontWeight: FontWeight.w800,
                                       fontSize: 13,
-                                      color: kSuccessColor,
+                                      color: okColor,
                                     ),
                                   ),
                                   Text(
@@ -460,7 +488,7 @@ class _FinancialCalendarScreenState extends State<FinancialCalendarScreen> {
                     if (selectedDayRecurring.isNotEmpty) ...[
                       Text(
                         l10n.calendar_billsDue,
-                        style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: kAssetsColor),
+                        style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: assetCol),
                       ),
                       const SizedBox(height: 6),
                       ...selectedDayRecurring.map((r) {
@@ -469,19 +497,19 @@ class _FinancialCalendarScreenState extends State<FinancialCalendarScreen> {
                             ? app.accountById(r.toAccountId!)
                             : null;
                         final rCur = rAcc?.currency ?? cur;
+                        final avatarBg = r.isTransfer ? cs.primary : assetCol;
                         return ListTile(
                           dense: true,
                           contentPadding: EdgeInsets.zero,
                           leading: CircleAvatar(
                             radius: 14,
-                            backgroundColor:
-                                r.isTransfer ? cs.primary : kAssetsColor,
+                            backgroundColor: avatarBg,
                             child: Icon(
                               r.isTransfer
                                   ? Icons.swap_horiz_rounded
                                   : Icons.repeat_rounded,
                               size: 14,
-                              color: Colors.white,
+                              color: onColorFor(avatarBg),
                             ),
                           ),
                           title: Text(r.name,
@@ -497,7 +525,7 @@ class _FinancialCalendarScreenState extends State<FinancialCalendarScreen> {
                                   ),
                                 )
                               : null,
-                          trailing: Text(formatAmount(r.amount, rCur),
+                          trailing: Text(formatAmountMasked(r.amount, rCur, hide),
                               style: const TextStyle(
                                   fontWeight: FontWeight.w800, fontSize: 13)),
                         );
@@ -505,23 +533,113 @@ class _FinancialCalendarScreenState extends State<FinancialCalendarScreen> {
                       const SizedBox(height: 10),
                     ],
 
+                    // Certificates Payouts / Maturities Due
+                    if (selectedDayCertificates.isNotEmpty) ...[
+                      Text(
+                        l10n.certificates_title,
+                        style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: okColor),
+                      ),
+                      const SizedBox(height: 6),
+                      ...selectedDayCertificates.map((c) {
+                        final isMaturity = c.endDate.year == _selectedDay.year &&
+                            c.endDate.month == _selectedDay.month &&
+                            c.endDate.day == _selectedDay.day;
+                        final displayAmt = isMaturity
+                            ? c.amount + c.periodicPayout
+                            : c.periodicPayout;
+                        return ListTile(
+                          dense: true,
+                          contentPadding: EdgeInsets.zero,
+                          leading: CircleAvatar(
+                            radius: 14,
+                            backgroundColor: kCertificateColor,
+                            child: Icon(
+                              isMaturity
+                                  ? Icons.event_available_rounded
+                                  : Icons.workspace_premium_outlined,
+                              size: 14,
+                              color: onColorFor(kCertificateColor),
+                            ),
+                          ),
+                          title: Text(c.name,
+                              style: const TextStyle(
+                                  fontWeight: FontWeight.w700, fontSize: 13)),
+                          subtitle: Text(
+                            isMaturity
+                                ? l10n.calendar_certMaturity
+                                : l10n.calendar_certPayout,
+                            style: TextStyle(
+                                fontSize: 11,
+                                color: cs.onSurface.withValues(alpha: 0.6)),
+                          ),
+                          trailing: Text(
+                            formatAmountMasked(displayAmt, c.currency, hide, showSign: true),
+                            style: TextStyle(
+                                fontWeight: FontWeight.w800,
+                                fontSize: 13,
+                                color: okColor),
+                          ),
+                        );
+                      }),
+                      const SizedBox(height: 10),
+                    ],
+
+                    // Credit Card Due Dates
+                    if (selectedDayCards.isNotEmpty) ...[
+                      Text(
+                        l10n.calendar_creditCardsDue,
+                        style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: errColor),
+                      ),
+                      const SizedBox(height: 6),
+                      ...selectedDayCards.map((entry) => ListTile(
+                            dense: true,
+                            contentPadding: EdgeInsets.zero,
+                            leading: CircleAvatar(
+                              radius: 14,
+                              backgroundColor: errColor,
+                              child: Icon(
+                                Icons.credit_card_rounded,
+                                size: 14,
+                                color: onColorFor(errColor),
+                              ),
+                            ),
+                            title: Text(entry.account.name,
+                                style: const TextStyle(
+                                    fontWeight: FontWeight.w700, fontSize: 13)),
+                            trailing: Text(
+                              formatAmountMasked(
+                                  entry.statement.statementBalance > 0
+                                      ? entry.statement.statementBalance
+                                      : entry.statement.totalOutstandingDebt,
+                                  entry.account.currency,
+                                  hide),
+                              style: TextStyle(
+                                  fontWeight: FontWeight.w800,
+                                  fontSize: 13,
+                                  color: errColor),
+                            ),
+                          )),
+                      const SizedBox(height: 10),
+                    ],
+
                     // Loans Due
                     if (selectedDayLoans.isNotEmpty) ...[
                       Text(
                         l10n.calendar_loansDue,
-                        style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: kWarningColor),
+                        style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: warnColor),
                       ),
                       const SizedBox(height: 6),
                       ...selectedDayLoans.map((l) => ListTile(
                             dense: true,
                             contentPadding: EdgeInsets.zero,
-                            leading: const CircleAvatar(
+                            leading: CircleAvatar(
                               radius: 14,
-                              backgroundColor: kWarningColor,
-                              child: Icon(Icons.account_balance_outlined, size: 14, color: Colors.white),
+                              backgroundColor: warnColor,
+                              child: Icon(Icons.account_balance_outlined,
+                                  size: 14, color: onColorFor(warnColor)),
                             ),
                             title: Text(l.name, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13)),
-                            trailing: Text(formatAmount(l.monthlyPayment, l.currency), style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 13)),
+                            trailing: Text(formatAmountMasked(l.monthlyPayment, l.currency, hide), style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 13)),
                           )),
                       const SizedBox(height: 10),
                     ],
@@ -535,16 +653,18 @@ class _FinancialCalendarScreenState extends State<FinancialCalendarScreen> {
                       const SizedBox(height: 6),
                       ...selectedDayLended.map((m) {
                         final person = app.personById(m.personId);
+                        final remaining = app.lendedRemainingAmount(m);
                         return ListTile(
                           dense: true,
                           contentPadding: EdgeInsets.zero,
-                          leading: const CircleAvatar(
+                          leading: CircleAvatar(
                             radius: 14,
                             backgroundColor: kCertificateColor,
-                            child: Icon(Icons.handshake_outlined, size: 14, color: Colors.white),
+                            child: Icon(Icons.handshake_outlined,
+                                size: 14, color: onColorFor(kCertificateColor)),
                           ),
                           title: Text(person?.name ?? l10n.calendar_repayment, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13)),
-                          trailing: Text(formatAmount(m.amount, app.lendedCurrency(m)), style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 13)),
+                          trailing: Text(formatAmountMasked(remaining, app.lendedCurrency(m), hide), style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 13)),
                         );
                       }),
                       const SizedBox(height: 10),
@@ -556,7 +676,14 @@ class _FinancialCalendarScreenState extends State<FinancialCalendarScreen> {
                         final cat = app.categoryById(t.categoryId);
                         final acc = app.accountById(t.paidViaAccountId ?? t.accountId);
                         final isExpense = t.type == 'expense';
+                        final isTransfer = t.isTransfer;
                         final isSplit = app.isTransactionSplit(t.id);
+                        final amtColor = isTransfer
+                            ? cs.primary
+                            : (isExpense ? errColor : okColor);
+                        final amtPrefix = isTransfer
+                            ? ''
+                            : (isExpense ? '-' : '+');
 
                         return Material(
                           color: Colors.transparent,
@@ -624,11 +751,13 @@ class _FinancialCalendarScreenState extends State<FinancialCalendarScreen> {
                               overflow: TextOverflow.ellipsis,
                             ),
                             trailing: Text(
-                              '${isExpense ? '-' : '+'}${formatAmount(t.amount, app.txCurrency(t))}',
+                              hide
+                                  ? kMaskedBalance
+                                  : '$amtPrefix${formatAmount(t.amount, app.txCurrency(t))}',
                               style: TextStyle(
                                 fontSize: 13,
                                 fontWeight: FontWeight.w800,
-                                color: isExpense ? kDangerColor : kSuccessColor,
+                                color: amtColor,
                               ),
                             ),
                           ),
@@ -636,6 +765,8 @@ class _FinancialCalendarScreenState extends State<FinancialCalendarScreen> {
                       }),
                     ] else if (!isZeroSpendDay &&
                         selectedDayRecurring.isEmpty &&
+                        selectedDayCertificates.isEmpty &&
+                        selectedDayCards.isEmpty &&
                         selectedDayLoans.isEmpty &&
                         selectedDayLended.isEmpty) ...[
                       Padding(

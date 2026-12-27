@@ -9,9 +9,6 @@ class AppLocalizationsIt extends AppLocalizations {
   AppLocalizationsIt([String locale = 'it']) : super(locale);
 
   @override
-  String get appTitle => 'Caro';
-
-  @override
   String get settings_title => 'Impostazioni';
 
   @override
@@ -48,9 +45,6 @@ class AppLocalizationsIt extends AppLocalizations {
 
   @override
   String get settings_accentColor => 'Colore in risalto';
-
-  @override
-  String get settings_accentColorSubtitle => 'Scegli un colore seed per l\'app';
 
   @override
   String get settings_appFont => 'Carattere dell\'app';
@@ -159,12 +153,6 @@ class AppLocalizationsIt extends AppLocalizations {
   String get recurring_noRecurringIncome => 'Nessun reddito ricorrente';
 
   @override
-  String get recurring_addExpense => 'Aggiungi spesa';
-
-  @override
-  String get recurring_addIncome => 'Aggiungi reddito';
-
-  @override
   String get recurring_tapPlusToAddOne => 'Tocca + per aggiungerne uno';
 
   @override
@@ -175,11 +163,6 @@ class AppLocalizationsIt extends AppLocalizations {
   @override
   String recurring_paidPayments(Object paid, Object total) {
     return '$paid/$total pagati';
-  }
-
-  @override
-  String recurring_totalAmount(Object amount) {
-    return 'Totale: $amount';
   }
 
   @override
@@ -206,14 +189,6 @@ class AppLocalizationsIt extends AppLocalizations {
 
   @override
   String get recurring_pay => 'Paga';
-
-  @override
-  String get recurring_del => 'Elim.';
-
-  @override
-  String recurring_historyCount(Object count) {
-    return 'Cronologia ($count)';
-  }
 
   @override
   String get recurring_paymentHistory => 'Cronologia dei pagamenti';
@@ -349,9 +324,6 @@ class AppLocalizationsIt extends AppLocalizations {
   String get accounts_saveChanges => 'Salva modifiche';
 
   @override
-  String get accounts_addAccountBtn => 'Aggiungi account';
-
-  @override
   String get accounts_fetchingGoldPrice => 'Recupero del prezzo dell\'oro…';
 
   @override
@@ -377,9 +349,6 @@ class AppLocalizationsIt extends AppLocalizations {
   @override
   String get lended_person_tapPlusToLog =>
       'Tocca + per registrare il denaro prestato o preso in prestito';
-
-  @override
-  String get lended_person_name => 'Nome';
 
   @override
   String get lended_person_notesOptional => 'Note (facoltativo)';
@@ -512,9 +481,6 @@ class AppLocalizationsIt extends AppLocalizations {
   String get onboarding_continue => 'Continua';
 
   @override
-  String get onboarding_getStarted => 'Inizia';
-
-  @override
   String get onboarding_yourPersonalTracker =>
       'Il tuo tracker finanziario personale, offline al 100%.\nHai già un backup da un altro dispositivo o da un\'installazione precedente?';
 
@@ -543,9 +509,6 @@ class AppLocalizationsIt extends AppLocalizations {
   String get onboarding_savings => 'Risparmio';
 
   @override
-  String get onboarding_credit => 'Credito';
-
-  @override
   String get onboarding_wallet => 'Portafoglio';
 
   @override
@@ -553,7 +516,7 @@ class AppLocalizationsIt extends AppLocalizations {
 
   @override
   String get backup_replaceDataWarning =>
-      'Questo sostituirà TUTTI i tuoi dati attuali con il backup.\nQuesta operazione non può essere annullata.';
+      'Questo sostituirà TUTTI i tuoi dati attuali con il backup.\nViene salvato uno snapshot di sicurezza così puoi annullare questo ripristino.';
 
   @override
   String get backup_whatsIncluded => 'Cosa è incluso';
@@ -615,27 +578,27 @@ class AppLocalizationsIt extends AppLocalizations {
   String get backup_settings => 'Impostazioni';
 
   @override
-  String backup_backupSavedSuccessfully(Object savedPath) {
+  String backup_backupSavedSuccessfully(String savedPath) {
     return 'Backup salvato:\n$savedPath';
   }
 
   @override
-  String backup_backupFailed(Object error) {
+  String backup_backupFailed(String error) {
     return 'Backup fallito: $error';
   }
 
   @override
-  String backup_upgradedFrom(Object originalVersion, Object schemaVersion) {
+  String backup_upgradedFrom(String originalVersion, String schemaVersion) {
     return '(aggiornato da v$originalVersion → v$schemaVersion)';
   }
 
   @override
-  String backup_dataRestoredSuccessfully(Object vLabel) {
+  String backup_dataRestoredSuccessfully(String vLabel) {
     return 'Dati ripristinati con successo!$vLabel';
   }
 
   @override
-  String backup_restoreFailed(Object error) {
+  String backup_restoreFailed(String error) {
     return 'Ripristino fallito: $error';
   }
 
@@ -672,17 +635,17 @@ class AppLocalizationsIt extends AppLocalizations {
   String get budget_monthlyLabel => 'Mensile';
 
   @override
-  String budget_overAmount(Object amount) {
+  String budget_overAmount(String amount) {
     return '$amount oltre il limite';
   }
 
   @override
-  String budget_leftAmount(Object amount) {
+  String budget_leftAmount(String amount) {
     return '$amount rimanenti';
   }
 
   @override
-  String budget_percentUsed(Object percent) {
+  String budget_percentUsed(String percent) {
     return '$percent% utilizzato';
   }
 
@@ -696,17 +659,17 @@ class AppLocalizationsIt extends AppLocalizations {
   String get budget_budgetAmount => 'Importo del bilancio';
 
   @override
-  String budget_previewFor(Object catName) {
+  String budget_previewFor(String catName) {
     return 'Anteprima per \\\"$catName\\\"';
   }
 
   @override
-  String budget_spentAmount(Object amount) {
+  String budget_spentAmount(String amount) {
     return 'Speso: $amount';
   }
 
   @override
-  String budget_ofAmount(Object amount) {
+  String budget_ofAmount(String amount) {
     return 'su $amount';
   }
 
@@ -831,11 +794,6 @@ class AppLocalizationsIt extends AppLocalizations {
   String get calendar_today => 'Oggi';
 
   @override
-  String calendar_averageDaily(Object amount) {
-    return 'Media giornaliera: $amount';
-  }
-
-  @override
   String get wrapped_title => 'Riepilogo Expensy';
 
   @override
@@ -935,7 +893,7 @@ class AppLocalizationsIt extends AppLocalizations {
   String get insights_dailyAverage => 'Media giornaliera';
 
   @override
-  String insights_perDayBasedOn(Object days) {
+  String insights_perDayBasedOn(String days) {
     return 'al giorno · in base a $days giorni di questo mese';
   }
 
@@ -943,17 +901,17 @@ class AppLocalizationsIt extends AppLocalizations {
   String get insights_incomeVsExpenses => 'Entrate vs uscite';
 
   @override
-  String insights_incomeAmount(Object amount) {
+  String insights_incomeAmount(String amount) {
     return 'Entrate $amount';
   }
 
   @override
-  String insights_expensesAmount(Object amount) {
+  String insights_expensesAmount(String amount) {
     return 'Spese $amount';
   }
 
   @override
-  String insights_percentSaved(Object percent) {
+  String insights_percentSaved(String percent) {
     return '$percent% risparmiato questo mese';
   }
 
@@ -961,7 +919,7 @@ class AppLocalizationsIt extends AppLocalizations {
   String get insights_topSpendingCategories => 'Principali categorie di spesa';
 
   @override
-  String insights_percentOfTotal(Object percent) {
+  String insights_percentOfTotal(String percent) {
     return '$percent% del totale';
   }
 
@@ -1019,17 +977,12 @@ class AppLocalizationsIt extends AppLocalizations {
   String get statistics_net => 'Netto';
 
   @override
-  String statistics_6MonthOverviewAccount(Object accountName) {
+  String statistics_6MonthOverviewAccount(String accountName) {
     return 'Panoramica di 6 mesi · $accountName';
   }
 
   @override
   String get statistics_6MonthOverview => 'Panoramica di 6 mesi';
-
-  @override
-  String statistics_percentOfBudget(Object percent) {
-    return '$percent% del budget';
-  }
 
   @override
   String get add_transaction_editTransaction => 'Modifica transazione';
@@ -1041,7 +994,7 @@ class AppLocalizationsIt extends AppLocalizations {
   String get add_transaction_amount => 'Importo';
 
   @override
-  String add_transaction_conversionPreview(Object accountName, Object amount) {
+  String add_transaction_conversionPreview(String amount, String accountName) {
     return '≈ $amount saranno addebitati su $accountName';
   }
 
@@ -1079,7 +1032,7 @@ class AppLocalizationsIt extends AppLocalizations {
   String get more_wishlist => 'Lista dei desideri';
 
   @override
-  String more_wishlistSub(num count) {
+  String more_wishlistSub(int count) {
     String _temp0 = intl.Intl.pluralLogic(
       count,
       locale: localeName,
@@ -1093,7 +1046,7 @@ class AppLocalizationsIt extends AppLocalizations {
   String get more_lentMoney => 'Soldi prestati';
 
   @override
-  String more_lentMoneySub(Object count) {
+  String more_lentMoneySub(int count) {
     return '$count in sospeso';
   }
 
@@ -1101,7 +1054,7 @@ class AppLocalizationsIt extends AppLocalizations {
   String get more_assets => 'Patrimonio';
 
   @override
-  String more_assetsSub(num count) {
+  String more_assetsSub(int count) {
     String _temp0 = intl.Intl.pluralLogic(
       count,
       locale: localeName,
@@ -1115,7 +1068,7 @@ class AppLocalizationsIt extends AppLocalizations {
   String get more_categories => 'Categorie';
 
   @override
-  String more_categoriesSub(num count) {
+  String more_categoriesSub(int count) {
     String _temp0 = intl.Intl.pluralLogic(
       count,
       locale: localeName,
@@ -1141,9 +1094,6 @@ class AppLocalizationsIt extends AppLocalizations {
   String get more_settings => 'Impostazioni';
 
   @override
-  String get more_settingsSub => 'Tema, valuta e preferenze';
-
-  @override
   String get more_sectionTools => 'Strumenti finanziari';
 
   @override
@@ -1153,21 +1103,10 @@ class AppLocalizationsIt extends AppLocalizations {
   String get more_sectionPreferences => 'Preferenze e Dati';
 
   @override
-  String home_greeting(Object name) {
-    return 'Ciao, $name 👋';
-  }
-
-  @override
-  String get home_there => 'lì';
-
-  @override
   String get home_income => 'Reddito';
 
   @override
   String get home_expenses => 'Spese';
-
-  @override
-  String get home_net => 'Netto';
 
   @override
   String get wishlist_noItems => 'Nessun articolo nella lista dei desideri';
@@ -1241,9 +1180,6 @@ class AppLocalizationsIt extends AppLocalizations {
   }
 
   @override
-  String get wishlist_viewGoal => 'Visualizza obiettivo di risparmio';
-
-  @override
   String savings_linkedWishlist(String item) {
     return 'Collegato alla lista desideri: $item';
   }
@@ -1277,7 +1213,7 @@ class AppLocalizationsIt extends AppLocalizations {
   String get lended_noActiveRecords => 'Nessun record attivo';
 
   @override
-  String lended_activeRecords(num count) {
+  String lended_activeRecords(int count) {
     String _temp0 = intl.Intl.pluralLogic(
       count,
       locale: localeName,
@@ -1344,41 +1280,38 @@ class AppLocalizationsIt extends AppLocalizations {
   String get currency_converter_rateAgeJustNow => 'Proprio adesso';
 
   @override
-  String currency_converter_rateAgeMins(Object minutes) {
+  String currency_converter_rateAgeMins(int minutes) {
     return '$minutes min fa';
   }
 
   @override
-  String currency_converter_rateAgeHours(Object hours) {
+  String currency_converter_rateAgeHours(int hours) {
     return '$hours ore fa';
   }
 
   @override
-  String currency_converter_rateAgeDays(Object days) {
+  String currency_converter_rateAgeDays(int days) {
     return '$days giorni fa';
   }
 
   @override
-  String currency_converter_commonConversions(Object fromCurrency) {
+  String currency_converter_commonConversions(String fromCurrency) {
     return 'Conversioni comuni da $fromCurrency';
   }
 
   @override
-  String transfer_fromAcc(Object currency) {
+  String transfer_fromAcc(String currency) {
     return 'Da ($currency)';
   }
 
   @override
-  String transfer_toAcc(Object currency) {
+  String transfer_toAcc(String currency) {
     return 'A ($currency)';
   }
 
   @override
   String get transfer_exchangeRatesNotLoaded =>
       'Tassi di cambio non caricati: l\'importo verrà trasferito così com\'è';
-
-  @override
-  String get transfer_amount => 'Importo';
 
   @override
   String get transfer_noteOptional => 'Nota (facoltativa)';
@@ -1390,7 +1323,7 @@ class AppLocalizationsIt extends AppLocalizations {
   String get export_to => 'A';
 
   @override
-  String export_txCount(num count) {
+  String export_txCount(int count) {
     String _temp0 = intl.Intl.pluralLogic(
       count,
       locale: localeName,
@@ -1401,12 +1334,9 @@ class AppLocalizationsIt extends AppLocalizations {
   }
 
   @override
-  String export_saved(Object path) {
+  String export_saved(String path) {
     return 'Salvato: $path';
   }
-
-  @override
-  String get export_complete => 'Esportazione completata';
 
   @override
   String get export_exporting => 'Esportazione...';
@@ -1415,7 +1345,7 @@ class AppLocalizationsIt extends AppLocalizations {
   String get export_exportAsExcel => 'Esporta come Excel';
 
   @override
-  String shared_widgets_deleteConfirm(Object name) {
+  String shared_widgets_deleteConfirm(String name) {
     return 'Eliminare \"$name\"? Azione irreversibile.';
   }
 
@@ -1449,13 +1379,6 @@ class AppLocalizationsIt extends AppLocalizations {
 
   @override
   String get accounts_excludeFromTotalBala => 'Escludi dal Saldo Totale';
-
-  @override
-  String get accounts_dontLinkToCard => 'Non collegare alla carta';
-
-  @override
-  String get accounts_dontLinkToCardDesc =>
-      'Gestisci il saldo manualmente e impedisci il collegamento delle carte';
 
   @override
   String get accounts_color => 'Colore';
@@ -1658,13 +1581,7 @@ class AppLocalizationsIt extends AppLocalizations {
   String get home_goodEvening => 'Buonasera';
 
   @override
-  String get home_transferAction => 'Trasferisci';
-
-  @override
   String get home_converterAction => 'Convertitore';
-
-  @override
-  String get home_insightsAction => 'Analisi';
 
   @override
   String get home_calendarAction => 'Calendario';
@@ -1698,12 +1615,6 @@ class AppLocalizationsIt extends AppLocalizations {
 
   @override
   String get lended_person_deletePerson => 'Elimina persona';
-
-  @override
-  String get lended_person_editPerson => 'Modifica Persona';
-
-  @override
-  String get lended_person_color => 'Colore';
 
   @override
   String get lended_person_saveChanges => 'Salva Modifiche';
@@ -1945,9 +1856,6 @@ class AppLocalizationsIt extends AppLocalizations {
   }
 
   @override
-  String get recurring_recurringType => 'Tipo ricorrente';
-
-  @override
   String get recurring_subscription => 'Sottoscrizione';
 
   @override
@@ -1971,24 +1879,6 @@ class AppLocalizationsIt extends AppLocalizations {
 
   @override
   String get backup_dailyAutoBackup => 'Backup automatico giornaliero';
-
-  @override
-  String backup_runsDailyAt(String time) {
-    return 'Viene eseguito ogni giorno alle $time';
-  }
-
-  @override
-  String backup_lastBackup(String time) {
-    return 'Ultimo backup: $time';
-  }
-
-  @override
-  String backup_savingTo(String path) {
-    return 'Salvataggio in: $path';
-  }
-
-  @override
-  String get backup_changeTime => 'Cambia orario';
 
   @override
   String get backup_changeFolder => 'Cambia cartella';
@@ -2053,8 +1943,14 @@ class AppLocalizationsIt extends AppLocalizations {
   String get more_loans => 'Prestiti';
 
   @override
-  String more_loansSub(num count) {
-    return 'Prestiti attivi';
+  String more_loansSub(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count prestiti attivi',
+      one: '1 prestito attivo',
+    );
+    return '$_temp0';
   }
 
   @override
@@ -2118,8 +2014,14 @@ class AppLocalizationsIt extends AppLocalizations {
   String get loans_settled => 'Saldato';
 
   @override
-  String loans_durationMonths(num count) {
-    return 'Mesi';
+  String loans_durationMonths(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count mesi',
+      one: '1 mese',
+    );
+    return '$_temp0';
   }
 
   @override
@@ -2133,9 +2035,6 @@ class AppLocalizationsIt extends AppLocalizations {
 
   @override
   String get loans_monthlyObligation => 'Impegno mensile';
-
-  @override
-  String get insights_loans => 'Prestiti';
 
   @override
   String get backup_loans => 'Prestiti';
@@ -2213,17 +2112,11 @@ class AppLocalizationsIt extends AppLocalizations {
       'Sei sicuro di voler eliminare questo prestito e tutti i relativi pagamenti?';
 
   @override
-  String get loans_deletePayment => 'Elimina pagamento';
-
-  @override
   String get loans_confirmDeletePayment =>
       'Sei sicuro di voler eliminare questo record di pagamento?';
 
   @override
   String get split_transactions_title => 'Dividi categorie';
-
-  @override
-  String get split_transactions_badge => 'Diviso';
 
   @override
   String get split_transactions_addSplit => 'Aggiungi divisione';
@@ -2301,9 +2194,6 @@ class AppLocalizationsIt extends AppLocalizations {
   String get netWorth_debtRatio => 'Rapporto di indebitamento';
 
   @override
-  String get netWorth_quickActions => 'Azioni rapide';
-
-  @override
   String get netWorth_history => 'Cronologia snapshot';
 
   @override
@@ -2365,25 +2255,6 @@ class AppLocalizationsIt extends AppLocalizations {
   String get onboarding_skipForNow => 'Salta per ora';
 
   @override
-  String get onboarding_addCard => 'Aggiungi una carta';
-
-  @override
-  String get onboarding_skipCardDesc =>
-      'Puoi saltare questo passaggio se non desideri aggiungere una carta adesso.';
-
-  @override
-  String get onboarding_cardNameLabel => 'Nome della carta (es. Visa Platinum)';
-
-  @override
-  String get onboarding_debitCard => 'Carta di debito';
-
-  @override
-  String get onboarding_creditLimit => 'Limite di credito';
-
-  @override
-  String get onboarding_amountUsed => 'Importo utilizzato';
-
-  @override
   String get accounts_cardHolderOptional => 'Titolare della carta (Opzionale)';
 
   @override
@@ -2416,14 +2287,6 @@ class AppLocalizationsIt extends AppLocalizations {
       'Conto bancario collegato (Opzionale)';
 
   @override
-  String get accounts_excludeCardBalance =>
-      'Escludi saldo carta dal saldo del conto';
-
-  @override
-  String get accounts_excludeCardBalanceDesc =>
-      'Il saldo di questa carta non verrà aggiunto al conto bancario collegato.';
-
-  @override
   String get accounts_cardHolderHeader => 'TITOLARE';
 
   @override
@@ -2442,10 +2305,7 @@ class AppLocalizationsIt extends AppLocalizations {
       'Ricevi un promemoria 2 giorni prima della scadenza';
 
   @override
-  String get accounts_targetSaved => 'Obiettivo / Risparmiato';
-
-  @override
-  String transactions_selectedCount(num count) {
+  String transactions_selectedCount(int count) {
     String _temp0 = intl.Intl.pluralLogic(
       count,
       locale: localeName,
@@ -2478,9 +2338,6 @@ class AppLocalizationsIt extends AppLocalizations {
 
   @override
   String get transactions_applyFilters => 'Applica filtri';
-
-  @override
-  String get presets_new => 'Nuovo';
 
   @override
   String get presets_presetName => 'Nome modello (es. Caffè mattutino)';
@@ -2588,9 +2445,6 @@ class AppLocalizationsIt extends AppLocalizations {
 
   @override
   String get common_recordDeleted => 'Record eliminato';
-
-  @override
-  String get common_paymentDeleted => 'Pagamento eliminato';
 
   @override
   String get loans_skippedInstallment => 'Rata del prestito saltata';
@@ -2703,10 +2557,6 @@ class AppLocalizationsIt extends AppLocalizations {
 
   @override
   String get certificates_noCertificates => 'Nessun certificato';
-
-  @override
-  String get certificates_noCertificatesDesc =>
-      'Monitora i tuoi depositi ad alto rendimento, interessi maturati e scadenze.';
 
   @override
   String get certificates_active => 'Attivo';
@@ -2824,16 +2674,14 @@ class AppLocalizationsIt extends AppLocalizations {
   String get categories_noneRoot => 'Nessuna (Categoria principale)';
 
   @override
-  String get categories_loadDefaults => 'Carica sottocategorie predefinite';
+  String get categories_ignoredBadge => 'Ignorata';
 
   @override
-  String categories_defaultsLoaded(int count) {
-    return 'Caricate $count sottocategorie predefinite';
-  }
+  String get categories_excludeFromTotals => 'Escludi dai totali';
 
   @override
-  String get categories_defaultsAlreadyLoaded =>
-      'Le sottocategorie predefinite sono già caricate';
+  String get categories_excludeFromTotalsSub =>
+      'Nascondi dai budget e dai totali di spesa giornalieri';
 
   @override
   String get statistics_byCategory => 'Per categoria';
@@ -3109,9 +2957,6 @@ class AppLocalizationsIt extends AppLocalizations {
 
   @override
   String get calendar_repayment => 'Rimborso';
-
-  @override
-  String get calendar_transfersDue => 'Trasferimenti ricorrenti dovuti';
 
   @override
   String accounts_subtitleCount(int count) {
@@ -4026,4 +3871,2178 @@ class AppLocalizationsIt extends AppLocalizations {
   String notif_recurringExpenseDueSoonBody(String amount) {
     return '$amount in scadenza tra 2 giorni';
   }
+
+  @override
+  String get currency_USD => 'Dollaro statunitense';
+
+  @override
+  String get currency_EUR => 'Euro';
+
+  @override
+  String get currency_GBP => 'Sterlina britannica';
+
+  @override
+  String get currency_BRL => 'Real brasiliano';
+
+  @override
+  String get currency_PEN => 'Sol peruviano';
+
+  @override
+  String get currency_MXN => 'Peso messicano';
+
+  @override
+  String get currency_COP => 'Peso colombiano';
+
+  @override
+  String get currency_CLP => 'Peso cileno';
+
+  @override
+  String get currency_ARS => 'Peso argentino';
+
+  @override
+  String get currency_CAD => 'Dollaro canadese';
+
+  @override
+  String get currency_AUD => 'Dollaro australiano';
+
+  @override
+  String get currency_EGP => 'Sterlina egiziana';
+
+  @override
+  String get currency_SAR => 'Riyal saudita';
+
+  @override
+  String get currency_AED => 'Dirham degli EAU';
+
+  @override
+  String get currency_KWD => 'Dinaro kuwaitiano';
+
+  @override
+  String get currency_QAR => 'Riyal del Qatar';
+
+  @override
+  String get currency_BHD => 'Dinaro del Bahrein';
+
+  @override
+  String get currency_OMR => 'Rial dell\'Oman';
+
+  @override
+  String get currency_JOD => 'Dinaro giordano';
+
+  @override
+  String get currency_MAD => 'Dirham marocchino';
+
+  @override
+  String get currency_TND => 'Dinaro tunisino';
+
+  @override
+  String get currency_LYD => 'Dinaro libico';
+
+  @override
+  String get currency_DZD => 'Dinaro algerino';
+
+  @override
+  String get currency_SDG => 'Sterlina sudanese';
+
+  @override
+  String get currency_NGN => 'Naira nigeriana';
+
+  @override
+  String get currency_GHS => 'Cedi ghanese';
+
+  @override
+  String get currency_KES => 'Scellino keniota';
+
+  @override
+  String get currency_ZAR => 'Rand sudafricano';
+
+  @override
+  String get currency_ETB => 'Birr etiope';
+
+  @override
+  String get currency_TZS => 'Scellino tanzaniano';
+
+  @override
+  String get currency_UGX => 'Scellino ugandese';
+
+  @override
+  String get currency_RWF => 'Franco ruandese';
+
+  @override
+  String get currency_XOF => 'Franco CFA dell\'Africa occidentale';
+
+  @override
+  String get currency_XAF => 'Franco CFA dell\'Africa centrale';
+
+  @override
+  String get currency_MZN => 'Metical mozambicano';
+
+  @override
+  String get currency_ZMW => 'Kwacha zambiano';
+
+  @override
+  String get currency_JPY => 'Yen giapponese';
+
+  @override
+  String get currency_CNY => 'Yuan cinese';
+
+  @override
+  String get currency_INR => 'Rupia indiana';
+
+  @override
+  String get currency_KRW => 'Won sudcoreano';
+
+  @override
+  String get currency_IDR => 'Rupia indonesiana';
+
+  @override
+  String get currency_MYR => 'Ringgit malese';
+
+  @override
+  String get currency_SGD => 'Dollaro di Singapore';
+
+  @override
+  String get currency_THB => 'Baht thailandese';
+
+  @override
+  String get currency_VND => 'Dong vietnamita';
+
+  @override
+  String get currency_PHP => 'Peso filippino';
+
+  @override
+  String get currency_PKR => 'Rupia pakistana';
+
+  @override
+  String get currency_BDT => 'Taka bangladese';
+
+  @override
+  String get currency_LKR => 'Rupia dello Sri Lanka';
+
+  @override
+  String get currency_NPR => 'Rupia nepalese';
+
+  @override
+  String get currency_MMK => 'Kyat birmano';
+
+  @override
+  String get currency_TWD => 'Dollaro di Taiwan';
+
+  @override
+  String get currency_HKD => 'Dollaro di Hong Kong';
+
+  @override
+  String get currency_ILS => 'Siclo israeliano';
+
+  @override
+  String get currency_TRY => 'Lira turca';
+
+  @override
+  String get currency_CHF => 'Franco svizzero';
+
+  @override
+  String get currency_SEK => 'Corona svedese';
+
+  @override
+  String get currency_NOK => 'Corona norvegese';
+
+  @override
+  String get currency_DKK => 'Corona danese';
+
+  @override
+  String get currency_PLN => 'Zloty polacco';
+
+  @override
+  String get currency_CZK => 'Corona ceca';
+
+  @override
+  String get currency_HUF => 'Fiorino ungherese';
+
+  @override
+  String get currency_RON => 'Leu rumeno';
+
+  @override
+  String get currency_BGN => 'Lev bulgaro';
+
+  @override
+  String get currency_RUB => 'Rublo russo';
+
+  @override
+  String get currency_UAH => 'Grivnia ucraina';
+
+  @override
+  String get currency_GEL => 'Lari georgiano';
+
+  @override
+  String get currency_AFN => 'Afghani afghano';
+
+  @override
+  String get currency_ALL => 'Lek albanese';
+
+  @override
+  String get currency_AMD => 'Dram armeno';
+
+  @override
+  String get currency_AOA => 'Kwanza angolano';
+
+  @override
+  String get currency_AWG => 'Fiorino di Aruba';
+
+  @override
+  String get currency_AZN => 'Manat azero';
+
+  @override
+  String get currency_BAM => 'Marco convertibile della Bosnia-Erzegovina';
+
+  @override
+  String get currency_BBD => 'Dollaro di Barbados';
+
+  @override
+  String get currency_BIF => 'Franco del Burundi';
+
+  @override
+  String get currency_BMD => 'Dollaro delle Bermuda';
+
+  @override
+  String get currency_BND => 'Dollaro del Brunei';
+
+  @override
+  String get currency_BOB => 'Boliviano';
+
+  @override
+  String get currency_BSD => 'Dollaro delle Bahamas';
+
+  @override
+  String get currency_BTN => 'Ngultrum bhutanese';
+
+  @override
+  String get currency_BWP => 'Pula del Botswana';
+
+  @override
+  String get currency_BYN => 'Rublo bielorusso';
+
+  @override
+  String get currency_BZD => 'Dollaro del Belize';
+
+  @override
+  String get currency_CDF => 'Franco congolese';
+
+  @override
+  String get currency_CRC => 'Colón costaricano';
+
+  @override
+  String get currency_CUP => 'Peso cubano';
+
+  @override
+  String get currency_CVE => 'Escudo capoverdiano';
+
+  @override
+  String get currency_DJF => 'Franco di Gibuti';
+
+  @override
+  String get currency_DOP => 'Peso dominicano';
+
+  @override
+  String get currency_ERN => 'Nakfa eritreo';
+
+  @override
+  String get currency_FJD => 'Dollaro delle Figi';
+
+  @override
+  String get currency_GIP => 'Sterlina di Gibilterra';
+
+  @override
+  String get currency_GMD => 'Dalasi gambiano';
+
+  @override
+  String get currency_GNF => 'Franco guineano';
+
+  @override
+  String get currency_GTQ => 'Quetzal guatemalteco';
+
+  @override
+  String get currency_GYD => 'Dollaro della Guyana';
+
+  @override
+  String get currency_HNL => 'Lempira honduregna';
+
+  @override
+  String get currency_HTG => 'Gourde haitiano';
+
+  @override
+  String get currency_IQD => 'Dinaro iracheno';
+
+  @override
+  String get currency_IRR => 'Rial iraniano';
+
+  @override
+  String get currency_ISK => 'Corona islandese';
+
+  @override
+  String get currency_JMD => 'Dollaro giamaicano';
+
+  @override
+  String get currency_KGS => 'Som kirghiso';
+
+  @override
+  String get currency_KHR => 'Riel cambogiano';
+
+  @override
+  String get currency_KMF => 'Franco delle Comore';
+
+  @override
+  String get currency_KYD => 'Dollaro delle Isole Cayman';
+
+  @override
+  String get currency_KZT => 'Tenge kazako';
+
+  @override
+  String get currency_LAK => 'Kip laotiano';
+
+  @override
+  String get currency_LBP => 'Sterlina libanese';
+
+  @override
+  String get currency_LRD => 'Dollaro liberiano';
+
+  @override
+  String get currency_LSL => 'Loti del Lesotho';
+
+  @override
+  String get currency_MDL => 'Leu moldavo';
+
+  @override
+  String get currency_MGA => 'Ariary malgascio';
+
+  @override
+  String get currency_MKD => 'Dinaro macedone';
+
+  @override
+  String get currency_MNT => 'Tugrik mongolo';
+
+  @override
+  String get currency_MOP => 'Pataca di Macao';
+
+  @override
+  String get currency_MRU => 'Ouguiya mauritano';
+
+  @override
+  String get currency_MUR => 'Rupia mauriziana';
+
+  @override
+  String get currency_MVR => 'Rufiyaa delle Maldive';
+
+  @override
+  String get currency_MWK => 'Kwacha malawiano';
+
+  @override
+  String get currency_NAD => 'Dollaro namibiano';
+
+  @override
+  String get currency_NIO => 'Córdoba nicaraguense';
+
+  @override
+  String get currency_NZD => 'Dollaro neozelandese';
+
+  @override
+  String get currency_PAB => 'Balboa panamense';
+
+  @override
+  String get currency_PGK => 'Kina papuana';
+
+  @override
+  String get currency_PYG => 'Guaraní paraguaiano';
+
+  @override
+  String get currency_RSD => 'Dinaro serbo';
+
+  @override
+  String get currency_SBD => 'Dollaro delle Isole Salomone';
+
+  @override
+  String get currency_SCR => 'Rupia delle Seychelles';
+
+  @override
+  String get currency_SHP => 'Sterlina di Sant\'Elena';
+
+  @override
+  String get currency_SLE => 'Leone sierraleonese';
+
+  @override
+  String get currency_SOS => 'Scellino somalo';
+
+  @override
+  String get currency_SRD => 'Dollaro surinamese';
+
+  @override
+  String get currency_SSP => 'Sterlina sud-sudanese';
+
+  @override
+  String get currency_STN => 'Dobra di São Tomé e Príncipe';
+
+  @override
+  String get currency_SYP => 'Sterlina siriana';
+
+  @override
+  String get currency_SZL => 'Lilangeni dell\'Eswatini';
+
+  @override
+  String get currency_TJS => 'Somoni tagiko';
+
+  @override
+  String get currency_TMT => 'Manat turkmeno';
+
+  @override
+  String get currency_TOP => 'Paʻanga tongana';
+
+  @override
+  String get currency_TTD => 'Dollaro di Trinidad e Tobago';
+
+  @override
+  String get currency_UYU => 'Peso uruguaiano';
+
+  @override
+  String get currency_UZS => 'Som uzbeko';
+
+  @override
+  String get currency_VES => 'Bolívar venezuelano';
+
+  @override
+  String get currency_VUV => 'Vatu di Vanuatu';
+
+  @override
+  String get currency_WST => 'Tālā samoano';
+
+  @override
+  String get currency_XCD => 'Dollaro dei Caraibi orientali';
+
+  @override
+  String get currency_XCG => 'Fiorino caraibico';
+
+  @override
+  String get currency_XPF => 'Franco CFP';
+
+  @override
+  String get currency_YER => 'Rial yemenita';
+
+  @override
+  String get currency_ZWG => 'Oro dello Zimbabwe';
+
+  @override
+  String get seed_violet => 'Viola';
+
+  @override
+  String get seed_blue => 'Blu';
+
+  @override
+  String get seed_green => 'Verde';
+
+  @override
+  String get seed_rose => 'Rosa antico';
+
+  @override
+  String get seed_amber => 'Ambra';
+
+  @override
+  String get seed_teal => 'Ottanio';
+
+  @override
+  String get seed_orange => 'Arancione';
+
+  @override
+  String get seed_indigo => 'Indaco';
+
+  @override
+  String get seed_cyan => 'Ciano';
+
+  @override
+  String get seed_pink => 'Rosa';
+
+  @override
+  String get seed_lime => 'Lime';
+
+  @override
+  String get seed_deep_purple => 'Viola scuro';
+
+  @override
+  String get seed_crimson => 'Cremisi';
+
+  @override
+  String get seed_midnight => 'Blu notte';
+
+  @override
+  String get seed_forest => 'Verde foresta';
+
+  @override
+  String get seed_mint => 'Menta';
+
+  @override
+  String get seed_olive => 'Oliva';
+
+  @override
+  String get seed_sage => 'Salvia';
+
+  @override
+  String get seed_sky => 'Azzurro cielo';
+
+  @override
+  String get seed_navy => 'Blu marino';
+
+  @override
+  String get seed_cobalt => 'Cobalto';
+
+  @override
+  String get seed_ocean => 'Oceano';
+
+  @override
+  String get seed_coral => 'Corallo';
+
+  @override
+  String get seed_gold => 'Oro';
+
+  @override
+  String get seed_slate => 'Ardesia';
+
+  @override
+  String get seed_magenta => 'Magenta';
+
+  @override
+  String get seed_turquoise => 'Turchese';
+
+  @override
+  String get seed_brown => 'Marrone';
+
+  @override
+  String get seed_lavender => 'Lavanda';
+
+  @override
+  String get catIcon_bank => 'Banca';
+
+  @override
+  String get catIcon_cash => 'Contanti';
+
+  @override
+  String get catIcon_card => 'Carta';
+
+  @override
+  String get catIcon_savings => 'Risparmi';
+
+  @override
+  String get catIcon_investment => 'Investimenti';
+
+  @override
+  String get catIcon_exchange => 'Cambio';
+
+  @override
+  String get catIcon_wallet => 'Portafoglio';
+
+  @override
+  String get catIcon_money => 'Denaro';
+
+  @override
+  String get catIcon_receipt => 'Ricevuta';
+
+  @override
+  String get catIcon_bill => 'Bolletta';
+
+  @override
+  String get catIcon_dollar => 'Dollaro';
+
+  @override
+  String get catIcon_gift => 'Regalo';
+
+  @override
+  String get catIcon_food => 'Cibo';
+
+  @override
+  String get catIcon_coffee => 'Caffè';
+
+  @override
+  String get catIcon_fastFood => 'Fast food';
+
+  @override
+  String get catIcon_grocery => 'Spesa';
+
+  @override
+  String get catIcon_home => 'Casa';
+
+  @override
+  String get catIcon_house => 'Abitazione';
+
+  @override
+  String get catIcon_electricity => 'Elettricità';
+
+  @override
+  String get catIcon_water => 'Acqua';
+
+  @override
+  String get catIcon_internet => 'Internet';
+
+  @override
+  String get catIcon_gas => 'Carburante';
+
+  @override
+  String get catIcon_car => 'Auto';
+
+  @override
+  String get catIcon_bus => 'Autobus';
+
+  @override
+  String get catIcon_flight => 'Volo';
+
+  @override
+  String get catIcon_taxi => 'Taxi';
+
+  @override
+  String get catIcon_bike => 'Bici';
+
+  @override
+  String get catIcon_train => 'Treno';
+
+  @override
+  String get catIcon_shopping => 'Acquisti';
+
+  @override
+  String get catIcon_cart => 'Carrello';
+
+  @override
+  String get catIcon_clothes => 'Abbigliamento';
+
+  @override
+  String get catIcon_electronics => 'Elettronica';
+
+  @override
+  String get catIcon_health => 'Salute';
+
+  @override
+  String get catIcon_medical => 'Medico';
+
+  @override
+  String get catIcon_hospital => 'Ospedale';
+
+  @override
+  String get catIcon_gym => 'Palestra';
+
+  @override
+  String get catIcon_spa => 'Benessere';
+
+  @override
+  String get catIcon_movie => 'Cinema';
+
+  @override
+  String get catIcon_gaming => 'Videogiochi';
+
+  @override
+  String get catIcon_music => 'Musica';
+
+  @override
+  String get catIcon_book => 'Libro';
+
+  @override
+  String get catIcon_school => 'Scuola';
+
+  @override
+  String get catIcon_sports => 'Sport';
+
+  @override
+  String get catIcon_travel => 'Viaggi';
+
+  @override
+  String get catIcon_work => 'Lavoro';
+
+  @override
+  String get catIcon_business => 'Affari';
+
+  @override
+  String get catIcon_laptop => 'Portatile';
+
+  @override
+  String get catIcon_people => 'Persone';
+
+  @override
+  String get catIcon_handshake => 'Accordo';
+
+  @override
+  String get catIcon_label => 'Etichetta';
+
+  @override
+  String get catIcon_star => 'Stella';
+
+  @override
+  String get catIcon_trophy => 'Trofeo';
+
+  @override
+  String get catIcon_category => 'Categoria';
+
+  @override
+  String get catIcon_pets => 'Animali';
+
+  @override
+  String get catIcon_child => 'Bambino';
+
+  @override
+  String get catIcon_phone => 'Telefono';
+
+  @override
+  String get catIcon_subscription => 'Abbonamento';
+
+  @override
+  String get catIcon_insurance => 'Assicurazione';
+
+  @override
+  String get catIcon_tax => 'Tasse';
+
+  @override
+  String get catIcon_rent => 'Affitto';
+
+  @override
+  String get catIcon_salary => 'Stipendio';
+
+  @override
+  String get catIcon_charity => 'Beneficenza';
+
+  @override
+  String get catIcon_laundry => 'Lavanderia';
+
+  @override
+  String get catIcon_parking => 'Parcheggio';
+
+  @override
+  String get catIcon_ev => 'Auto elettrica';
+
+  @override
+  String get catIcon_repairs => 'Riparazioni';
+
+  @override
+  String get catIcon_salon => 'Salone';
+
+  @override
+  String get catIcon_bakery => 'Panetteria';
+
+  @override
+  String get catIcon_drinks => 'Bevande';
+
+  @override
+  String get catIcon_pharmacy => 'Farmacia';
+
+  @override
+  String get catIcon_dentist => 'Dentista';
+
+  @override
+  String get catIcon_streaming => 'Streaming';
+
+  @override
+  String get catIcon_camera => 'Fotocamera';
+
+  @override
+  String get catIcon_cloud => 'Cloud';
+
+  @override
+  String get catIcon_shipping => 'Spedizione';
+
+  @override
+  String get catIcon_cleaning => 'Pulizia';
+
+  @override
+  String get catIcon_garden => 'Giardino';
+
+  @override
+  String get catIcon_furniture => 'Arredamento';
+
+  @override
+  String get catIcon_hotel => 'Hotel';
+
+  @override
+  String get catIcon_beach => 'Spiaggia';
+
+  @override
+  String get catIcon_security => 'Sicurezza';
+
+  @override
+  String get catIcon_certificate => 'Certificato';
+
+  @override
+  String get catIcon_hobby => 'Hobby';
+
+  @override
+  String get catIcon_news => 'Notizie';
+
+  @override
+  String get catIcon_family => 'Famiglia';
+
+  @override
+  String get catIcon_emergency => 'Emergenza';
+
+  @override
+  String get catIcon_refund => 'Rimborso';
+
+  @override
+  String get notifChannel_recurring_name => 'Promemoria pagamenti ricorrenti';
+
+  @override
+  String get notifChannel_recurring_desc =>
+      'Promemoria per bollette e spese ricorrenti';
+
+  @override
+  String get notifChannel_lended_name => 'Promemoria prestiti e debiti';
+
+  @override
+  String get notifChannel_lended_desc =>
+      'Promemoria per le scadenze di soldi prestati e ricevuti in prestito';
+
+  @override
+  String get notifChannel_budget_name => 'Avvisi di budget e obiettivi';
+
+  @override
+  String get notifChannel_budget_desc =>
+      'Avvisi immediati per budget superati e obiettivi raggiunti.';
+
+  @override
+  String get notifChannel_daily_name => 'Promemoria giornaliero transazioni';
+
+  @override
+  String get notifChannel_daily_desc =>
+      'Avviso serale per registrare le spese quotidiane.';
+
+  @override
+  String get notifChannel_loans_name => 'Promemoria rate prestiti';
+
+  @override
+  String get notifChannel_loans_desc =>
+      'Promemoria quando una rata del prestito è in scadenza';
+
+  @override
+  String get notifChannel_credit_name => 'Promemoria carte di credito';
+
+  @override
+  String get notifChannel_credit_desc =>
+      'Promemoria per pagare l\'estratto conto delle carte di credito';
+
+  @override
+  String get notifChannel_certificates_name => 'Promemoria depositi vincolati';
+
+  @override
+  String get notifChannel_certificates_desc =>
+      'Promemoria quando è prevista la cedola di un certificato o deposito';
+
+  @override
+  String get notifChannel_invoices_name => 'Promemoria garanzie';
+
+  @override
+  String get notifChannel_invoices_desc =>
+      'Promemoria prima della scadenza delle garanzie degli acquisti';
+
+  @override
+  String get notifChannel_backup_name => 'Avvisi backup automatico';
+
+  @override
+  String get notifChannel_backup_desc =>
+      'Notifiche sullo stato ed eventuali errori del backup automatico';
+
+  @override
+  String notif_budgetWarningTitle(int percent) {
+    return 'Avviso budget: $percent% utilizzato';
+  }
+
+  @override
+  String notif_budgetWarningBody(
+      int percent, String period, String category, String remaining) {
+    return 'Hai utilizzato il $percent% del tuo budget $period per $category ($remaining rimanenti).';
+  }
+
+  @override
+  String notif_warrantyExpiresTodayTitle(String title) {
+    return 'Garanzia in scadenza oggi: $title';
+  }
+
+  @override
+  String notif_warrantyExpiresTodayVendorBody(String vendor) {
+    return 'La tua garanzia presso $vendor scade oggi.';
+  }
+
+  @override
+  String get notif_warrantyExpiresTodayBody =>
+      'Il periodo di garanzia termina oggi.';
+
+  @override
+  String notif_warrantyExpiringSoonTitle(String title) {
+    return 'Garanzia in scadenza a breve: $title';
+  }
+
+  @override
+  String notif_warrantyExpiringSoonBody(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Rimangono $count giorni di garanzia.',
+      one: 'Rimane 1 giorno di garanzia.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get common_clear => 'Cancella';
+
+  @override
+  String get common_delete => 'Elimina';
+
+  @override
+  String get common_share => 'Condividi';
+
+  @override
+  String common_karatUnit(int karat) {
+    return '${karat}k';
+  }
+
+  @override
+  String common_gramUnit(String grams) {
+    return '$grams g';
+  }
+
+  @override
+  String common_goldSpec(int karat, String grams) {
+    return '${karat}k · $grams g';
+  }
+
+  @override
+  String get common_paused => 'In pausa';
+
+  @override
+  String get common_pausedCaps => 'IN PAUSA';
+
+  @override
+  String get common_completedCaps => 'COMPLETATO';
+
+  @override
+  String get common_pause => 'Metti in pausa';
+
+  @override
+  String get common_resume => 'Riprendi';
+
+  @override
+  String get common_sort => 'Ordina';
+
+  @override
+  String get keypad_showTooltip => 'Mostra tastierino';
+
+  @override
+  String get keypad_hideTooltip => 'Nascondi tastierino';
+
+  @override
+  String get settings_securityAppLock => 'Sicurezza e blocco app';
+
+  @override
+  String get settings_appLockTitle => 'Blocco app (PIN / Biometria)';
+
+  @override
+  String get settings_appLockProtectedSub => 'Protetta con PIN';
+
+  @override
+  String get settings_appLockProtectedBiometricSub =>
+      'Protetta con PIN e biometria';
+
+  @override
+  String get settings_appLockDisabledSub =>
+      'Richiedi autenticazione all\'apertura di Expensy';
+
+  @override
+  String get settings_pinSaveFailed =>
+      'Impossibile salvare il PIN. Usa 4–6 cifre.';
+
+  @override
+  String get settings_changePin => 'Cambia PIN';
+
+  @override
+  String get settings_pinUpdated => 'PIN aggiornato.';
+
+  @override
+  String get settings_biometricUnlock => 'Sblocco biometrico';
+
+  @override
+  String get settings_hideInRecentApps => 'Nascondi nelle app recenti';
+
+  @override
+  String get settings_hideInRecentAppsSub =>
+      'Oscura l\'anteprima nel selettore app';
+
+  @override
+  String get settings_autoLockTimeout => 'Timeout blocco automatico';
+
+  @override
+  String get settings_timeoutImmediately => 'Immediatamente';
+
+  @override
+  String get settings_timeout1Min => '1 min';
+
+  @override
+  String get settings_timeout5Min => '5 min';
+
+  @override
+  String get settings_timeout15Min => '15 min';
+
+  @override
+  String get settings_compactLists => 'Densità elenco compatta';
+
+  @override
+  String get settings_compactListsSub =>
+      'Righe più compatte in Transazioni e Ricorrenti';
+
+  @override
+  String get settings_smartCategorySuggestions =>
+      'Suggerimenti intelligenti di categoria';
+
+  @override
+  String get settings_smartCategorySuggestionsSub =>
+      'Suggerisce la categoria precedente mentre digiti la descrizione';
+
+  @override
+  String get settings_displayFinancialCycle =>
+      'Visualizzazione e ciclo finanziario';
+
+  @override
+  String get settings_monthlyCycleStartDay => 'Giorno di inizio ciclo mensile';
+
+  @override
+  String settings_monthlyCycleStartDaySub(int day) {
+    return 'Allinea i budget al giorno di paga (giorno $day)';
+  }
+
+  @override
+  String settings_dayNumber(int day) {
+    return 'Giorno $day';
+  }
+
+  @override
+  String get settings_numberFormatting => 'Formato numeri';
+
+  @override
+  String get settings_compactFormatExample => '1,3K';
+
+  @override
+  String get settings_defaultStartTab => 'Scheda iniziale predefinita';
+
+  @override
+  String get settings_budgetAlertThreshold => 'Soglia avviso budget';
+
+  @override
+  String get settings_rateSyncPolicy => 'Politica aggiornamento tassi';
+
+  @override
+  String get settings_rateSyncAppOpen => 'All\'apertura';
+
+  @override
+  String get settings_rateSyncWifiOnly => 'Solo Wi-Fi';
+
+  @override
+  String get settings_rateSyncManual => 'Manuale';
+
+  @override
+  String get settings_reminderControls => 'Controllo promemoria';
+
+  @override
+  String get settings_recurringBills => 'Bollette ricorrenti';
+
+  @override
+  String get settings_creditCardDueDates => 'Scadenze carte di credito';
+
+  @override
+  String get settings_loanInstallments => 'Rate prestiti';
+
+  @override
+  String get settings_certificatePayouts => 'Cedole certificati';
+
+  @override
+  String get settings_lentBorrowedDues => 'Scadenze prestiti/debiti';
+
+  @override
+  String get settings_invoiceWarranties => 'Garanzie fatture';
+
+  @override
+  String get settings_dangerZone => 'Zona pericolosa';
+
+  @override
+  String get settings_resetAllData => 'Reimposta tutti i dati';
+
+  @override
+  String get settings_resetAllDataSub =>
+      'Cancella tutti i dati e le scansioni delle fatture (salva prima un backup locale di sicurezza)';
+
+  @override
+  String get settings_resetAllDataConfirmTitle => 'Reimpostare tutti i dati?';
+
+  @override
+  String get settings_resetAllDataConfirmBody =>
+      'Tutti i conti, le transazioni, i budget, i prestiti, i certificati, i registri prestiti, le fatture e le impostazioni verranno eliminati definitivamente. Prima verrà creato un backup locale di sicurezza.';
+
+  @override
+  String get settings_resetEverything => 'Reimposta tutto';
+
+  @override
+  String get settings_confirmFactoryReset => 'Conferma ripristino totale';
+
+  @override
+  String get settings_confirmFactoryResetSub =>
+      'Autenticati per cancellare tutti i dati di Expensy';
+
+  @override
+  String get settings_allDataReset => 'Tutti i dati sono stati reimpostati.';
+
+  @override
+  String get settings_enterPinToConfirm => 'Inserisci PIN';
+
+  @override
+  String get settings_enterPinHint => 'Conferma con il tuo PIN';
+
+  @override
+  String settings_pinCooldown(int seconds) {
+    return 'Troppi tentativi. Attendi ${seconds}s.';
+  }
+
+  @override
+  String get settings_incorrectPin => 'PIN errato';
+
+  @override
+  String get settings_verify => 'Verifica';
+
+  @override
+  String get appLock_unlockTitle => 'Sblocca Expensy';
+
+  @override
+  String get appLock_biometricSubtitle =>
+      'Usa la biometria per accedere alle tue finanze';
+
+  @override
+  String get appLock_authContinue => 'Autenticati per continuare';
+
+  @override
+  String get appLock_usePin => 'Usa PIN';
+
+  @override
+  String get auth_revealBalancesTitle => 'Mostra saldi';
+
+  @override
+  String get auth_revealBalancesSub =>
+      'Autenticati per visualizzare gli importi nascosti';
+
+  @override
+  String get appLock_useBiometrics => 'Usa biometria';
+
+  @override
+  String get appLock_lockedTitle => 'Expensy è bloccata';
+
+  @override
+  String appLock_tooManyAttempts(int seconds) {
+    return 'Troppi tentativi. Riprova tra ${seconds}s';
+  }
+
+  @override
+  String appLock_incorrectPinAttempts(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'PIN errato ($count tentativi falliti)',
+      one: 'PIN errato (1 tentativo fallito)',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get appLock_enterPinToContinue =>
+      'Inserisci il tuo PIN per continuare';
+
+  @override
+  String get appLock_submitPin => 'Invia PIN';
+
+  @override
+  String get appLock_deleteLastDigit => 'Elimina ultima cifra';
+
+  @override
+  String get appLock_setPinTitle => 'Imposta PIN di blocco app';
+
+  @override
+  String get appLock_newPinLabel => 'Nuovo PIN (4–6 cifre)';
+
+  @override
+  String get appLock_confirmPinLabel => 'Conferma PIN';
+
+  @override
+  String get appLock_pinLengthError => 'Il PIN deve contenere da 4 a 6 cifre';
+
+  @override
+  String get appLock_pinMismatchError => 'I PIN non coincidono';
+
+  @override
+  String get appLock_savePin => 'Salva PIN';
+
+  @override
+  String get invoices_title => 'Cassaforte fatture';
+
+  @override
+  String get invoices_navLabel => 'Fatture';
+
+  @override
+  String invoices_navSub(int count) {
+    return '$count salvate';
+  }
+
+  @override
+  String invoices_scanError(String error) {
+    return 'Impossibile scansionare la fattura: $error';
+  }
+
+  @override
+  String get invoices_scannerUnavailable =>
+      'Scanner fotocamera non disponibile. Puoi importare dalla Galleria o un PDF.';
+
+  @override
+  String get invoices_sortNewest => 'Più recenti';
+
+  @override
+  String get invoices_sortWarrantyAsc => 'Garanzia in scadenza';
+
+  @override
+  String get invoices_sortAmountDesc => 'Importo più alto';
+
+  @override
+  String get invoices_sortBy => 'Ordina fatture';
+
+  @override
+  String get invoices_searchTooltip => 'Cerca fatture';
+
+  @override
+  String get invoices_closeSearchTooltip => 'Chiudi ricerca';
+
+  @override
+  String get invoices_sortTooltip => 'Ordina fatture';
+
+  @override
+  String get invoices_searchHint => 'Cerca titolo, negozio, etichetta o note…';
+
+  @override
+  String get invoices_clearSearchTooltip => 'Cancella ricerca';
+
+  @override
+  String get invoices_warranties => 'Garanzie';
+
+  @override
+  String get invoices_expiringSoon => 'Scad. ≤30g';
+
+  @override
+  String get invoices_filterExpired => 'Scadute';
+
+  @override
+  String get invoices_emptyTitle => 'Nessuna fattura salvata';
+
+  @override
+  String get invoices_noMatches => 'Nessuna fattura corrispondente';
+
+  @override
+  String get invoices_emptySub =>
+      'Tocca + per scansionare una ricevuta con la fotocamera o importare una foto / PDF.';
+
+  @override
+  String get invoices_noMatchesSub =>
+      'Prova con un altro titolo, negozio o etichetta.';
+
+  @override
+  String get invoices_scanInvoice => 'Scansiona fattura';
+
+  @override
+  String get invoices_fromGallery => 'Dalla galleria';
+
+  @override
+  String get invoices_importPdf => 'Importa PDF';
+
+  @override
+  String invoices_warrantyDaysLeft(int days) {
+    return 'Garanzia: ${days}g rimasti';
+  }
+
+  @override
+  String get invoices_warrantyExpired => 'Garanzia scaduta';
+
+  @override
+  String get invoices_editInvoice => 'Modifica fattura';
+
+  @override
+  String get invoices_deleteInvoice => 'Elimina fattura';
+
+  @override
+  String get invoices_deleteConfirm =>
+      'Eliminare questa fattura e la relativa scansione?';
+
+  @override
+  String get invoices_pdfDocument => 'Documento fattura PDF';
+
+  @override
+  String get invoices_pdfDocumentAttached => 'Documento PDF allegato';
+
+  @override
+  String get invoices_pdfMissing => 'File PDF non trovato sul dispositivo';
+
+  @override
+  String get invoices_pdfOpenFailed => 'Impossibile aprire la fattura PDF.';
+
+  @override
+  String get invoices_openPrint => 'Apri / Stampa';
+
+  @override
+  String get invoices_pdfShareFailed =>
+      'Impossibile condividere la fattura PDF.';
+
+  @override
+  String get invoices_vendor => 'Negozio / Fornitore';
+
+  @override
+  String get invoices_purchaseDate => 'Data di acquisto';
+
+  @override
+  String invoices_purchaseDateValue(String date) {
+    return 'Data di acquisto: $date';
+  }
+
+  @override
+  String get invoices_tag => 'Etichetta';
+
+  @override
+  String get invoices_warrantyStatus => 'Stato garanzia';
+
+  @override
+  String invoices_daysRemaining(int days) {
+    return '${days}g rimanenti';
+  }
+
+  @override
+  String invoices_validUntil(String date) {
+    return 'Valida fino al $date';
+  }
+
+  @override
+  String get invoices_titleRequiredError =>
+      'Inserisci un titolo per questa fattura.';
+
+  @override
+  String get invoices_priceInvalidError =>
+      'Inserisci un prezzo valido non negativo.';
+
+  @override
+  String invoices_saveFailed(String error) {
+    return 'Impossibile salvare la fattura: $error';
+  }
+
+  @override
+  String get invoices_saveInvoice => 'Salva fattura';
+
+  @override
+  String get invoices_ocrAutoFilled =>
+      'Compilato automaticamente tramite OCR offline — controlla prima di salvare.';
+
+  @override
+  String get invoices_itemTitleLabel => 'Articolo / Titolo fattura *';
+
+  @override
+  String get invoices_totalPriceLabel => 'Prezzo totale';
+
+  @override
+  String get invoices_warrantyHeader => 'GARANZIA';
+
+  @override
+  String get invoices_warranty6Months => '6 mesi';
+
+  @override
+  String get invoices_warranty1Year => '1 anno';
+
+  @override
+  String get invoices_warranty2Years => '2 anni';
+
+  @override
+  String get invoices_warranty3Years => '3 anni';
+
+  @override
+  String get invoices_warrantyReminderTitle => 'Promemoria scadenza garanzia';
+
+  @override
+  String invoices_warrantyReminderSub(String date) {
+    return 'Scade il $date (avvisi 7g prima e il giorno stesso)';
+  }
+
+  @override
+  String get invoices_categoryTagLabel => 'Etichetta categoria (opzionale)';
+
+  @override
+  String get invoices_categoryTagHint =>
+      'Elettronica, Elettrodomestico, Auto...';
+
+  @override
+  String get invoices_notesSerialLabel => 'Note / Numero di serie';
+
+  @override
+  String get invoices_removePage => 'Rimuovi pagina';
+
+  @override
+  String get backup_csvNeedsRows =>
+      'Il file CSV deve contenere una riga di intestazione e almeno una riga di dati.';
+
+  @override
+  String backup_csvImported(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Importate $count transazioni dal CSV.',
+      one: 'Importata 1 transazione dal CSV.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String backup_csvReadFailed(String error) {
+    return 'Impossibile leggere il CSV: $error';
+  }
+
+  @override
+  String get backup_csvTemplateSaved => 'Modello CSV salvato.';
+
+  @override
+  String backup_csvTemplateFailed(String error) {
+    return 'Impossibile salvare il modello: $error';
+  }
+
+  @override
+  String get backup_lentRepayments => 'Rimborsi prestiti';
+
+  @override
+  String get backup_invoicesVault => 'Cassaforte fatture';
+
+  @override
+  String get backup_encryptEnc => 'Crittografa backup (.enc)';
+
+  @override
+  String get backup_importGenericCsv => 'Importa CSV generico';
+
+  @override
+  String get backup_csvTemplateHeader => 'Modello CSV';
+
+  @override
+  String get backup_csvTemplateDesc =>
+      'Salva un CSV pronto da compilare con righe di esempio per facilitare l\'importazione.';
+
+  @override
+  String get backup_downloadCsvTemplate => 'Scarica modello CSV';
+
+  @override
+  String get backup_saveCsvTemplateTitle => 'Salva modello CSV';
+
+  @override
+  String get backup_mapperSkip => '— Salta —';
+
+  @override
+  String backup_mapperColumn(int index) {
+    return 'Colonna $index';
+  }
+
+  @override
+  String get backup_mapperTab => 'TAB';
+
+  @override
+  String get backup_mapperTitle => 'Mappa colonne CSV';
+
+  @override
+  String backup_mapperSubtitle(String fileName, int count, String delimiter) {
+    return '$fileName · $count righe (delimitatore: \"$delimiter\")';
+  }
+
+  @override
+  String get backup_mapperTypeLabel => 'Tipo (Entrata/Uscita)';
+
+  @override
+  String get backup_mapperRequiredError =>
+      'Associa sia la colonna Data che quella Importo.';
+
+  @override
+  String backup_mapperImportFailed(String error) {
+    return 'Importazione non riuscita: $error';
+  }
+
+  @override
+  String backup_mapperImportRows(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Importa $count righe',
+      one: 'Importa 1 riga',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get backup_zipEncodeFailed =>
+      'Impossibile creare l\'archivio ZIP di backup.';
+
+  @override
+  String get backup_zipMissingJson =>
+      'Archivio di backup non valido: backup.json non trovato nello ZIP.';
+
+  @override
+  String get backup_zipReadJsonFailed =>
+      'Archivio di backup non valido: impossibile leggere backup.json.';
+
+  @override
+  String get backup_encFileTooShort => 'Il file è danneggiato o troppo corto.';
+
+  @override
+  String get backup_encInvalidFormat =>
+      'Formato di backup non valido o non riconosciuto.';
+
+  @override
+  String get backup_encCorrupted => 'Backup crittografato danneggiato.';
+
+  @override
+  String get backup_encWrongPassword =>
+      'Password errata o file di backup danneggiato.';
+
+  @override
+  String backup_valNewerVersion(int version, int currentVersion) {
+    return 'La versione del backup ($version) è più recente della versione attuale dell\'app ($currentVersion).';
+  }
+
+  @override
+  String backup_valOrphanPayments(int count) {
+    return 'Trovati $count rimborsi parziali senza una voce prestito/debito corrispondente.';
+  }
+
+  @override
+  String backup_valOrphanSplits(int count) {
+    return 'Trovate $count suddivisioni senza una transazione principale.';
+  }
+
+  @override
+  String backup_valOrphanHistory(int count) {
+    return 'Trovati $count record di cronologia ricorrenze senza un pagamento ricorrente principale.';
+  }
+
+  @override
+  String backup_valMissingTxAccounts(int count) {
+    return '$count transazioni fanno riferimento a conti non presenti in questo backup.';
+  }
+
+  @override
+  String backup_valMissingRecAccounts(int count) {
+    return '$count regole ricorrenti fanno riferimento a conti non presenti in questo backup.';
+  }
+
+  @override
+  String backup_valMissingPresetAccounts(int count) {
+    return '$count modelli rapidi fanno riferimento a conti non presenti in questo backup.';
+  }
+
+  @override
+  String backup_valOrphanSubcategories(int count) {
+    return '$count sottocategorie fanno riferimento a una categoria principale mancante e verranno promosse al ripristino.';
+  }
+
+  @override
+  String get export_asCsv => 'Esporta come CSV';
+
+  @override
+  String get export_formatCsv => 'Valori separati da virgola (.csv)';
+
+  @override
+  String get export_formatCsvOption => 'CSV';
+
+  @override
+  String get export_typeHeader => 'TIPO';
+
+  @override
+  String get export_noTransactionsInRange =>
+      'Nessuna transazione in questo intervallo di date';
+
+  @override
+  String get export_excelEncodeFailed => 'Codifica Excel non riuscita';
+
+  @override
+  String get recurring_sortDueAsc => 'Prossima scadenza (prima le imminenti)';
+
+  @override
+  String get recurring_sortDueDesc =>
+      'Prossima scadenza (prima le più lontane)';
+
+  @override
+  String get recurring_sortAmountDesc => 'Importo (Alto → Basso)';
+
+  @override
+  String get recurring_sortAmountAsc => 'Importo (Basso → Alto)';
+
+  @override
+  String get recurring_sortFrequency => 'Frequenza (Giornaliera → Annuale)';
+
+  @override
+  String get recurring_sortNameAsc => 'Nome (A → Z)';
+
+  @override
+  String get recurring_sortTitle => 'Ordina pagamenti ricorrenti';
+
+  @override
+  String get recurring_payCustomAmount => 'Paga importo personalizzato';
+
+  @override
+  String recurring_amountWithCurrency(String currency) {
+    return 'Importo ($currency)';
+  }
+
+  @override
+  String get recurring_invalidPositiveAmount =>
+      'Inserisci un importo positivo valido';
+
+  @override
+  String get recurring_payNow => 'Paga ora';
+
+  @override
+  String recurring_paidAmount(String amount) {
+    return 'Pagato $amount';
+  }
+
+  @override
+  String get recurring_accountRequired => 'Seleziona un conto.';
+
+  @override
+  String get recurring_frequencyMinError =>
+      'La frequenza deve essere almeno 1.';
+
+  @override
+  String get recurring_categoryRequired => 'Seleziona una categoria.';
+
+  @override
+  String get recurring_skippedRestored => 'Pagamento saltato ripristinato.';
+
+  @override
+  String get recurring_undoPaidTitle => 'Annullare il pagamento effettuato?';
+
+  @override
+  String get recurring_undoPaidConfirm =>
+      'Questa operazione rimuove la transazione collegata (se presente), ripristina il saldo del conto e riporta indietro la prossima scadenza.';
+
+  @override
+  String get recurring_paidRestored => 'Pagamento effettuato ripristinato.';
+
+  @override
+  String get installment_congratulations => 'Congratulazioni! 🎉';
+
+  @override
+  String installment_completedMessage(String name) {
+    return 'Hai completato tutte le rate per \"$name\".';
+  }
+
+  @override
+  String get installment_totalPaidCaps => 'TOTALE PAGATO';
+
+  @override
+  String get installment_paymentsCaps => 'PAGAMENTI';
+
+  @override
+  String get installment_completedFooter =>
+      'Questa rateizzazione è stata rimossa dall\'elenco delle ricorrenze attive. Tutte le transazioni passate restano al sicuro nella cronologia.';
+
+  @override
+  String get installment_awesome => 'Fantastico!';
+
+  @override
+  String get transactions_sortTooltip => 'Ordina transazioni';
+
+  @override
+  String get transactions_sortTitle => 'Ordina transazioni';
+
+  @override
+  String get transactions_sortNewest => 'Più recenti';
+
+  @override
+  String get transactions_sortOldest => 'Meno recenti';
+
+  @override
+  String get transactions_sortHighest => 'Importo più alto';
+
+  @override
+  String get transactions_sortLowest => 'Importo più basso';
+
+  @override
+  String get transactions_presetAllTime => 'Tutto il periodo';
+
+  @override
+  String get transactions_presetThisMonth => 'Questo mese';
+
+  @override
+  String get transactions_presetLastMonth => 'Mese scorso';
+
+  @override
+  String get transactions_presetLast30 => 'Ultimi 30 giorni';
+
+  @override
+  String get transactions_presetCustomRange => 'Intervallo personalizzato';
+
+  @override
+  String get transactions_certificateProtected =>
+      'Le transazioni dei certificati sono protette e non possono essere eliminate qui.';
+
+  @override
+  String transactions_deletedSkippedCerts(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count transazioni certificato saltate',
+      one: '1 transazione certificato saltata',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get add_transaction_duplicateAction => 'Duplica (Registra di nuovo)';
+
+  @override
+  String get add_transaction_saveAsPreset => 'Salva come modello';
+
+  @override
+  String get add_transaction_makeRecurring => 'Rendi ricorrente';
+
+  @override
+  String add_transaction_useSuggestedCategory(String category) {
+    return 'Usa $category';
+  }
+
+  @override
+  String get home_showBalancesTooltip => 'Mostra saldi';
+
+  @override
+  String get home_hideBalancesTooltip => 'Nascondi saldi';
+
+  @override
+  String get more_backupNudgeNeverTitle => 'Esegui il backup dei dati';
+
+  @override
+  String get more_backupNudgeOldTitle => 'Il backup ha più di 30 giorni';
+
+  @override
+  String get more_backupNudgeBody =>
+      'Le tue finanze sono salvate solo su questo dispositivo. Crea un backup locale per proteggerle.';
+
+  @override
+  String get more_dismiss => 'Ignora';
+
+  @override
+  String get accounts_amountOwedToggle => 'Importo dovuto';
+
+  @override
+  String get accounts_overpaidToggle => 'Credito (+)';
+
+  @override
+  String get accounts_creditOverpaymentBalance => 'Saldo a credito / Eccedenza';
+
+  @override
+  String get accounts_creditOverpaymentHelper =>
+      'Salvato come saldo positivo a credito su questa carta.';
+
+  @override
+  String get budget_refundGoalTitle => 'Rimborsare il saldo risparmiato?';
+
+  @override
+  String budget_refundGoalBody(String amount) {
+    return 'Questo obiettivo contiene ancora $amount. Scegli un conto su cui rimborsare i fondi:';
+  }
+
+  @override
+  String get budget_refundToAccount => 'Rimborsa sul conto';
+
+  @override
+  String get budget_discardFunds => 'Scarta fondi';
+
+  @override
+  String get budget_refundAndDelete => 'Rimborsa ed elimina';
+
+  @override
+  String savings_exceedsBalance(String amount) {
+    return 'Supera il saldo risparmiato ($amount)';
+  }
+
+  @override
+  String lended_paidAmountLabel(String amount) {
+    return 'Pagato $amount';
+  }
+
+  @override
+  String lended_leftAmountLabel(String amount) {
+    return 'Rimasto $amount';
+  }
+
+  @override
+  String lended_repaymentsHeader(int count) {
+    return 'Rimborsi ($count)';
+  }
+
+  @override
+  String get lended_deleteRepaymentTooltip => 'Elimina rimborso';
+
+  @override
+  String get lended_deleteRepaymentConfirm =>
+      'Eliminare questo rimborso parziale?';
+
+  @override
+  String get lended_repaymentDeleted => 'Rimborso eliminato';
+
+  @override
+  String get lended_payPart => 'Paga parte';
+
+  @override
+  String get lended_settleConfirm =>
+      'Segnare questa voce come interamente saldata?';
+
+  @override
+  String get lended_deleteRecordConfirm => 'Eliminare questa voce?';
+
+  @override
+  String lended_amountBelowPaid(String amount) {
+    return 'Non può essere inferiore a quanto pagato ($amount)';
+  }
+
+  @override
+  String get lended_clearDueDateTooltip => 'Rimuovi data di scadenza';
+
+  @override
+  String get lended_recordPartialPayment => 'Registra pagamento parziale';
+
+  @override
+  String lended_remainingAmountLabel(String amount) {
+    return 'Rimanente: $amount';
+  }
+
+  @override
+  String lended_paymentAmountLabel(String currency) {
+    return 'Importo pagamento ($currency)';
+  }
+
+  @override
+  String get lended_accountOptional => 'Conto (opzionale)';
+
+  @override
+  String get lended_noAccountLinked => 'Nessun conto collegato';
+
+  @override
+  String get lended_positiveAmountError => 'Inserisci un importo positivo';
+
+  @override
+  String lended_exceedsRemainingError(String amount) {
+    return 'Non può superare il rimanente $amount';
+  }
+
+  @override
+  String lended_paymentRecorded(String amount) {
+    return 'Pagamento di $amount registrato';
+  }
+
+  @override
+  String get lended_savePayment => 'Salva pagamento';
+
+  @override
+  String get loans_skippedEntry => 'Saltato';
+
+  @override
+  String loans_overpaymentWarning(String amount) {
+    return 'L\'importo supera il saldo residuo ($amount).';
+  }
+
+  @override
+  String certificates_percentPerAnnum(String rate) {
+    return '$rate% annuo';
+  }
+
+  @override
+  String certificates_earlyRedeemBanner(String date) {
+    return 'Questo certificato scade il $date. Il riscatto anticipato può comportare penali bancarie o la perdita degli interessi residui.';
+  }
+
+  @override
+  String certificates_earlyRedeemWarning(String date) {
+    return 'Attenzione: il riscatto prima della scadenza ($date) può comportare penali.';
+  }
+
+  @override
+  String get wishlist_useLinkedGoalFunds => 'Usa fondi obiettivo collegato';
+
+  @override
+  String wishlist_useLinkedGoalFundsSub(String amount, String goalName) {
+    return 'Evita doppio addebito ($amount risparmiati in $goalName)';
+  }
+
+  @override
+  String wishlist_convertedPreview(String amount, String accountName) {
+    return '≈ $amount da $accountName';
+  }
+
+  @override
+  String wishlist_rateUnavailable(String fromCurrency, String toCurrency) {
+    return 'Tasso di cambio non disponibile per $fromCurrency → $toCurrency';
+  }
+
+  @override
+  String get assets_deleteConfirm => 'Eliminare questo bene?';
+
+  @override
+  String categories_usageSubcategories(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count sottocategorie',
+      one: '1 sottocategoria',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String categories_usageBudgets(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count budget',
+      one: '1 budget',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String categories_usageRecurring(int count) {
+    return '$count ricorrenti';
+  }
+
+  @override
+  String categories_usagePresets(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count modelli',
+      one: '1 modello',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String categories_usageTransactions(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count transazioni',
+      one: '1 transazione',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String categories_usageSplits(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count suddivisioni',
+      one: '1 suddivisione',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get categories_deleteConfirm => 'Eliminare questa categoria?';
+
+  @override
+  String categories_deleteUsedConfirm(String details) {
+    return 'Usata da: $details. I budget per questa categoria verranno rimossi.';
+  }
+
+  @override
+  String get categories_deleteSubConfirm => 'Eliminare questa sottocategoria?';
+
+  @override
+  String categories_deleteSubUsedConfirm(String details) {
+    return 'Usata da: $details. I budget per questa sottocategoria verranno rimossi.';
+  }
+
+  @override
+  String get onboarding_accountNameRequired =>
+      'Inserisci il nome del conto o tocca Salta per ora.';
+
+  @override
+  String creditCard_crossCurrencyDeduction(String amount, String accountName) {
+    return '≈ $amount verranno addebitati su $accountName';
+  }
+
+  @override
+  String get netWorth_range7D => '7G';
+
+  @override
+  String get netWorth_range30D => '30G';
+
+  @override
+  String get netWorth_range90D => '90G';
+
+  @override
+  String get netWorth_range1Y => '1A';
+
+  @override
+  String get netWorth_rangeAll => 'TUTTO';
+
+  @override
+  String get calendar_certMaturity => 'Scadenza';
+
+  @override
+  String get calendar_certPayout => 'Cedola';
+
+  @override
+  String get calendar_creditCardsDue => 'Scadenze carte di credito';
+
+  @override
+  String get wrapped_saveReceiptDialogTitle => 'Salva ricevuta Wrapped';
+
+  @override
+  String get wrapped_receiptSaved => 'Immagine ricevuta salvata.';
+
+  @override
+  String wrapped_receiptSaveFailed(String error) {
+    return 'Impossibile salvare la ricevuta: $error';
+  }
+
+  @override
+  String get wrapped_saveReceiptPng => 'Salva ricevuta PNG';
+
+  @override
+  String get currency_converter_logExpense => 'Registra spesa';
+
+  @override
+  String get backup_createEncTitle => 'Crittografa backup';
+
+  @override
+  String get backup_createEncDesc =>
+      'Imposta una password per proteggere questo backup con crittografia AES-GCM-256. Se la dimentichi, il backup non potrà essere ripristinato.';
+
+  @override
+  String get backup_createEncAction => 'Crittografa e salva';
+
+  @override
+  String get backup_wrongPasswordRetry => 'Password errata. Riprova.';
+
+  @override
+  String get backup_mergeRestore => 'Ripristino con unione';
+
+  @override
+  String get backup_mergeRestoreDesc =>
+      'Aggiunge nuovi record dal backup lasciando invariati i dati e i saldi locali esistenti.';
+
+  @override
+  String backup_mergeRestoredSummary(int inserted, int skipped) {
+    return 'Unione completata: $inserted nuovi aggiunti, $skipped esistenti ignorati.';
+  }
+
+  @override
+  String backup_missingPrereqWarning(String deps) {
+    return 'Mancante nel backup: $deps. Ripristinare senza potrebbe lasciare record scollegati.';
+  }
+
+  @override
+  String get backup_emptyBackupMessage =>
+      'Questo backup non contiene record ripristinabili.';
+
+  @override
+  String get backup_undoAvailableBanner =>
+      'Dati precedenti salvati: puoi annullare l’ultimo ripristino.';
+
+  @override
+  String get backup_undoRestoreBtn => 'Annulla ripristino';
+
+  @override
+  String get backup_confirmDisableAutoTitle =>
+      'Disattivare il backup automatico?';
+
+  @override
+  String get backup_confirmDisableAutoBody =>
+      'Questo rimuove la cartella selezionata e cancella la password di crittografia. Dovrai reimpostarle se lo riattivi.';
+
+  @override
+  String get backup_confirmDisableEncTitle =>
+      'Disattivare la crittografia automatica?';
+
+  @override
+  String get backup_confirmDisableEncBody =>
+      'I futuri backup automatici saranno salvati senza crittografia e la password salvata verrà cancellata.';
+
+  @override
+  String get backup_disableAction => 'Disattiva';
+
+  @override
+  String get backup_autoPending =>
+      'Nessun backup automatico è stato ancora eseguito.';
+
+  @override
+  String backup_autoNextRun(String time) {
+    return 'Prossima esecuzione prevista: $time';
+  }
+
+  @override
+  String backup_autoSkipped(String reason) {
+    return 'Backup automatico ignorato: $reason';
+  }
+
+  @override
+  String backup_folderSelectFailed(String error) {
+    return 'Impossibile selezionare la cartella: $error';
+  }
+
+  @override
+  String get backup_csvDateFormat => 'Formato data';
+
+  @override
+  String get backup_csvDateAuto => 'Auto';
+
+  @override
+  String get backup_csvDateDmy => 'GG/MM/AAAA';
+
+  @override
+  String get backup_csvDateMdy => 'MM/GG/AAAA';
+
+  @override
+  String get backup_csvDateYmd => 'AAAA-MM-GG';
+
+  @override
+  String get backup_csvFallbackAccount => 'Conto predefinito';
+
+  @override
+  String get backup_csvDuplicateColError =>
+      'Ogni campo obbligatorio deve essere mappato a una colonna diversa.';
+
+  @override
+  String backup_csvPreviewHeader(int valid, int skipped, int duplicates) {
+    return 'Anteprima · $valid valide, $skipped ignorate, $duplicates duplicate';
+  }
+
+  @override
+  String backup_csvImportSummary(int imported, int skipped, int duplicates) {
+    return 'Importate $imported righe ($skipped ignorate, $duplicates duplicate).';
+  }
+
+  @override
+  String backup_greenStashImportedSummary(int count, int contributions) {
+    return 'Importati $count obiettivi e $contributions contributi da GreenStash.';
+  }
+
+  @override
+  String backup_trackWalletImportedSummary(
+      int imported, int skipped, int duplicates) {
+    return 'Importate $imported transazioni da TrackWallet ($skipped ignorate, $duplicates duplicate).';
+  }
+
+  @override
+  String get backup_csvEncodingHint =>
+      'Impossibile decodificare il file. Salva il CSV come UTF-8 e riprova.';
+
+  @override
+  String get backup_csvNoAccountError =>
+      'Crea un conto non in oro prima di importare transazioni CSV.';
+
+  @override
+  String get export_csvRoundTripNote =>
+      'CSV è ideale per fogli di calcolo e reimportazioni di base. Usa Backup (.zip / .enc) per un backup completo senza perdite.';
+
+  @override
+  String get export_asCsvLabel => 'Esporta come CSV (.csv)';
 }

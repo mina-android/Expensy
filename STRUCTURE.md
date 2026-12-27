@@ -27,11 +27,12 @@ flowchart TD
     subgraph Database ["Persistence Layer (Drift / SQLite Isolate)"]
         AppDB["AppDatabase (Drift NativeDatabase via Dart FFI)"]
         Facade["DBHelper (Static Backward-Compatible Facade)"]
-        Tables["20 Drift Relational Tables (Schema v32 adding lended_payments & invoices on top of v31 recurring_payments/transaction_presets to_account_id & to_amount, categories.parent_id, paid_via_account_id, certificate_id, lended_money.currency)"]
+        Tables["20 Drift Relational Tables (Schema v34: recurring_history.transaction_id, categories.exclude_from_totals, recurring_payments.is_paused)"]
     end
 
     subgraph Background ["Native & Asynchronous Services"]
-        Notif["NotificationBootstrap & Reminder Services"]
+        Notif["NotificationCore & Reminder Services (single-init plugin)"]
+        Lock["AppLockGate (mounted at MaterialApp.builder) & AppLockService"]
         WM["WorkmanagerService (Periodic Background Auto-Pay & Scheduled Auto-Backup)"]
         ERService["ExchangeRateService (HTTP to open.er-api & Fawaz Gold)"]
         Widgets["HomeWidget (Accounts & Budget Glanceables)"]
@@ -56,7 +57,7 @@ flowchart TD
 
 ## 2. Database Entity-Relationship Diagram (ERD)
 
-The database runs on SQLite through Drift (`AppDatabase`, Schema Version 28). Operations are executed asynchronously in a background isolate via Dart FFI.
+The database runs on SQLite through Drift (`AppDatabase`, Schema Version 34, 20 registered tables). Operations are executed asynchronously in a background isolate via Dart FFI. `AssetItems` has been removed from `@DriftDatabase`; `LendedPayments` and `Invoices` are formally registered. Schema v34 adds `recurring_history.transaction_id` (nullable `TEXT`) and `categories.exclude_from_totals` (`INTEGER NOT NULL DEFAULT 0`).
 
 ```mermaid
 erDiagram
@@ -122,6 +123,7 @@ erDiagram
         INTEGER color_value
         INTEGER icon_code_point
         INTEGER order_index
+        INTEGER exclude_from_totals "Schema v34: 0 or 1 (Budgets, Pacing, Forecast & Daily Spendings)"
     }
 
     TRANSACTIONS {
@@ -167,6 +169,7 @@ erDiagram
         TEXT recurring_type "subscription | utility | salary | etc"
         INTEGER auto_pay_enabled
         TEXT auto_pay_time "HH:mm"
+        INTEGER is_paused "Schema v33: 0 or 1"
     }
 
     RECURRING_HISTORY {
@@ -176,6 +179,7 @@ erDiagram
         TEXT date "ISO8601"
         REAL amount
         TEXT currency
+        TEXT transaction_id "Nullable Schema v34: linked tx/transfer leg for undo"
     }
 
     BUDGETS {
@@ -363,7 +367,7 @@ sequenceDiagram
     end
 
     Main->>UI: runApp(ChangeNotifierProvider.value(provider))
-    UI->>UI: DynamicColorBuilder -> Build MainShell
+    UI->>UI: DynamicColorBuilder -> MaterialApp.builder (AppLockGate) -> MainShell
     
     opt Widget Tap or Shortcut Launch
         OS->>Main: Intent with quick_add / expense / income route
@@ -533,11 +537,14 @@ Backup files (`.zip`, or encrypted `.enc` wrapping the `.zip` bytes) bundle `bac
 2. **Network Request Throttling:**
    - `ExchangeRateService.shouldAttemptFetch()` prevents repeated HTTP calls to `open.er-api.com` and metals APIs. If a fetch fails (e.g. offline, timeout), a 15-minute cooldown is enforced before another background attempt is permitted.
 
-3. **In-Isolate Database Execution:**
-   - All SQLite queries and schema migrations run through `NativeDatabase.createInBackground(file)` in Drift, ensuring heavy table scans, full text searches, and aggregations never drop UI frames on the main Flutter thread.
+3. **In-Isolate Database Execution & Multi-Engine Lock Safety:**
+   - All SQLite queries and schema migrations run through `NativeDatabase.createInBackground(file, setup: _configureSqlite)` in Drift, configuring `busy_timeout = 10000`, `journal_mode = WAL`, `synchronous = NORMAL`, and `foreign_keys = ON` before `onCreate`/`onUpgrade` so concurrent main-UI and WorkManager engines never fail with `SqliteException(5): database is locked`. `onCreate` runs inside an atomic transaction, `WorkmanagerService` delays its first periodic run by 30 minutes, and `AppProvider._retryOnDbLock` resets the singleton via `DBHelper.resetInstance()` to clear any cached Drift `_migrationError`.
 
-4. **Memoized Filter Caching:**
+4. **Memoized Filter Caching & v1.4.0 Features:**
    - `TransactionsScreen` memoizes the unified search and sort pass across transactions, lended items, savings contributions, and loans via `_lastFilterSignature`, eliminating redundant loop evaluations on every widget rebuild or cursor animation.
+   - `NotificationCore` (`lib/services/notification_core.dart`) consolidates plugin initialization, timezone setup, deterministic `stableHash`, DST-safe date math (`subtractDaysCalendar`, `toUtcTZDate`), and fallback scheduling while preserving warm deep-link tap callbacks.
+   - `AppLockGate` wraps the app at `MaterialApp.builder` so all cold-start routes and deep-links respect PIN/biometric locking (strict digit PIN validation + 5-attempt / 30s lockout cooldown).
+   - v1.4.0 (Schema v34) adds recurring pause/resume (`is_paused`), variable-amount pay (`overrideAmount`), undo paid recurring (`MarkPaidResult` + `undoPaidRecurring` using `recurring_history.transaction_id`), offline Arabic OCR (`Tesseract4Android 4.9.0` via JitPack + bundled `ara.traineddata` + `ExifInterface` + background `ExecutorService` + `runOcrMulti` up to 5 pages + hardened `InvoiceOcrParser`), **152 sovereign currencies** (`currencyDecimals` `0/2/3` + Fawaz FX fallback), **87 append-only category icons**, `monthStartDay` `1–30` with `_cycleDate()` clamping, `AppCategory.excludeFromTotals` (filtered strictly in Budgets, `overallMonthlyBudgetPacing`, Insights Spending Forecast, & Daily Spendings while retaining full monthly totals), `confirmRevealBalances` biometric/PIN gate, `FintechSearchBar` / `CollapsibleFintechSearchBar`, `FintechCurrencyField`, `FintechTimeField`, upgraded clearable `FintechDateField` & `AmountInputField`, standardized `AppDropdown`, unified `FintechDialog` & `r=16` fields / `r=14, h=48` buttons across screens/sheets/onboarding/export, Certificates & Credit Cards due-date surfacing, encrypted backups & nudge, **Merge Restore** (`AppDatabase.mergeBackup`, skip-by-ID), **persistent Undo Restore** (surviving restarts & Factory Reset), **hardened `ExpensySafPlugin`/`SecretStore`/UUID auto-backup locking/atomic invoice temp-dir swap**, **hardened CSV/TrackWallet/GreenStash importers (`ImportResult`, duplicate skipping, atomic GreenStash batch)**, `test/fixtures/expensy_v34_full_golden.json` & `test/backup_restore_comprehensive_test.dart`, Wrapped month browser & PNG export, global `formatAmountMasked`, and **`1,740` ARB keys** across all 12 locales.
 
 ---
 

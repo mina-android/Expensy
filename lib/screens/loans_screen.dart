@@ -1,8 +1,8 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
-import 'package:intl/intl.dart';
 import '../models/models.dart';
 import '../providers/app_provider.dart';
+import '../services/notification_core.dart';
 import '../widgets/shared_widgets.dart';
 import '../widgets/fintech_components.dart';
 import '../theme/app_theme.dart';
@@ -27,10 +27,10 @@ class _LoansScreenState extends State<LoansScreen> {
     );
   }
 
-  Color _barColor(double pct) {
-    if (pct >= 0.8) return kSuccessColor; // Green
-    if (pct >= 0.4) return kWarningColor; // Orange
-    return kDangerColor; // Red
+  Color _barColor(double pct, Brightness b) {
+    if (pct >= 0.8) return successColor(b);
+    if (pct >= 0.4) return warningColor(b);
+    return dangerColor(b);
   }
 
   @override
@@ -38,38 +38,58 @@ class _LoansScreenState extends State<LoansScreen> {
     final app = context.watch<AppProvider>();
     final l10n = AppLocalizations.of(context)!;
     final cs = Theme.of(context).colorScheme;
+    final brightness = Theme.of(context).brightness;
+    final loanAccent = loanAccentColor(brightness);
+    final hideBalance = app.settings.hideBalance;
     final cur = app.settings.currency;
 
     final activeLoans = app.loans.where((l) => !l.isSettled).toList();
     final settledLoans = app.loans.where((l) => l.isSettled).toList();
 
+    // Flatten into a single lazy ListView.builder model:
+    // items are either Loan or null (settled section header).
+    final entries = <({Loan? loan, bool isSettled})>[
+      for (final l in activeLoans) (loan: l, isSettled: false),
+      if (settledLoans.isNotEmpty) (loan: null, isSettled: true),
+      for (final l in settledLoans) (loan: l, isSettled: true),
+    ];
+
+    final bottomPad = 110.0 + MediaQuery.viewPaddingOf(context).bottom;
+
     return Scaffold(
       appBar: AppBar(
-        title: Text(l10n.loans_title, style: const TextStyle(fontWeight: FontWeight.w800)),
+        title: Text(l10n.loans_title,
+            style: const TextStyle(fontWeight: FontWeight.w800)),
       ),
       body: Column(
         children: [
-          // Summary row
           if (app.loans.isNotEmpty)
             Padding(
-              padding: const EdgeInsets.fromLTRB(14, 8, 14, 8),
+              padding: const EdgeInsetsDirectional.fromSTEB(14, 8, 14, 8),
               child: Row(
                 children: [
                   FintechSummaryChip(
                     label: l10n.loans_outstandingDebt,
-                    value: formatAmount(app.totalOutstandingLoanDebt, cur),
-                    color: loanAccentColor(Theme.of(context).brightness),
+                    value: formatAmountMasked(
+                      app.totalOutstandingLoanDebt,
+                      cur,
+                      hideBalance,
+                    ),
+                    color: loanAccent,
                   ),
                   const SizedBox(width: 8),
                   FintechSummaryChip(
                     label: l10n.loans_monthlyObligation,
-                    value: formatAmount(app.totalMonthlyLoanObligation, cur),
+                    value: formatAmountMasked(
+                      app.totalMonthlyLoanObligation,
+                      cur,
+                      hideBalance,
+                    ),
                     color: cs.primary,
                   ),
                 ],
               ),
             ),
-          
           Expanded(
             child: app.loans.isEmpty
                 ? EmptyState(
@@ -77,24 +97,17 @@ class _LoansScreenState extends State<LoansScreen> {
                     message: l10n.loans_noLoans,
                     subMessage: l10n.loans_noLoansSub,
                   )
-                : ListView(
-                    padding: const EdgeInsets.fromLTRB(14, 6, 14, 110),
-                    children: [
-                      if (activeLoans.isNotEmpty) ...[
-                        ...activeLoans.map((l) => _LoanCard(
-                              loan: l,
-                              app: app,
-                              barColor: _barColor(app.loanProgress(l)),
-                              onTap: () => Navigator.push(
-                                context,
-                                ExpensyRoute(builder: (_) => LoanDetailScreen(loan: l)),
-                              ),
-                              onLongPress: () => _openSheet(context, existing: l),
-                            )),
-                      ],
-                      if (settledLoans.isNotEmpty) ...[
-                        Padding(
-                          padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 4),
+                : ListView.builder(
+                    padding:
+                        EdgeInsetsDirectional.fromSTEB(14, 6, 14, bottomPad),
+                    itemCount: entries.length,
+                    itemBuilder: (ctx, i) {
+                      final entry = entries[i];
+                      final l = entry.loan;
+                      if (l == null) {
+                        return Padding(
+                          padding: const EdgeInsets.symmetric(
+                              vertical: 12, horizontal: 4),
                           child: Text(
                             l10n.loans_settled,
                             style: TextStyle(
@@ -104,29 +117,47 @@ class _LoansScreenState extends State<LoansScreen> {
                               letterSpacing: 0.5,
                             ),
                           ),
+                        );
+                      }
+                      final payments = app.loanPaymentsFor(l.id);
+                      final paidCount =
+                          payments.where((p) => p.amount > 0).length;
+                      final paidSum =
+                          payments.fold<double>(0.0, (s, p) => s + p.amount);
+                      final remaining =
+                          (l.totalPayable - paidSum).clamp(0.0, double.infinity);
+                      final progress = l.totalPayable > 0
+                          ? (paidSum / l.totalPayable).clamp(0.0, 1.0)
+                          : 0.0;
+
+                      final card = _LoanCard(
+                        loan: l,
+                        app: app,
+                        paidCount: paidCount,
+                        remaining: remaining,
+                        progress: progress,
+                        hideBalance: hideBalance,
+                        barColor: entry.isSettled
+                            ? successColor(brightness)
+                            : _barColor(progress, brightness),
+                        onTap: () => Navigator.push(
+                          context,
+                          ExpensyRoute(
+                              builder: (_) => LoanDetailScreen(loan: l)),
                         ),
-                        ...settledLoans.map((l) => Opacity(
-                              opacity: 0.6,
-                              child: _LoanCard(
-                                loan: l,
-                                app: app,
-                                barColor: kSuccessColor,
-                                onTap: () => Navigator.push(
-                                  context,
-                                  ExpensyRoute(builder: (_) => LoanDetailScreen(loan: l)),
-                                ),
-                                onLongPress: () => _openSheet(context, existing: l),
-                              ),
-                            )),
-                      ],
-                    ],
+                        onLongPress: () => _openSheet(context, existing: l),
+                      );
+                      return entry.isSettled
+                          ? Opacity(opacity: 0.6, child: card)
+                          : card;
+                    },
                   ),
           ),
         ],
       ),
       floatingActionButton: FintechFab(
         tooltip: l10n.loans_addLoan,
-        color: const Color(0xFF4A148C),
+        color: loanAccent,
         onPressed: () => _openSheet(context),
       ),
     );
@@ -136,6 +167,10 @@ class _LoansScreenState extends State<LoansScreen> {
 class _LoanCard extends StatelessWidget {
   final Loan loan;
   final AppProvider app;
+  final int paidCount;
+  final double remaining;
+  final double progress;
+  final bool hideBalance;
   final Color barColor;
   final VoidCallback onTap;
   final VoidCallback onLongPress;
@@ -143,6 +178,10 @@ class _LoanCard extends StatelessWidget {
   const _LoanCard({
     required this.loan,
     required this.app,
+    required this.paidCount,
+    required this.remaining,
+    required this.progress,
+    required this.hideBalance,
     required this.barColor,
     required this.onTap,
     required this.onLongPress,
@@ -151,22 +190,17 @@ class _LoanCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
-    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final brightness = Theme.of(context).brightness;
+    final isDark = brightness == Brightness.dark;
     final cur = loan.currency;
     final l10n = AppLocalizations.of(context)!;
-    final progress = app.loanProgress(loan);
-    final remaining = app.loanRemaining(loan);
-
-    final df = DateFormat('MMM dd, yyyy');
 
     return Container(
       margin: const EdgeInsets.only(bottom: 12),
       decoration: BoxDecoration(
         color: cs.surfaceContainer.withValues(alpha: isDark ? 0.45 : 0.65),
         borderRadius: BorderRadius.circular(20),
-        border: Border.all(
-          color: isDark ? Colors.white.withValues(alpha: 0.08) : Colors.black.withValues(alpha: 0.05),
-        ),
+        border: Border.all(color: hairlineBorderColor(cs)),
       ),
       child: Material(
         color: Colors.transparent,
@@ -176,184 +210,189 @@ class _LoanCard extends StatelessWidget {
           onLongPress: onLongPress,
           child: Padding(
             padding: const EdgeInsets.all(16),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            loan.name,
+                            style: const TextStyle(
+                                fontWeight: FontWeight.w800, fontSize: 15),
+                          ),
+                          const SizedBox(height: 2),
+                          Text(
+                            '${formatAppDate(loan.startDate)} - ${formatAppDate(loan.endDate)}',
+                            style: TextStyle(
+                              fontSize: 11,
+                              color: cs.onSurface.withValues(alpha: 0.5),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Column(
+                      crossAxisAlignment: CrossAxisAlignment.end,
                       children: [
                         Text(
-                          loan.name,
-                          style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 15),
+                          formatAmountMasked(
+                            loan.monthlyPayment,
+                            cur,
+                            hideBalance,
+                          ),
+                          style: const TextStyle(
+                              fontWeight: FontWeight.w900, fontSize: 15),
                         ),
-                        const SizedBox(height: 2),
                         Text(
-                          '${df.format(loan.startDate)} - ${df.format(loan.endDate)}',
+                          l10n.loans_monthlyPayment,
                           style: TextStyle(
-                            fontSize: 11,
+                            fontSize: 10,
+                            fontWeight: FontWeight.w600,
                             color: cs.onSurface.withValues(alpha: 0.5),
                           ),
                         ),
                       ],
                     ),
-                  ),
-                  const SizedBox(width: 8),
-                  Column(
-                    crossAxisAlignment: CrossAxisAlignment.end,
-                    children: [
-                      Text(
-                        formatAmount(loan.monthlyPayment, cur),
-                        style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 15),
-                      ),
-                      Text(
-                        l10n.loans_monthlyPayment,
-                        style: TextStyle(
-                          fontSize: 10,
-                          fontWeight: FontWeight.w600,
-                          color: cs.onSurface.withValues(alpha: 0.5),
+                  ],
+                ),
+                const SizedBox(height: 12),
+                LinearProgressCard(value: progress, color: barColor),
+                const SizedBox(height: 5),
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    Flexible(
+                      child: Text(
+                        l10n.recurring_paidPayments(
+                          paidCount.toString(),
+                          loan.durationMonths.toString(),
                         ),
+                        style: TextStyle(
+                          fontSize: 11,
+                          color: cs.onSurface.withValues(alpha: 0.55),
+                        ),
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Flexible(
+                      child: Text(
+                        '${l10n.loans_remaining}: ${formatAmountMasked(remaining, cur, hideBalance)}',
+                        style: TextStyle(
+                          fontSize: 11,
+                          fontWeight: FontWeight.w700,
+                          color: remaining > 0
+                              ? cs.primary
+                              : successColor(brightness),
+                        ),
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
+                  ],
+                ),
+                if (!loan.isSettled) ...[
+                  const SizedBox(height: 10),
+                  const Divider(height: 1, thickness: 0.5),
+                  const SizedBox(height: 6),
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      if (loan.reminderEnabled)
+                        Flexible(
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Icon(Icons.notifications_active_outlined,
+                                  size: 12, color: cs.primary),
+                              const SizedBox(width: 4),
+                              Flexible(
+                                child: Text(
+                                  l10n.loans_dueDayTime(
+                                    loan.reminderDay,
+                                    loan.reminderTime,
+                                  ),
+                                  style: TextStyle(
+                                    fontSize: 10,
+                                    fontWeight: FontWeight.w600,
+                                    color: cs.primary,
+                                  ),
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                              ),
+                            ],
+                          ),
+                        )
+                      else
+                        const SizedBox.shrink(),
+                      Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          ActionPill(
+                            icon: Icons.skip_next_outlined,
+                            label: l10n.recurring_skipBtn,
+                            color: skipWarningColor(brightness),
+                            padding: const EdgeInsets.symmetric(
+                                horizontal: 10, vertical: 6),
+                            onTap: () async {
+                              final ok = await FintechDialog.show(
+                                context,
+                                title: l10n.recurring_skipNextPayment,
+                                content: l10n.loans_skipInstallment,
+                                cancelText: l10n.recurring_cancel,
+                                confirmText: l10n.recurring_skip,
+                              );
+                              if (ok == true && context.mounted) {
+                                await app.skipLoanInstallment(loan);
+                                if (context.mounted) {
+                                  showAppSnackbar(
+                                      context, l10n.loans_skippedInstallment);
+                                }
+                              }
+                            },
+                          ),
+                          const SizedBox(width: 6),
+                          ActionPill(
+                            icon: Icons.check_circle_outline,
+                            label: l10n.recurring_pay,
+                            color: cs.primary,
+                            padding: const EdgeInsets.symmetric(
+                                horizontal: 10, vertical: 6),
+                            onTap: () async {
+                              try {
+                                await app.payLoanInstallment(loan);
+                                if (context.mounted) {
+                                  showAppSnackbar(
+                                    context,
+                                    l10n.loans_loggedPayment(
+                                      formatAmount(loan.monthlyPayment, cur),
+                                    ),
+                                  );
+                                }
+                              } on RatesUnavailableException catch (e) {
+                                if (context.mounted) {
+                                  showAppSnackbar(context, e.message);
+                                }
+                              }
+                            },
+                          ),
+                        ],
                       ),
                     ],
                   ),
                 ],
-              ),
-              const SizedBox(height: 12),
-              LinearProgressCard(value: progress, color: barColor),
-              const SizedBox(height: 5),
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  Text(
-                    l10n.recurring_paidPayments(
-                        app.loanPaymentsFor(loan.id).length.toString(),
-                        loan.durationMonths.toString()),
-                    style: TextStyle(
-                      fontSize: 11,
-                      color: cs.onSurface.withValues(alpha: 0.55),
-                    ),
-                  ),
-                  Text(
-                    '${l10n.loans_remaining}: ${formatAmount(remaining, cur)}',
-                    style: TextStyle(
-                      fontSize: 11,
-                      fontWeight: FontWeight.w700,
-                      color: remaining > 0 ? cs.primary : kSuccessColor,
-                    ),
-                  ),
-                ],
-              ),
-              if (!loan.isSettled) ...[
-                const SizedBox(height: 10),
-                const Divider(height: 1, thickness: 0.5),
-                const SizedBox(height: 4),
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    if (loan.reminderEnabled)
-                      Row(
-                        children: [
-                          Icon(Icons.notifications_active_outlined, size: 12, color: cs.primary),
-                          const SizedBox(width: 4),
-                          Text(
-                            l10n.loans_dueDayTime(
-                              loan.reminderDay,
-                              loan.reminderTime,
-                            ),
-                            style: TextStyle(
-                              fontSize: 10,
-                              fontWeight: FontWeight.w600,
-                              color: cs.primary,
-                            ),
-                          ),
-                        ],
-                      )
-                    else
-                      const SizedBox.shrink(),
-                    Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        _Btn(
-                            icon: Icons.skip_next_outlined,
-                            label: l10n.recurring_skipBtn,
-                            color: const Color(0xFF785900),
-                            onTap: () async {
-                              final ok = await showDialog<bool>(
-                                  context: context,
-                                  builder: (ctx) => AlertDialog(
-                                        title: Text(l10n.recurring_skipNextPayment),
-                                        content: Text(l10n.loans_skipInstallment),
-                                        actions: [
-                                          TextButton(
-                                              onPressed: () => Navigator.pop(ctx, false),
-                                              child: Text(l10n.recurring_cancel)),
-                                          FilledButton(
-                                              onPressed: () => Navigator.pop(ctx, true),
-                                              child: Text(l10n.recurring_skip)),
-                                        ],
-                                      ));
-                              if (ok == true && context.mounted) {
-                                await app.skipLoanInstallment(loan);
-                                if (context.mounted) {
-                                  showAppSnackbar(context, l10n.loans_skippedInstallment);
-                                }
-                              }
-                            }),
-                        const SizedBox(width: 6),
-                        _Btn(
-                            icon: Icons.check_circle_outline,
-                            label: l10n.recurring_pay,
-                            color: cs.primary,
-                            onTap: () async {
-                              await app.payLoanInstallment(loan);
-                              if (context.mounted) {
-                                showAppSnackbar(context, l10n.loans_loggedPayment(formatAmount(loan.monthlyPayment, cur)));
-                              }
-                            }),
-                      ],
-                    ),
-                  ],
-                ),
               ],
-            ],
+            ),
           ),
         ),
       ),
-      ),
     );
   }
-}
-
-class _Btn extends StatelessWidget {
-  final IconData icon;
-  final String label;
-  final Color color;
-  final VoidCallback onTap;
-  const _Btn(
-      {required this.icon,
-      required this.label,
-      required this.color,
-      required this.onTap});
-  @override
-  Widget build(BuildContext context) => GestureDetector(
-        onTap: onTap,
-        child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 5),
-          decoration: BoxDecoration(
-              color: color.withValues(alpha: 0.1),
-              borderRadius: BorderRadius.circular(8)),
-          child: Row(mainAxisSize: MainAxisSize.min, children: [
-            Icon(icon, size: 13, color: color),
-            const SizedBox(width: 3),
-            Text(label,
-                style: TextStyle(
-                    fontSize: 11, fontWeight: FontWeight.w700, color: color)),
-          ]),
-        ),
-      );
 }
 
 class LoanSheet extends StatefulWidget {
@@ -365,6 +404,9 @@ class LoanSheet extends StatefulWidget {
 }
 
 class _LoanSheetState extends State<LoanSheet> {
+  static final _maxDate = DateTime(2100, 12, 31);
+  static final _minDate = DateTime(2000, 1, 1);
+
   final _formKey = GlobalKey<FormState>();
   late String _name;
   late double _principal;
@@ -379,17 +421,28 @@ class _LoanSheetState extends State<LoanSheet> {
   late String _reminderTime;
   late String _notes;
 
+  DateTime _clampDate(DateTime d, DateTime min, DateTime max) {
+    if (d.isBefore(min)) return min;
+    if (d.isAfter(max)) return max;
+    return d;
+  }
+
   @override
   void initState() {
     super.initState();
     final app = context.read<AppProvider>();
     final ex = widget.existing;
+    final now = DateTime.now();
 
     _name = ex?.name ?? '';
     _principal = ex?.principal ?? 0.0;
     _currency = ex?.currency ?? app.settings.currency;
-    _startDate = ex?.startDate ?? DateTime.now();
-    _endDate = ex?.endDate ?? DateTime.now().add(const Duration(days: 365));
+    _startDate = _clampDate(ex?.startDate ?? now, _minDate, _maxDate);
+    _endDate = _clampDate(
+      ex?.endDate ?? now.add(const Duration(days: 365)),
+      _startDate,
+      _maxDate,
+    );
     _interestRate = ex?.interestRate;
     _accountId = ex?.accountId;
     _transferAccountId = ex?.transferAccountId;
@@ -400,7 +453,8 @@ class _LoanSheetState extends State<LoanSheet> {
   }
 
   int get _durationMonths {
-    final months = (_endDate.year - _startDate.year) * 12 + (_endDate.month - _startDate.month);
+    final months = (_endDate.year - _startDate.year) * 12 +
+        (_endDate.month - _startDate.month);
     return months < 1 ? 1 : months;
   }
 
@@ -418,20 +472,20 @@ class _LoanSheetState extends State<LoanSheet> {
     final app = context.watch<AppProvider>();
     final l10n = AppLocalizations.of(context)!;
     final cs = Theme.of(context).colorScheme;
-
+    final loanAccent = loanAccentColor(Theme.of(context).brightness);
     final accountsList = app.spendableAccounts;
 
     return Form(
       key: _formKey,
       child: SheetShell(
         showHandle: true,
-        title: widget.existing == null ? l10n.loans_addLoan : l10n.loans_editLoan,
+        title:
+            widget.existing == null ? l10n.loans_addLoan : l10n.loans_editLoan,
         children: [
           Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-
               // Loan Name
               TextFormField(
                 initialValue: _name,
@@ -440,20 +494,23 @@ class _LoanSheetState extends State<LoanSheet> {
                   prefixIcon: const Icon(Icons.label_outline),
                 ),
                 textInputAction: TextInputAction.next,
-                validator: (val) =>
-                    val == null || val.trim().isEmpty ? l10n.error_required : null,
+                validator: (val) => val == null || val.trim().isEmpty
+                    ? l10n.error_required
+                    : null,
                 onChanged: (val) => setState(() => _name = val),
               ),
               const SizedBox(height: 12),
 
-              // Amount & Currency Row
+              // Amount
               TextFormField(
                 initialValue: _principal > 0 ? _principal.toString() : '',
                 decoration: InputDecoration(
                   labelText: l10n.loans_amount,
-                  prefixIcon: const Icon(Icons.account_balance_wallet_outlined),
+                  prefixIcon:
+                      const Icon(Icons.account_balance_wallet_outlined),
                 ),
-                keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                keyboardType:
+                    const TextInputType.numberWithOptions(decimal: true),
                 textInputAction: TextInputAction.next,
                 validator: (val) {
                   if (val == null || val.trim().isEmpty) {
@@ -463,40 +520,18 @@ class _LoanSheetState extends State<LoanSheet> {
                   if (num == null || num <= 0) return l10n.common_invalid;
                   return null;
                 },
-                onChanged: (val) => setState(() => _principal = double.tryParse(val) ?? 0.0),
+                onChanged: (val) =>
+                    setState(() => _principal = double.tryParse(val) ?? 0.0),
               ),
               const SizedBox(height: 16),
 
               // Currency Picker
-              Text(l10n.accounts_currency,
-                  style: Theme.of(context)
-                      .textTheme
-                      .labelMedium
-                      ?.copyWith(letterSpacing: 1)),
-              const SizedBox(height: 8),
-              GestureDetector(
-                onTap: () async {
-                  final picked =
-                      await showCurrencyPicker(context, current: _currency);
-                  if (picked != null) setState(() => _currency = picked);
-                },
-                child: Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-                  decoration: BoxDecoration(
-                    color: cs.surfaceContainerHigh,
-                    borderRadius: BorderRadius.circular(12),
-                    border: Border.all(color: cs.primary.withValues(alpha: 0.5)),
-                  ),
-                  child: Row(children: [
-                    Icon(Icons.monetization_on_outlined, size: 18, color: cs.primary),
-                    const SizedBox(width: 10),
-                    Expanded(
-                        child: Text(
-                            '$_currency  ${currencyInfo(_currency).symbol}  —  ${currencyInfo(_currency).name}',
-                            style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 14))),
-                    const Icon(Icons.arrow_drop_down_rounded),
-                  ]),
-                ),
+              FintechCurrencyField(
+                currencyCode: _currency,
+                labelText: l10n.accounts_currency,
+                compact: true,
+                showName: true,
+                onChanged: (picked) => setState(() => _currency = picked),
               ),
               const SizedBox(height: 16),
 
@@ -504,74 +539,68 @@ class _LoanSheetState extends State<LoanSheet> {
               Row(
                 children: [
                   Expanded(
-                    child: InkWell(
-                      onTap: () async {
-                        final res = await showDatePicker(
-                          context: context,
-                          initialDate: _startDate,
-                          firstDate: DateTime(2000),
-                          lastDate: DateTime(2100),
-                        );
-                        if (res != null) {
-                          setState(() {
-                            _startDate = res;
-                            if (_endDate.isBefore(_startDate)) {
-                              _endDate = _startDate.add(const Duration(days: 30));
-                            }
-                          });
-                        }
+                    child: FintechDateField(
+                      label: l10n.loans_startDate,
+                      value: _clampDate(_startDate, _minDate, _maxDate),
+                      firstDate: _minDate,
+                      lastDate: _maxDate,
+                      prefixIcon: Icons.calendar_today_outlined,
+                      onDateSelected: (res) {
+                        if (!mounted) return;
+                        setState(() {
+                          _startDate = res;
+                          if (_endDate.isBefore(_startDate)) {
+                            final bumped =
+                                _startDate.add(const Duration(days: 30));
+                            _endDate = bumped.isAfter(_maxDate)
+                                ? _maxDate
+                                : bumped;
+                          }
+                        });
                       },
-                      child: InputDecorator(
-                        decoration: InputDecoration(
-                          labelText: l10n.loans_startDate,
-                          prefixIcon: const Icon(Icons.calendar_today_outlined),
-                        ),
-                        child: Text(DateFormat('MMM dd, yyyy').format(_startDate)),
-                      ),
                     ),
                   ),
                   const SizedBox(width: 8),
                   Expanded(
-                    child: InkWell(
-                      onTap: () async {
-                        final res = await showDatePicker(
-                          context: context,
-                          initialDate: _endDate,
-                          firstDate: _startDate,
-                          lastDate: DateTime(2100),
-                        );
-                        if (res != null) {
-                          setState(() => _endDate = res);
-                        }
-                      },
-                      child: InputDecorator(
-                        decoration: InputDecoration(
-                          labelText: l10n.loans_endDate,
-                          prefixIcon: const Icon(Icons.event_outlined),
-                        ),
-                        child: Text(DateFormat('MMM dd, yyyy').format(_endDate)),
+                    child: FintechDateField(
+                      label: l10n.loans_endDate,
+                      value: _clampDate(
+                        _endDate,
+                        _clampDate(_startDate, _minDate, _maxDate),
+                        _maxDate,
                       ),
+                      firstDate: _clampDate(_startDate, _minDate, _maxDate),
+                      lastDate: _maxDate,
+                      prefixIcon: Icons.event_outlined,
+                      onDateSelected: (res) {
+                        if (!mounted) return;
+                        setState(() => _endDate = res);
+                      },
                     ),
                   ),
                 ],
               ),
               Padding(
-                padding: const EdgeInsets.only(top: 4, left: 4),
+                padding: const EdgeInsetsDirectional.only(top: 4, start: 4),
                 child: Text(
                   '${l10n.loans_duration}: ${l10n.loans_durationMonths(_durationMonths)}',
-                  style: TextStyle(fontSize: 11, color: cs.onSurface.withValues(alpha: 0.6)),
+                  style: TextStyle(
+                      fontSize: 11,
+                      color: cs.onSurface.withValues(alpha: 0.6)),
                 ),
               ),
               const SizedBox(height: 12),
 
               // Interest Rate (Optional)
               TextFormField(
-                initialValue: _interestRate != null ? _interestRate.toString() : '',
+                initialValue:
+                    _interestRate != null ? _interestRate.toString() : '',
                 decoration: InputDecoration(
                   labelText: l10n.loans_interestRateOptional,
                   prefixIcon: const Icon(Icons.percent_outlined),
                 ),
-                keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                keyboardType:
+                    const TextInputType.numberWithOptions(decimal: true),
                 textInputAction: TextInputAction.next,
                 validator: (val) {
                   if (val != null && val.trim().isNotEmpty) {
@@ -586,11 +615,11 @@ class _LoanSheetState extends State<LoanSheet> {
               ),
               const SizedBox(height: 16),
 
-              // Account Card Picker
               // Transfer Account Card Picker
               Text(
                 l10n.loans_transferTo,
-                style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold),
+                style:
+                    const TextStyle(fontSize: 12, fontWeight: FontWeight.bold),
               ),
               const SizedBox(height: 6),
               AccountCardPicker(
@@ -604,7 +633,8 @@ class _LoanSheetState extends State<LoanSheet> {
               // Installment Account Card Picker
               Text(
                 l10n.loans_payFrom,
-                style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold),
+                style:
+                    const TextStyle(fontSize: 12, fontWeight: FontWeight.bold),
               ),
               const SizedBox(height: 6),
               AccountCardPicker(
@@ -622,7 +652,8 @@ class _LoanSheetState extends State<LoanSheet> {
                   elevation: 0,
                   shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(10),
-                    side: BorderSide(color: cs.primary.withValues(alpha: 0.25)),
+                    side:
+                        BorderSide(color: cs.primary.withValues(alpha: 0.25)),
                   ),
                   child: Padding(
                     padding: const EdgeInsets.all(12),
@@ -631,8 +662,14 @@ class _LoanSheetState extends State<LoanSheet> {
                         Row(
                           mainAxisAlignment: MainAxisAlignment.spaceBetween,
                           children: [
-                            Text(l10n.loans_monthlyPayment, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
-                            Text(formatAmount(_monthlyPayment, _currency), style: TextStyle(fontSize: 15, fontWeight: FontWeight.w900, color: cs.primary)),
+                            Text(l10n.loans_monthlyPayment,
+                                style: const TextStyle(
+                                    fontSize: 12, fontWeight: FontWeight.w600)),
+                            Text(formatAmount(_monthlyPayment, _currency),
+                                style: TextStyle(
+                                    fontSize: 15,
+                                    fontWeight: FontWeight.w900,
+                                    color: cs.primary)),
                           ],
                         ),
                         if (_interestRate != null && _interestRate! > 0) ...[
@@ -640,8 +677,12 @@ class _LoanSheetState extends State<LoanSheet> {
                           Row(
                             mainAxisAlignment: MainAxisAlignment.spaceBetween,
                             children: [
-                              Text(l10n.loans_totalPayable, style: const TextStyle(fontSize: 11)),
-                              Text(formatAmount(_totalPayable, _currency), style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700)),
+                              Text(l10n.loans_totalPayable,
+                                  style: const TextStyle(fontSize: 11)),
+                              Text(formatAmount(_totalPayable, _currency),
+                                  style: const TextStyle(
+                                      fontSize: 12,
+                                      fontWeight: FontWeight.w700)),
                             ],
                           ),
                         ],
@@ -655,13 +696,15 @@ class _LoanSheetState extends State<LoanSheet> {
               FintechReminderToggle(
                 value: _reminderEnabled,
                 title: l10n.loans_paymentReminder,
-                activeColor: const Color(0xFF4A148C),
+                activeColor: loanAccent,
                 onChanged: (val) async {
                   if (val) {
-                    final granted = await NotificationPermissions.ensure(context);
+                    final granted =
+                        await NotificationPermissions.ensure(context);
                     if (!granted) {
                       if (context.mounted) {
-                        showAppSnackbar(context, l10n.loans_notificationsPermissionRequired);
+                        showAppSnackbar(
+                            context, l10n.loans_notificationsPermissionRequired);
                       }
                       return;
                     }
@@ -676,7 +719,8 @@ class _LoanSheetState extends State<LoanSheet> {
                         labelText: l10n.loans_reminderDay,
                         prefixIcon: const Icon(Icons.today_rounded),
                         items: List.generate(31, (i) => i + 1)
-                            .map((day) => DropdownMenuItem(value: day, child: Text(day.toString())))
+                            .map((day) => DropdownMenuItem(
+                                value: day, child: Text(day.toString())))
                             .toList(),
                         onChanged: (val) {
                           if (val != null) {
@@ -687,31 +731,26 @@ class _LoanSheetState extends State<LoanSheet> {
                     ),
                     const SizedBox(width: 8),
                     Expanded(
-                      child: InkWell(
-                        onTap: () async {
-                          final timeParts = _reminderTime.split(':');
-                          final initialTime = TimeOfDay(
-                            hour: int.tryParse(timeParts[0]) ?? 9,
-                            minute: timeParts.length > 1 ? (int.tryParse(timeParts[1]) ?? 0) : 0,
-                          );
-                          final res = await showTimePicker(
-                            context: context,
-                            initialTime: initialTime,
-                          );
-                          if (res != null) {
+                      child: Builder(builder: (context) {
+                        final hm = NotificationCore.parseHourMinute(
+                          _reminderTime,
+                          defaultHour: 9,
+                          defaultMinute: 0,
+                        );
+                        return FintechTimeField(
+                          labelText: l10n.settings_reminderTime,
+                          icon: Icons.access_time,
+                          value: TimeOfDay(hour: hm.hour, minute: hm.minute),
+                          formatOverride: _reminderTime,
+                          onChanged: (res) {
+                            if (!mounted) return;
                             setState(() {
-                              _reminderTime = '${res.hour.toString().padLeft(2, '0')}:${res.minute.toString().padLeft(2, '0')}';
+                              _reminderTime =
+                                  '${res.hour.toString().padLeft(2, '0')}:${res.minute.toString().padLeft(2, '0')}';
                             });
-                          }
-                        },
-                        child: InputDecorator(
-                          decoration: InputDecoration(
-                            labelText: l10n.settings_reminderTime,
-                            prefixIcon: const Icon(Icons.access_time),
-                          ),
-                          child: Text(_reminderTime),
-                        ),
-                      ),
+                          },
+                        );
+                      }),
                     ),
                   ],
                 ),
@@ -738,7 +777,7 @@ class _LoanSheetState extends State<LoanSheet> {
 
                   final loan = Loan(
                     id: widget.existing?.id ?? app.newId(),
-                    name: _name,
+                    name: _name.trim(),
                     principal: _principal,
                     currency: _currency,
                     startDate: _startDate,
@@ -754,14 +793,19 @@ class _LoanSheetState extends State<LoanSheet> {
                     createdAt: widget.existing?.createdAt,
                   );
 
-                  if (widget.existing == null) {
-                    await app.addLoan(loan);
-                  } else {
-                    await app.updateLoan(loan);
-                  }
-
-                  if (context.mounted) {
-                    Navigator.pop(context);
+                  try {
+                    if (widget.existing == null) {
+                      await app.addLoan(loan);
+                    } else {
+                      await app.updateLoan(loan);
+                    }
+                    if (context.mounted) {
+                      Navigator.pop(context);
+                    }
+                  } on RatesUnavailableException catch (e) {
+                    if (context.mounted) {
+                      showAppSnackbar(context, e.message);
+                    }
                   }
                 },
                 child: Text(l10n.loans_saveLoan),

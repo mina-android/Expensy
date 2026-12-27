@@ -9,6 +9,7 @@ import '../providers/aggregations.dart';
 import '../models/models.dart';
 import '../theme/app_theme.dart';
 import '../utils/haptics.dart';
+import '../widgets/fintech_components.dart';
 
 class StatisticsScreen extends StatefulWidget {
   const StatisticsScreen({super.key});
@@ -27,6 +28,12 @@ class _StatisticsScreenState extends State<StatisticsScreen> {
   String? _cachedFirstTxId;
   DateTime? _cachedMonth;
   String? _cachedFilterAccountId;
+  Map<String, double>? _cachedRates;
+  String? _cachedCurrency;
+  List<TransactionSplit>? _cachedSplits;
+  List<AppCategory>? _cachedCategories;
+  List<Account>? _cachedAccounts;
+  String? _cachedLocale;
 
   List<AppTransaction> _mTxs = [];
   double _income = 0;
@@ -36,13 +43,20 @@ class _StatisticsScreenState extends State<StatisticsScreen> {
   Map<String, String> _expBycatId = {};
   List<DateTime> _months = [];
 
-  void _computeData(AppProvider app, AppLocalizations l10n) {
+  void _computeData(AppProvider app, AppLocalizations l10n, Brightness b) {
+    final localeName = l10n.localeName;
     if (identical(_cachedTxs, app.transactions) &&
         _cachedTxCount == app.transactions.length &&
         _cachedFirstTxId == app.transactions.firstOrNull?.id &&
         _cachedMonth == _month &&
         _cachedFilterAccountId == _filterAccountId &&
-        _cachedBySubcategory == _bySubcategory) {
+        _cachedBySubcategory == _bySubcategory &&
+        identical(_cachedRates, app.exchangeRates) &&
+        _cachedCurrency == app.settings.currency &&
+        identical(_cachedSplits, app.splits) &&
+        identical(_cachedCategories, app.categories) &&
+        identical(_cachedAccounts, app.accounts) &&
+        _cachedLocale == localeName) {
       return;
     }
     _cachedTxs = app.transactions;
@@ -51,60 +65,71 @@ class _StatisticsScreenState extends State<StatisticsScreen> {
     _cachedMonth = _month;
     _cachedFilterAccountId = _filterAccountId;
     _cachedBySubcategory = _bySubcategory;
+    _cachedRates = app.exchangeRates;
+    _cachedCurrency = app.settings.currency;
+    _cachedSplits = app.splits;
+    _cachedCategories = app.categories;
+    _cachedAccounts = app.accounts;
+    _cachedLocale = localeName;
 
+    final okCol = successColor(b);
+    final errCol = dangerColor(b);
+
+    // Half-open [start, nextMonth) window so final-second transactions are never dropped.
     final mStart = DateTime(_month.year, _month.month, 1);
-    final mEnd = DateTime(_month.year, _month.month + 1, 0, 23, 59, 59);
+    final mEndExclusive = DateTime(_month.year, _month.month + 1, 1);
 
-    _mTxs = app.transactions.where((t) {
-      if (t.date.isBefore(mStart) || t.date.isAfter(mEnd)) return false;
+    _months = List.generate(6, (i) => DateTime(_month.year, _month.month - 5 + i, 1));
+    final rangeStart = _months.first;
+    final rangeEndExclusive = mEndExclusive;
+    final incByMonth = List<double>.filled(6, 0.0);
+    final expByMonth = List<double>.filled(6, 0.0);
+    final firstMonthKey = rangeStart.year * 12 + rangeStart.month;
+
+    _mTxs = [];
+    for (final t in app.transactions) {
+      if (t.date.isBefore(rangeStart) || !t.date.isBefore(rangeEndExclusive)) {
+        continue;
+      }
       if (_filterAccountId != null &&
           t.accountId != _filterAccountId &&
           t.paidViaAccountId != _filterAccountId) {
-        return false;
+        continue;
       }
-      return true;
-    }).toList();
+      final slot = (t.date.year * 12 + t.date.month) - firstMonthKey;
+      if (slot >= 0 && slot < 6 && !FinancialAggregations.isExcludedFromTotals(t)) {
+        final amt = app.convertToMain(t.amount, app.txCurrency(t));
+        if (t.type == 'income') {
+          incByMonth[slot] += amt;
+        } else if (t.type == 'expense') {
+          expByMonth[slot] += amt;
+        }
+      }
+      if (!t.date.isBefore(mStart) && t.date.isBefore(mEndExclusive)) {
+        _mTxs.add(t);
+      }
+    }
 
-    final mTotals = FinancialAggregations.periodTotals(
-      _mTxs,
-      resolveCurrency: app.txCurrency,
-      convert: app.convertToMain,
-    );
-    _income = mTotals.income;
-    _expense = mTotals.expense;
+    _income = incByMonth[5];
+    _expense = expByMonth[5];
 
-    _months = List.generate(6, (i) => DateTime(_month.year, _month.month - 5 + i, 1));
-
-    _barGroups = _months.map((m) {
-      final mStart = DateTime(m.year, m.month, 1);
-      final mEnd = DateTime(m.year, m.month + 1, 1);
-      final totals = FinancialAggregations.periodTotals(
-        app.transactions,
-        start: mStart,
-        end: mEnd,
-        accountId: _filterAccountId,
-        resolveCurrency: app.txCurrency,
-        convert: app.convertToMain,
-      );
-      final inc = totals.income;
-      final exp = totals.expense;
-      final idx = _months.indexOf(m);
+    _barGroups = List.generate(6, (idx) {
       return BarChartGroupData(
           x: idx,
           barRods: [
             BarChartRodData(
-                toY: inc,
-                color: kSuccessColor,
+                toY: incByMonth[idx],
+                color: okCol,
                 width: 9,
                 borderRadius: BorderRadius.circular(4)),
             BarChartRodData(
-                toY: exp,
-                color: kDangerColor,
+                toY: expByMonth[idx],
+                color: errCol,
                 width: 9,
                 borderRadius: BorderRadius.circular(4)),
           ],
           barsSpace: 2);
-    }).toList();
+    });
 
     _expBycat = {};
     _expBycatId = {};
@@ -140,8 +165,10 @@ class _StatisticsScreenState extends State<StatisticsScreen> {
   Widget build(BuildContext context) {
     final app = context.watch<AppProvider>();
     final cs = Theme.of(context).colorScheme;
+    final brightness = Theme.of(context).brightness;
     final l10n = AppLocalizations.of(context)!;
-    String fmt(double v) => formatAmount(v, app.settings.currency);
+    final hide = app.settings.hideBalance;
+    String fmt(double v) => formatAmountMasked(v, app.settings.currency, hide);
 
     // Guard stale account filter (account deleted while selected)
     if (_filterAccountId != null &&
@@ -151,12 +178,17 @@ class _StatisticsScreenState extends State<StatisticsScreen> {
       });
     }
 
-    _computeData(app, l10n);
+    _computeData(app, l10n, brightness);
 
     // Non-gold accounts for filter chips
     final filterableAccounts = app.accounts.where((a) => !a.isGold).toList();
 
-    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final isDark = brightness == Brightness.dark;
+    final okCol = successColor(brightness);
+    final errCol = dangerColor(brightness);
+    final warnCol = warningColor(brightness);
+    final netCol = assetsColor(brightness);
+    final localeName = Localizations.localeOf(context).toString();
 
     return Scaffold(
       appBar: AppBar(
@@ -173,7 +205,7 @@ class _StatisticsScreenState extends State<StatisticsScreen> {
               child: ListView(
                 scrollDirection: Axis.horizontal,
                 children: [
-                  _FilterPill(
+                  FilterPill(
                     label: l10n.statistics_allAccounts,
                     color: cs.primary,
                     selected: _filterAccountId == null,
@@ -183,8 +215,8 @@ class _StatisticsScreenState extends State<StatisticsScreen> {
                     },
                   ),
                   ...filterableAccounts.map((a) => Padding(
-                        padding: const EdgeInsets.only(left: 8),
-                        child: _FilterPill(
+                        padding: const EdgeInsetsDirectional.only(start: 8),
+                        child: FilterPill(
                           label: a.name,
                           color: Color(a.colorValue),
                           selected: _filterAccountId == a.id,
@@ -200,33 +232,17 @@ class _StatisticsScreenState extends State<StatisticsScreen> {
             const SizedBox(height: 12),
           ],
 
-          // ── Month nav ────────────────────────────────────────────────
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-            decoration: BoxDecoration(
-              color: cs.surfaceContainer.withValues(alpha: isDark ? 0.45 : 0.65),
-              borderRadius: BorderRadius.circular(16),
-              border: Border.all(
-                color: hairlineBorderColor(cs),
-              ),
-            ),
-            child: Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
-              IconButton(
-                  icon: const Icon(Icons.chevron_left_rounded),
-                  onPressed: () {
-                    AppHaptics.tap(context, HapticStrength.selection);
-                    setState(() => _month = DateTime(_month.year, _month.month - 1));
-                  }),
-              Text(DateFormat('MMMM yyyy').format(_month),
-                  style:
-                      const TextStyle(fontWeight: FontWeight.w800, fontSize: 16)),
-              IconButton(
-                  icon: const Icon(Icons.chevron_right_rounded),
-                  onPressed: () {
-                    AppHaptics.tap(context, HapticStrength.selection);
-                    setState(() => _month = DateTime(_month.year, _month.month + 1));
-                  }),
-            ]),
+          // ── Month nav (RTL-safe) ─────────────────────────────────────
+          PeriodNavigatorBar(
+            label: DateFormat.yMMMM(localeName).format(_month),
+            onPrevious: () {
+              AppHaptics.tap(context, HapticStrength.selection);
+              setState(() => _month = DateTime(_month.year, _month.month - 1));
+            },
+            onNext: () {
+              AppHaptics.tap(context, HapticStrength.selection);
+              setState(() => _month = DateTime(_month.year, _month.month + 1));
+            },
           ),
           const SizedBox(height: 12),
 
@@ -236,21 +252,21 @@ class _StatisticsScreenState extends State<StatisticsScreen> {
                 child: _StatCard(
                     label: l10n.statistics_income,
                     value: fmt(_income),
-                    color: kSuccessColor,
+                    color: okCol,
                     isDark: isDark)),
             const SizedBox(width: 8),
             Expanded(
                 child: _StatCard(
                     label: l10n.statistics_expenses,
                     value: fmt(_expense),
-                    color: kDangerColor,
+                    color: errCol,
                     isDark: isDark)),
             const SizedBox(width: 8),
             Expanded(
                 child: _StatCard(
                     label: l10n.statistics_net,
                     value: fmt(_income - _expense),
-                    color: _income >= _expense ? kAssetsColor : kWarningColor,
+                    color: _income >= _expense ? netCol : warnCol,
                     isDark: isDark)),
           ]),
           const SizedBox(height: 16),
@@ -278,45 +294,47 @@ class _StatisticsScreenState extends State<StatisticsScreen> {
               const SizedBox(height: 4),
               Row(children: [
                 _Legend(
-                    color: kSuccessColor,
+                    color: okCol,
                     label: l10n.statistics_income),
                 const SizedBox(width: 12),
                 _Legend(
-                    color: kDangerColor,
+                    color: errCol,
                     label: l10n.statistics_expense),
               ]),
               const SizedBox(height: 12),
               SizedBox(
                 height: 160,
-                child: BarChart(BarChartData(
-                  barGroups: _barGroups,
-                  gridData: const FlGridData(show: false),
-                  borderData: FlBorderData(show: false),
-                  titlesData: FlTitlesData(
-                    leftTitles: const AxisTitles(
-                        sideTitles: SideTitles(showTitles: false)),
-                    rightTitles: const AxisTitles(
-                        sideTitles: SideTitles(showTitles: false)),
-                    topTitles: const AxisTitles(
-                        sideTitles: SideTitles(showTitles: false)),
-                    bottomTitles: AxisTitles(
-                      sideTitles: SideTitles(
-                        showTitles: true,
-                        reservedSize: 22,
-                        getTitlesWidget: (val, _) {
-                          final idx = val.toInt();
-                          if (idx < 0 || idx >= _months.length) {
-                            return const SizedBox();
-                          }
-                          return Text(
-                            DateFormat('MMM').format(_months[idx]),
-                            style: const TextStyle(fontSize: 10),
-                          );
-                        },
+                child: RepaintBoundary(
+                  child: BarChart(BarChartData(
+                    barGroups: _barGroups,
+                    gridData: const FlGridData(show: false),
+                    borderData: FlBorderData(show: false),
+                    titlesData: FlTitlesData(
+                      leftTitles: const AxisTitles(
+                          sideTitles: SideTitles(showTitles: false)),
+                      rightTitles: const AxisTitles(
+                          sideTitles: SideTitles(showTitles: false)),
+                      topTitles: const AxisTitles(
+                          sideTitles: SideTitles(showTitles: false)),
+                      bottomTitles: AxisTitles(
+                        sideTitles: SideTitles(
+                          showTitles: true,
+                          reservedSize: 22,
+                          getTitlesWidget: (val, _) {
+                            final idx = val.toInt();
+                            if (idx < 0 || idx >= _months.length) {
+                              return const SizedBox();
+                            }
+                            return Text(
+                              DateFormat.MMM(localeName).format(_months[idx]),
+                              style: const TextStyle(fontSize: 10),
+                            );
+                          },
+                        ),
                       ),
                     ),
-                  ),
-                )),
+                  )),
+                ),
               ),
             ]),
           )),
@@ -346,69 +364,61 @@ class _StatisticsScreenState extends State<StatisticsScreen> {
                   child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Row(
-                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            Expanded(
-                              child: Text(l10n.statistics_expensesByCategory,
-                                  style: const TextStyle(
-                                      fontWeight: FontWeight.w700,
-                                      fontSize: 14)),
-                            ),
-                            SegmentedButton<bool>(
-                              showSelectedIcon: false,
-                              style: const ButtonStyle(
-                                visualDensity: VisualDensity.compact,
-                                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                              ),
-                              segments: [
-                                ButtonSegment<bool>(
-                                  value: false,
-                                  label: Text(l10n.statistics_byCategory,
-                                      style: const TextStyle(fontSize: 10)),
-                                ),
-                                ButtonSegment<bool>(
-                                  value: true,
-                                  label: Text(l10n.statistics_bySubcategory,
-                                      style: const TextStyle(fontSize: 10)),
-                                ),
-                              ],
-                              selected: {_bySubcategory},
-                              onSelectionChanged: (s) {
+                            Text(l10n.statistics_expensesByCategory,
+                                style: const TextStyle(
+                                    fontWeight: FontWeight.w700,
+                                    fontSize: 14)),
+                            const SizedBox(height: 10),
+                            FintechSegmentedControl<bool>(
+                              selectedValue: _bySubcategory,
+                              activeColor: cs.primary,
+                              activeTextColor: onColorFor(cs.primary),
+                              onValueChanged: (v) {
                                 AppHaptics.tap(
                                     context, HapticStrength.selection);
-                                setState(() => _bySubcategory = s.first);
+                                setState(() => _bySubcategory = v);
                               },
+                              items: [
+                                FintechSegmentItem<bool>(
+                                  value: false,
+                                  label: l10n.statistics_byCategory,
+                                ),
+                                FintechSegmentItem<bool>(
+                                  value: true,
+                                  label: l10n.statistics_bySubcategory,
+                                ),
+                              ],
                             ),
                           ],
                         ),
                         const SizedBox(height: 12),
                         SizedBox(
                           height: 200,
-                          child: PieChart(PieChartData(
-                            sections: entries.asMap().entries.map((e) {
-                              final color = chartColors[e.key];
-                              final pct = _expense > 0
-                                  ? (e.value.value / _expense * 100)
-                                  : 0.0;
-                              return PieChartSectionData(
-                                value: e.value.value,
-                                color: color,
-                                radius: 60,
-                                title: '${pct.toStringAsFixed(0)}%',
-                                titleStyle: TextStyle(
-                                    fontSize: 11,
-                                    fontWeight: FontWeight.w700,
-                                    color: ThemeData.estimateBrightnessForColor(
-                                                color) ==
-                                            Brightness.dark
-                                        ? Colors.white
-                                        : Colors.black87),
-                              );
-                            }).toList(),
-                            sectionsSpace: 2,
-                            centerSpaceRadius: 32,
-                          )),
+                          child: RepaintBoundary(
+                            child: PieChart(PieChartData(
+                              sections: entries.asMap().entries.map((e) {
+                                final color = chartColors[e.key];
+                                final pct = _expense > 0
+                                    ? (e.value.value / _expense * 100)
+                                    : 0.0;
+                                return PieChartSectionData(
+                                  value: e.value.value,
+                                  color: color,
+                                  radius: 60,
+                                  title: '${pct.toStringAsFixed(0)}%',
+                                  titleStyle: TextStyle(
+                                      fontSize: 11,
+                                      fontWeight: FontWeight.w700,
+                                      color: onColorFor(color)),
+                                );
+                              }).toList(),
+                              sectionsSpace: 2,
+                              centerSpaceRadius: 32,
+                            )),
+                          ),
                         ),
                         const SizedBox(height: 10),
 
@@ -446,7 +456,8 @@ class _StatisticsScreenState extends State<StatisticsScreen> {
                                   ]),
                                   const SizedBox(height: 3),
                                   Padding(
-                                    padding: const EdgeInsets.only(left: 16),
+                                    padding: const EdgeInsetsDirectional.only(
+                                        start: 16),
                                     child: ClipRRect(
                                       borderRadius: BorderRadius.circular(3),
                                       child: LinearProgressIndicator(
@@ -518,47 +529,4 @@ class _Legend extends StatelessWidget {
         const SizedBox(width: 4),
         Text(label, style: const TextStyle(fontSize: 11)),
       ]);
-}
-
-/// Colored filter pill — solid fill when selected, tinted border + text idle.
-/// Matches the style used in TransactionsScreen.
-class _FilterPill extends StatelessWidget {
-  final String label;
-  final Color color;
-  final bool selected;
-  final VoidCallback onTap;
-  const _FilterPill({
-    required this.label,
-    required this.color,
-    required this.selected,
-    required this.onTap,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return GestureDetector(
-      onTap: onTap,
-      child: AnimatedContainer(
-        duration: const Duration(milliseconds: 120),
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 0),
-        alignment: Alignment.center,
-        decoration: BoxDecoration(
-          color: selected ? color : color.withValues(alpha: 0.08),
-          borderRadius: BorderRadius.circular(20),
-          border: Border.all(
-            color: selected ? color : color.withValues(alpha: 0.45),
-            width: 1.5,
-          ),
-        ),
-        child: Text(
-          label,
-          style: TextStyle(
-            fontSize: 12,
-            fontWeight: FontWeight.w600,
-            color: selected ? Colors.white : color,
-          ),
-        ),
-      ),
-    );
-  }
 }

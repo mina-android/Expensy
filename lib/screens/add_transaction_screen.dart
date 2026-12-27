@@ -1,21 +1,40 @@
 // lib/screens/add_transaction_screen.dart
+import 'dart:async';
 import 'package:material_ui/material_ui.dart';
 import '../l10n/app_localizations.dart';
 import 'package:provider/provider.dart';
-import 'package:intl/intl.dart';
 import '../providers/app_provider.dart';
 import '../models/models.dart';
 import '../theme/app_theme.dart';
 import '../widgets/shared_widgets.dart';
+import '../widgets/fintech_components.dart';
+import '../widgets/preset_sheet.dart';
 import '../widgets/app_numeric_keypad.dart';
 import '../utils/haptics.dart';
 import '../utils/snackbar.dart';
+import 'recurring_screen.dart';
 
 class AddTransactionScreen extends StatefulWidget {
   final AppTransaction? existing;
   final String initialType;
-  const AddTransactionScreen(
-      {super.key, this.existing, this.initialType = 'expense'});
+  final DateTime? initialDate;
+  final double? initialAmount;
+  final String? initialCurrency;
+  final String? initialDescription;
+  final String? initialAccountId;
+  final String? initialCategoryId;
+
+  const AddTransactionScreen({
+    super.key,
+    this.existing,
+    this.initialType = 'expense',
+    this.initialDate,
+    this.initialAmount,
+    this.initialCurrency,
+    this.initialDescription,
+    this.initialAccountId,
+    this.initialCategoryId,
+  });
   @override
   State<AddTransactionScreen> createState() => _AddTransactionScreenState();
 }
@@ -67,6 +86,8 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
   List<_SplitDraft> _splits = [];
   TextEditingController? _activeAmountController;
   late final FocusNode _amtFocusNode;
+  Timer? _suggestDebounce;
+  String? _suggestedCategoryId;
 
   bool get isEdit => widget.existing != null;
   bool get _isTransferMode => !isEdit && _type == 'transfer';
@@ -107,6 +128,46 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
           : (acc?.currency ?? app.settings.currency);
 
       _loadExistingSplits();
+    } else {
+      if (widget.initialDate != null) {
+        _date = widget.initialDate!;
+      }
+      if (widget.initialAmount != null && widget.initialAmount! > 0) {
+        _amtCtrl.text = widget.initialAmount!.toStringAsFixed(2);
+      }
+      if (widget.initialDescription != null) {
+        _descCtrl.text = widget.initialDescription!;
+      }
+      if (widget.initialAccountId != null &&
+          transactableAccounts.any((a) => a.id == widget.initialAccountId)) {
+        _accountId = widget.initialAccountId;
+        final acc = app.accountById(_accountId!);
+        _currency = acc?.currency ?? app.settings.currency;
+      }
+      if (widget.initialCurrency != null &&
+          widget.initialCurrency!.isNotEmpty) {
+        _currency = widget.initialCurrency!;
+      }
+      if (widget.initialCategoryId != null &&
+          cats.any((c) => c.id == widget.initialCategoryId)) {
+        _categoryId = widget.initialCategoryId;
+      }
+    }
+
+    if (!_isTransferMode &&
+        app.settings.smartCategorySuggestions &&
+        _descCtrl.text.trim().length >= 2) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+        final suggested = app.suggestCategoryForDescription(
+          _descCtrl.text,
+          _type,
+          l10n: AppLocalizations.of(context),
+        );
+        if (suggested != null && suggested != _suggestedCategoryId) {
+          setState(() => _suggestedCategoryId = suggested);
+        }
+      });
     }
   }
 
@@ -136,6 +197,7 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
 
   @override
   void dispose() {
+    _suggestDebounce?.cancel();
     _amtCtrl.dispose();
     _amtFocusNode.dispose();
     _descCtrl.dispose();
@@ -146,12 +208,74 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
     super.dispose();
   }
 
+  void _onDescriptionChanged(String text, AppProvider app) {
+    _suggestDebounce?.cancel();
+    if (!app.settings.smartCategorySuggestions || _isTransferMode) {
+      if (_suggestedCategoryId != null) {
+        setState(() => _suggestedCategoryId = null);
+      }
+      return;
+    }
+    _suggestDebounce = Timer(const Duration(milliseconds: 150), () {
+      if (!mounted) return;
+      final suggested = app.suggestCategoryForDescription(
+        text,
+        _type,
+        l10n: AppLocalizations.of(context),
+      );
+      if (suggested != _suggestedCategoryId) {
+        setState(() => _suggestedCategoryId = suggested);
+      }
+    });
+  }
+
+  void _handleOverflowAction(String action) {
+    final e = widget.existing;
+    if (e == null) return;
+    final app = context.read<AppProvider>();
+    if (action == 'duplicate') {
+      Navigator.push(
+        context,
+        ExpensySlideUpRoute(
+          builder: (_) => AddTransactionScreen(
+            initialType: e.type,
+            initialAmount: e.amount,
+            initialCurrency: app.txCurrency(e),
+            initialDescription: e.description,
+            initialAccountId: e.paidViaAccountId ?? e.accountId,
+            initialCategoryId:
+                (e.isTransfer || e.isInvestment) ? null : e.categoryId,
+            initialDate: DateTime.now(),
+          ),
+        ),
+      );
+    } else if (action == 'preset') {
+      PresetSheet.show(context, initialType: _type);
+    } else if (action == 'recurring') {
+      Navigator.push(
+        context,
+        ExpensyRoute(builder: (_) => const RecurringScreen()),
+      );
+    }
+  }
+
   void _setType(String t) {
+    _suggestDebounce?.cancel();
     final app = context.read<AppProvider>();
     final cats = app.userCategories.where((c) => c.type == t).toList();
+    final newSuggested = (t != 'transfer' &&
+            app.settings.smartCategorySuggestions &&
+            _descCtrl.text.trim().length >= 2)
+        ? app.suggestCategoryForDescription(
+            _descCtrl.text,
+            t,
+            l10n: AppLocalizations.of(context),
+          )
+        : null;
     setState(() {
       _type = t;
       _submitted = false;
+      _suggestedCategoryId = newSuggested;
       if (t != 'transfer') {
         _categoryId = cats.isNotEmpty ? cats.first.id : null;
       }
@@ -327,20 +451,11 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
     final l10n = AppLocalizations.of(context)!;
     return showDialog<bool>(
       context: context,
-      builder: (ctx) => AlertDialog(
-        icon: Container(
-          width: 44,
-          height: 44,
-          decoration: BoxDecoration(
-            color: kWarningColor.withValues(alpha: 0.12),
-            shape: BoxShape.circle,
-          ),
-          child: const Icon(Icons.warning_amber_rounded,
-              color: kWarningColor, size: 24),
-        ),
-        title: Text(l10n.add_transaction_possibleDuplicate,
-            textAlign: TextAlign.center),
-        content: Column(
+      builder: (ctx) => FintechDialog(
+        icon: const Icon(Icons.warning_amber_rounded,
+            color: kWarningColor, size: 24),
+        title: l10n.add_transaction_possibleDuplicate,
+        body: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
@@ -348,14 +463,15 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
               const SizedBox(height: 8),
               ...dupes.take(3).map((d) => Padding(
                     padding: const EdgeInsets.symmetric(vertical: 4),
-                      child: Text(
-                        l10n.add_transaction_duplicateItem(
-                          formatAmount(d.amount, context.read<AppProvider>().txCurrency(d)),
-                          DateFormat('d MMM').format(d.date),
-                          d.description.isNotEmpty ? ' — ${d.description}' : '',
-                        ),
-                        style: const TextStyle(fontSize: 13),
+                    child: Text(
+                      l10n.add_transaction_duplicateItem(
+                        formatAmount(
+                            d.amount, context.read<AppProvider>().txCurrency(d)),
+                        formatAppDate(d.date),
+                        d.description.isNotEmpty ? ' — ${d.description}' : '',
                       ),
+                      style: const TextStyle(fontSize: 13),
+                    ),
                   )),
             ]),
         actions: [
@@ -363,10 +479,6 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
             children: [
               Expanded(
                 child: OutlinedButton(
-                  style: OutlinedButton.styleFrom(
-                    shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(14)),
-                  ),
                   onPressed: () => Navigator.pop(ctx, false),
                   child: Text(l10n.add_transaction_goBack),
                 ),
@@ -374,10 +486,6 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
               const SizedBox(width: 10),
               Expanded(
                 child: FilledButton(
-                  style: FilledButton.styleFrom(
-                    shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(14)),
-                  ),
                   onPressed: () => Navigator.pop(ctx, true),
                   child: Text(l10n.add_transaction_saveAnyway),
                 ),
@@ -464,7 +572,10 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
       }
       _categoryId = _splits.first.categoryId;
     } else {
-      if (_categoryId == null) return;
+      if (_categoryId == null) {
+        showAppSnackbar(context, l10n.error_required);
+        return;
+      }
     }
 
     // Determine effective currency: if same as account, store empty string
@@ -495,7 +606,7 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
         app.findPossibleDuplicates(targetTx, excludeId: widget.existing?.id);
     if (dupes.isNotEmpty && !_dupeWarningDismissed) {
       final proceed = await _showDuplicateWarningDialog(dupes);
-      if (proceed != true) return;
+      if (proceed != true || !mounted) return;
       _dupeWarningDismissed = true;
     }
 
@@ -570,7 +681,10 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
         ? app.convertBetween(inputAmount, fromCurrency, toCurrency)
         : null;
 
-    final isKeyboardOpen = MediaQuery.of(context).viewInsets.bottom > 0;
+    final isKeyboardOpen = MediaQuery.of(context).viewInsets.bottom > 100;
+    final brightness = Theme.of(context).brightness;
+    final okColor = successColor(brightness);
+    final errColor = dangerColor(brightness);
 
     return Scaffold(
       appBar: AppBar(
@@ -579,6 +693,46 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
                 ? l10n.add_transaction_editTransaction
                 : l10n.add_transaction_addTransaction,
             style: const TextStyle(fontWeight: FontWeight.w800)),
+        actions: [
+          if (isEdit)
+            PopupMenuButton<String>(
+              onSelected: _handleOverflowAction,
+              itemBuilder: (ctx) => [
+                PopupMenuItem(
+                  value: 'duplicate',
+                  child: Row(
+                    children: [
+                      const Icon(Icons.copy_rounded, size: 18),
+                      const SizedBox(width: 10),
+                      Text(l10n.add_transaction_duplicateAction),
+                    ],
+                  ),
+                ),
+                if (!(widget.existing?.isInvestment ?? false))
+                  PopupMenuItem(
+                    value: 'preset',
+                    child: Row(
+                      children: [
+                        const Icon(Icons.bolt_rounded, size: 18),
+                        const SizedBox(width: 10),
+                        Text(l10n.add_transaction_saveAsPreset),
+                      ],
+                    ),
+                  ),
+                if (!(widget.existing?.isInvestment ?? false))
+                  PopupMenuItem(
+                    value: 'recurring',
+                    child: Row(
+                      children: [
+                        const Icon(Icons.repeat_rounded, size: 18),
+                        const SizedBox(width: 10),
+                        Text(l10n.add_transaction_makeRecurring),
+                      ],
+                    ),
+                  ),
+              ],
+            ),
+        ],
       ),
       body: Column(
         children: [
@@ -592,10 +746,10 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
                 selectedValue: _type,
                 firstValue: 'expense',
                 firstLabel: l10n.add_transaction_expense,
-                firstLightTint: kDangerColor.withValues(alpha: 0.1),
+                firstLightTint: errColor.withValues(alpha: 0.1),
                 secondValue: 'income',
                 secondLabel: l10n.add_transaction_income,
-                secondLightTint: kSuccessColor.withValues(alpha: 0.1),
+                secondLightTint: okColor.withValues(alpha: 0.1),
                 thirdValue: isEdit ? null : 'transfer',
                 thirdLabel: isEdit ? null : l10n.transfer_transfer,
                 thirdColor: cs.primary,
@@ -624,9 +778,9 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
                       labelText: l10n.add_transaction_amount,
                       prefixText: '$sym ',
                       border: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(12)),
+                          borderRadius: BorderRadius.circular(16)),
                       enabledBorder: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(12),
+                        borderRadius: BorderRadius.circular(16),
                         borderSide: BorderSide(
                           color: (_activeAmountController == _amtCtrl ||
                                   _activeAmountController == null)
@@ -639,7 +793,7 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
                         ),
                       ),
                       focusedBorder: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(12),
+                        borderRadius: BorderRadius.circular(16),
                         borderSide: BorderSide(color: cs.primary, width: 2),
                       ),
                       errorText: _submitted &&
@@ -661,68 +815,14 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
                 const SizedBox(width: 10),
                 Expanded(
                   flex: 2,
-                  child: _isTransferMode
-                      ? Container(
-                          height: 56,
-                          padding: const EdgeInsets.symmetric(horizontal: 12),
-                          decoration: BoxDecoration(
-                            color: cs.surfaceContainerHighest
-                                .withValues(alpha: 0.35),
-                            border: Border.all(
-                                color: cs.outline.withValues(alpha: 0.3)),
-                            borderRadius: BorderRadius.circular(12),
-                          ),
-                          child: Row(
-                              crossAxisAlignment: CrossAxisAlignment.center,
-                              children: [
-                                Expanded(
-                                    child: Text(
-                                  displayCurrency,
-                                  style: TextStyle(
-                                      fontWeight: FontWeight.w700,
-                                      fontSize: 15,
-                                      color: cs.onSurface
-                                          .withValues(alpha: 0.75)),
-                                )),
-                                Icon(Icons.lock_outline_rounded,
-                                    size: 16,
-                                    color:
-                                        cs.onSurface.withValues(alpha: 0.45)),
-                              ]),
-                        )
-                      : InkWell(
-                          borderRadius: BorderRadius.circular(12),
-                          onTap: () async {
-                            final picked = await showCurrencyPicker(context,
-                                current: _currency.isNotEmpty
-                                    ? _currency
-                                    : accCurrency);
-                            if (picked != null) {
-                              setState(() => _currency = picked);
-                            }
-                          },
-                          child: Container(
-                            height: 56,
-                            padding: const EdgeInsets.symmetric(horizontal: 12),
-                            decoration: BoxDecoration(
-                              border: Border.all(
-                                  color: cs.outline.withValues(alpha: 0.4)),
-                              borderRadius: BorderRadius.circular(12),
-                            ),
-                            child: Row(
-                                crossAxisAlignment: CrossAxisAlignment.center,
-                                children: [
-                                  Expanded(
-                                      child: Text(
-                                    displayCurrency,
-                                    style: const TextStyle(
-                                        fontWeight: FontWeight.w700,
-                                        fontSize: 15),
-                                  )),
-                                  const Icon(Icons.arrow_drop_down, size: 20),
-                                ]),
-                          ),
-                        ),
+                  child: FintechCurrencyField(
+                    currencyCode: displayCurrency,
+                    compact: true,
+                    enabled: !_isTransferMode,
+                    onChanged: (picked) {
+                      if (mounted) setState(() => _currency = picked);
+                    },
+                  ),
                 ),
               ]),
 
@@ -799,26 +899,21 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
                 controller: _descCtrl,
                 textInputAction: TextInputAction.next,
                 textCapitalization: TextCapitalization.sentences,
-                onChanged: (_) {
-                  if (app.settings.smartCategorySuggestions && !_isTransferMode) {
-                    setState(() {});
-                  }
-                },
+                onChanged: (v) => _onDescriptionChanged(v, app),
                 decoration: InputDecoration(
                     labelText: l10n.add_transaction_descriptionOptional,
                     prefixIcon: const Icon(Icons.notes_outlined)),
               ),
               if (!_isTransferMode && app.settings.smartCategorySuggestions)
                 Builder(builder: (context) {
-                  final suggestedId = app.suggestCategoryForDescription(
-                    _descCtrl.text,
-                    _type,
-                  );
+                  final suggestedId = _suggestedCategoryId;
                   if (suggestedId == null || suggestedId == _categoryId) {
                     return const SizedBox.shrink();
                   }
                   final suggestedCat = app.categoryById(suggestedId);
-                  if (suggestedCat == null) return const SizedBox.shrink();
+                  if (suggestedCat == null || suggestedCat.type != _type) {
+                    return const SizedBox.shrink();
+                  }
                   return Padding(
                     padding: const EdgeInsets.only(top: 8),
                     child: Align(
@@ -830,7 +925,9 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
                           color: Color(suggestedCat.colorValue),
                         ),
                         label: Text(
-                          'Use ${app.categoryDisplayName(suggestedId, l10n: l10n)}',
+                          l10n.add_transaction_useSuggestedCategory(
+                            app.categoryDisplayName(suggestedId, l10n: l10n),
+                          ),
                           style: const TextStyle(
                             fontSize: 12,
                             fontWeight: FontWeight.w600,
@@ -899,15 +996,19 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
                       Expanded(
                           child: _TransferBalanceCol(
                               name: fromAcc.name,
-                              balance: formatAmount(
-                                  fromAcc.balance, fromAcc.currency),
+                              balance: formatAmountMasked(
+                                  fromAcc.balance,
+                                  fromAcc.currency,
+                                  app.settings.hideBalance),
                               label: l10n.transfer_fromAcc(fromAcc.currency))),
                       Icon(Icons.arrow_forward_rounded, color: cs.primary),
                       Expanded(
                           child: _TransferBalanceCol(
                               name: toAcc.name,
-                              balance:
-                                  formatAmount(toAcc.balance, toAcc.currency),
+                              balance: formatAmountMasked(
+                                  toAcc.balance,
+                                  toAcc.currency,
+                                  app.settings.hideBalance),
                               label: l10n.transfer_toAcc(toAcc.currency),
                               align: CrossAxisAlignment.end)),
                     ]),
@@ -943,21 +1044,13 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
                       !(isEdit &&
                           (widget.existing!.isTransfer ||
                               widget.existing!.isInvestment)))
-                    FilterChip(
+                    FilterPill(
                       selected: _isSplit,
-                      onSelected: (val) => _toggleSplit(val, cats),
-                      avatar: Icon(Icons.call_split_rounded,
-                          size: 14,
-                          color: _isSplit ? cs.onPrimaryContainer : cs.primary),
-                      label: Text(l10n.split_transactions_title,
-                          style: TextStyle(
-                              fontSize: 11,
-                              fontWeight: FontWeight.w700,
-                              color: _isSplit ? cs.onPrimaryContainer : cs.primary)),
-                      backgroundColor: cs.surfaceContainerHigh.withValues(alpha: 0.5),
-                      selectedColor: cs.primaryContainer,
-                      showCheckmark: false,
-                      visualDensity: VisualDensity.compact,
+                      icon: Icons.call_split_rounded,
+                      label: l10n.split_transactions_title,
+                      color: cs.primary,
+                      height: 32,
+                      onTap: () => _toggleSplit(!_isSplit, cats),
                     ),
                 ],
               ),
@@ -1000,20 +1093,16 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
               const SizedBox(height: 16),
 
               // ── Date ──────────────────────────────────────────────────────
-              ListTile(
-                contentPadding: EdgeInsets.zero,
-                leading: const Icon(Icons.calendar_today_outlined),
-                title: Text(DateFormat('EEEE, d MMM yyyy').format(_date),
-                    style: const TextStyle(fontWeight: FontWeight.w600)),
-                onTap: () async {
-                  final p = await showDatePicker(
-                      context: context,
-                      initialDate: _date,
-                      firstDate: DateTime(2000),
-                      lastDate: DateTime(2100));
-                  if (p != null) setState(() => _date = p);
+              FintechDateField(
+                label: l10n.export_headerDate,
+                value: _date,
+                firstDate: DateTime(2000),
+                lastDate: DateTime(2100),
+                onDateSelected: (p) {
+                  if (mounted) setState(() => _date = p);
                 },
               ),
+              const SizedBox(height: 12),
 
               // ── Note ──────────────────────────────────────────────────────
               TextField(
@@ -1056,9 +1145,7 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
                         ? l10n.add_transaction_saveChanges
                         : l10n.add_transaction_addTransaction)),
                 style: FilledButton.styleFrom(
-                    minimumSize: const Size.fromHeight(50),
-                    shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(24))),
+                    minimumSize: const Size.fromHeight(48)),
               ),
             ),
           ),
@@ -1124,10 +1211,10 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
                             : Icons.info_outline_rounded,
                         size: 15,
                         color: isBalanced
-                            ? kSuccessColor
+                            ? successColor(Theme.of(context).brightness)
                             : (remaining < 0
                                 ? cs.error
-                                : kWarningColor),
+                                : warningColor(Theme.of(context).brightness)),
                       ),
                       const SizedBox(width: 4),
                       Text(
@@ -1138,10 +1225,10 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
                           fontSize: 13,
                           fontWeight: FontWeight.w800,
                           color: isBalanced
-                              ? kSuccessColor
+                              ? successColor(Theme.of(context).brightness)
                               : (remaining < 0
                                   ? cs.error
-                                  : kWarningColor),
+                                  : warningColor(Theme.of(context).brightness)),
                         ),
                       ),
                     ],
@@ -1151,7 +1238,7 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
               if (!isBalanced && remaining > 0) ...[
                 const SizedBox(height: 6),
                 Align(
-                  alignment: Alignment.centerRight,
+                  alignment: AlignmentDirectional.centerEnd,
                   child: InkWell(
                     borderRadius: BorderRadius.circular(8),
                     onTap: _fillRemaining,
@@ -1213,7 +1300,7 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
                       Expanded(
                         flex: 3,
                         child: InkWell(
-                          borderRadius: BorderRadius.circular(10),
+                          borderRadius: BorderRadius.circular(14),
                           onTap: () => _pickCategoryForSplit(i, cats),
                           child: Container(
                             height: 44,
@@ -1221,7 +1308,7 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
                             decoration: BoxDecoration(
                               color: cs.surfaceContainerHighest
                                   .withValues(alpha: 0.5),
-                              borderRadius: BorderRadius.circular(10),
+                              borderRadius: BorderRadius.circular(14),
                             ),
                             child: Row(
                               children: [
@@ -1253,7 +1340,7 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
                       Expanded(
                         flex: 2,
                         child: InkWell(
-                          borderRadius: BorderRadius.circular(10),
+                          borderRadius: BorderRadius.circular(14),
                           onTap: () {
                             AppHaptics.tap(context, HapticStrength.light);
                             _amtFocusNode.unfocus();
@@ -1268,7 +1355,7 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
                                   ? cs.primaryContainer.withValues(alpha: 0.3)
                                   : cs.surfaceContainerHighest
                                       .withValues(alpha: 0.5),
-                              borderRadius: BorderRadius.circular(10),
+                              borderRadius: BorderRadius.circular(14),
                               border: Border.all(
                                 color: isActive
                                     ? cs.primary
@@ -1276,7 +1363,7 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
                                 width: 1.5,
                               ),
                             ),
-                            alignment: Alignment.centerLeft,
+                            alignment: AlignmentDirectional.centerStart,
                             child: Row(
                               children: [
                                 Text(
@@ -1337,16 +1424,6 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
                       isDense: true,
                       contentPadding:
                           const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
-                      border: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(8),
-                        borderSide: BorderSide(
-                            color: cs.outline.withValues(alpha: 0.2)),
-                      ),
-                      enabledBorder: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(8),
-                        borderSide: BorderSide(
-                            color: cs.outline.withValues(alpha: 0.2)),
-                      ),
                     ),
                     style: const TextStyle(fontSize: 12),
                   ),
@@ -1363,8 +1440,6 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
           label: Text(l10n.split_transactions_addSplit),
           style: OutlinedButton.styleFrom(
             minimumSize: const Size.fromHeight(40),
-            shape:
-                RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
           ),
         ),
       ],

@@ -60,17 +60,22 @@ class PresetsCarousel extends StatelessWidget {
                 ],
               ),
               if (presets.isNotEmpty)
-                GestureDetector(
+                InkWell(
+                  borderRadius: BorderRadius.circular(12),
                   onTap: () {
                     AppHaptics.tap(context, HapticStrength.light);
                     PresetSheet.show(context, initialType: defaultNewType);
                   },
-                  child: Text(
-                    '+ ${l10n.home_add}',
-                    style: TextStyle(
-                      fontSize: 12,
-                      fontWeight: FontWeight.w700,
-                      color: cs.primary,
+                  child: Padding(
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                    child: Text(
+                      '+ ${l10n.home_add}',
+                      style: TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w700,
+                        color: cs.primary,
+                      ),
                     ),
                   ),
                 ),
@@ -149,16 +154,23 @@ class PresetsCarousel extends StatelessWidget {
                 final currency = preset.currency.isNotEmpty
                     ? preset.currency
                     : (acc?.currency ?? app.settings.currency);
+                final maskedAmt = formatAmountMasked(
+                  preset.amount,
+                  currency,
+                  app.settings.hideBalance,
+                );
                 final subtitle = isTransfer && acc != null && toAcc != null
-                    ? '${formatAmount(preset.amount, currency)} • ${acc.name} → ${toAcc.name}'
-                    : formatAmount(preset.amount, currency);
+                    ? '$maskedAmt • ${acc.name} → ${toAcc.name}'
+                    : maskedAmt;
                 final subtitleColor = isTransfer
                     ? cs.primary
-                    : (preset.type == 'expense' ? kDangerColor : kSuccessColor);
+                    : (preset.type == 'expense'
+                        ? dangerColor(cs.brightness)
+                        : successColor(cs.brightness));
 
                 // Render Padding layout container.
                 return Padding(
-                  padding: const EdgeInsets.only(right: 8),
+                  padding: const EdgeInsetsDirectional.only(end: 8),
                   child: Material(
                     color: cs.surfaceContainerLow,
                     borderRadius: BorderRadius.circular(14),
@@ -177,12 +189,20 @@ class PresetsCarousel extends StatelessWidget {
                               context,
                               l10n.presets_loggedPreset(
                                 preset.title,
-                                formatAmount(preset.amount, currency),
+                                formatAmountMasked(
+                                  preset.amount,
+                                  currency,
+                                  app.settings.hideBalance,
+                                ),
                               ),
                               onUndo: () => app.deleteTransaction(tx.id),
                             );
                           }
                         } on RatesUnavailableException catch (e) {
+                          if (context.mounted) {
+                            showAppSnackbar(context, e.message);
+                          }
+                        } on FormatException catch (e) {
                           if (context.mounted) {
                             showAppSnackbar(context, e.message);
                           }

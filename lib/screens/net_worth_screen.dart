@@ -5,7 +5,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 import 'package:fl_chart/fl_chart.dart';
-import 'package:intl/intl.dart';
+import 'package:intl/intl.dart' hide TextDirection;
 import '../l10n/app_localizations.dart';
 import '../models/models.dart';
 import '../providers/app_provider.dart';
@@ -13,11 +13,12 @@ import '../theme/app_theme.dart';
 import '../utils/haptics.dart';
 import '../utils/snackbar.dart';
 import '../widgets/fintech_components.dart';
-import 'accounts_screen.dart';
+import '../widgets/shared_widgets.dart';
 import 'assets_screen.dart';
 import 'certificates_screen.dart';
 import 'loans_screen.dart';
 import 'lended_screen.dart';
+import 'wishlist_screen.dart';
 
 // ── class NetWorthScreen ──────────────────────────────────────────────────────────
 // Encapsulates UI state and rendering logic for NetWorthScreen.
@@ -34,20 +35,34 @@ class _NetWorthScreenState extends State<NetWorthScreen> {
   String _selectedRange = '30D';
   bool _showAllHistory = false;
 
+  void _jumpToAccountsTab(AppProvider app, {int subTab = 0}) {
+    Navigator.of(context).popUntil((r) => r.isFirst);
+    app.tabIndexNotifier.value = 3;
+    app.accountsTabNotifier.value = subTab;
+  }
+
+  static final DateFormat _isoFmt = DateFormat('yyyy-MM-dd');
+  static final DateFormat _historyFmt = DateFormat('EEE, d MMM yyyy');
+
   @override
   // Builds the widget subtree using theme-adaptive colors and localization.
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
     final cs = Theme.of(context).colorScheme;
+    final brightness = Theme.of(context).brightness;
+    final isDark = brightness == Brightness.dark;
+    final okColor = successColor(brightness);
     final app = context.watch<AppProvider>();
 
     final currency = app.settings.currency;
-    // Helper method `fmt`: handles user action or computes derived UI state.
-    String fmt(double v) => formatAmount(v, currency);
+    final hide = app.settings.hideBalance;
+    String fmt(double v) => formatAmountMasked(v, currency, hide);
 
-    final totalAssets = app.totalWealthAssets;
-    final totalLiabilities = app.totalWealthLiabilities;
-    final liveNetWorth = app.liveNetWorth;
+    // Single-pass wealth aggregation
+    final wealth = app.wealthSummary;
+    final totalAssets = wealth.totalAssets;
+    final totalLiabilities = wealth.totalLiabilities;
+    final liveNetWorth = wealth.netWorth;
     final snapshots = app.netWorthSnapshots;
 
     // Filter snapshots based on selected time range
@@ -87,7 +102,7 @@ class _NetWorthScreenState extends State<NetWorthScreen> {
           : app.convertToMain(s.netWorth, s.currency);
       chartPoints.add(_ChartDataPoint(date: s.date, value: converted));
     }
-    final todayStr = DateFormat('yyyy-MM-dd').format(now);
+    final todayStr = _isoFmt.format(now);
     if (chartPoints.isEmpty || chartPoints.last.date != todayStr) {
       chartPoints.add(_ChartDataPoint(date: todayStr, value: liveNetWorth));
     } else {
@@ -106,8 +121,6 @@ class _NetWorthScreenState extends State<NetWorthScreen> {
         ? ((totalLiabilities / totalAssets) * 100).clamp(0.0, 100.0)
         : (totalLiabilities > 0 ? 100.0 : 0.0);
 
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-
     // Render Scaffold layout container.
     return Scaffold(
       appBar: AppBar(
@@ -117,7 +130,7 @@ class _NetWorthScreenState extends State<NetWorthScreen> {
         ),
         actions: [
           Padding(
-            padding: const EdgeInsets.only(right: 12),
+            padding: const EdgeInsetsDirectional.only(end: 12),
             child: FintechCircleButton(
               icon: Icons.camera_alt_outlined,
               tooltip: l10n.netWorth_recordSnapshot,
@@ -157,33 +170,17 @@ class _NetWorthScreenState extends State<NetWorthScreen> {
                         color: cs.onSurface.withValues(alpha: 0.6),
                       ),
                     ),
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                          horizontal: 8, vertical: 3),
-                      decoration: BoxDecoration(
-                        color: totalLiabilities == 0
-                            ? kSuccessColor.withValues(alpha: 0.15)
-                            : cs.errorContainer.withValues(alpha: 0.5),
-                        borderRadius: BorderRadius.circular(8),
-                      ),
-                      child: Text(
-                        totalLiabilities == 0
-                            ? l10n.netWorth_debtFree
-                            : '${l10n.netWorth_debtRatio}: ${debtRatio.toStringAsFixed(0)}%',
-                        style: TextStyle(
-                          fontSize: 11,
-                          fontWeight: FontWeight.w700,
-                          color: totalLiabilities == 0
-                              ? (isDark ? const Color(0xFF81C784) : kSuccessColor)
-                              : cs.error,
-                        ),
-                      ),
+                    StatusBadge(
+                      label: totalLiabilities == 0
+                          ? l10n.netWorth_debtFree
+                          : '${l10n.netWorth_debtRatio}: ${debtRatio.toStringAsFixed(0)}%',
+                      color: totalLiabilities == 0 ? okColor : cs.error,
                     ),
                   ],
                 ),
                 const SizedBox(height: 8),
                 Text(
-                  app.settings.hideBalance ? '••••••' : fmt(liveNetWorth),
+                  fmt(liveNetWorth),
                   style: TextStyle(
                     fontSize: 32,
                     fontWeight: FontWeight.w900,
@@ -199,10 +196,10 @@ class _NetWorthScreenState extends State<NetWorthScreen> {
                         padding: const EdgeInsets.symmetric(
                             horizontal: 12, vertical: 10),
                         decoration: BoxDecoration(
-                          color: kSuccessColor.withValues(alpha: isDark ? 0.2 : 0.1),
+                          color: okColor.withValues(alpha: isDark ? 0.2 : 0.1),
                           borderRadius: BorderRadius.circular(12),
                           border: Border.all(
-                            color: kSuccessColor.withValues(alpha: isDark ? 0.35 : 0.25),
+                            color: okColor.withValues(alpha: isDark ? 0.35 : 0.25),
                           ),
                         ),
                         child: Column(
@@ -210,8 +207,8 @@ class _NetWorthScreenState extends State<NetWorthScreen> {
                           children: [
                             Row(
                               children: [
-                                const Icon(Icons.arrow_upward_rounded,
-                                    size: 14, color: kSuccessColor),
+                                Icon(Icons.arrow_upward_rounded,
+                                    size: 14, color: okColor),
                                 const SizedBox(width: 4),
                                 Expanded(
                                   child: Text(
@@ -234,7 +231,7 @@ class _NetWorthScreenState extends State<NetWorthScreen> {
                               style: TextStyle(
                                 fontSize: 15,
                                 fontWeight: FontWeight.w800,
-                                color: isDark ? const Color(0xFF81C784) : kSuccessColor,
+                                color: okColor,
                               ),
                             ),
                           ],
@@ -325,9 +322,15 @@ class _NetWorthScreenState extends State<NetWorthScreen> {
                         mainAxisSize: MainAxisSize.min,
                         children: ['7D', '30D', '90D', '1Y', 'ALL'].map((r) {
                           final selected = _selectedRange == r;
-                          // Render Padding layout container.
+                          final label = switch (r) {
+                            '7D' => l10n.netWorth_range7D,
+                            '30D' => l10n.netWorth_range30D,
+                            '90D' => l10n.netWorth_range90D,
+                            '1Y' => l10n.netWorth_range1Y,
+                            _ => l10n.netWorth_rangeAll,
+                          };
                           return Padding(
-                            padding: const EdgeInsets.only(left: 4),
+                            padding: const EdgeInsetsDirectional.only(start: 4),
                             child: InkWell(
                               borderRadius: BorderRadius.circular(8),
                               onTap: () {
@@ -345,7 +348,7 @@ class _NetWorthScreenState extends State<NetWorthScreen> {
                                   borderRadius: BorderRadius.circular(8),
                                 ),
                                 child: Text(
-                                  r,
+                                  label,
                                   style: TextStyle(
                                     fontSize: 10,
                                     fontWeight: FontWeight.w700,
@@ -390,7 +393,8 @@ class _NetWorthScreenState extends State<NetWorthScreen> {
                   ],
                   SizedBox(
                     height: 190,
-                    child: LineChart(
+                    child: RepaintBoundary(
+                      child: LineChart(
                       LineChartData(
                         lineBarsData: [
                           LineChartBarData(
@@ -455,12 +459,13 @@ class _NetWorthScreenState extends State<NetWorthScreen> {
                                 }
                                 return null;
                               }).toList();
-                            },
-                          ),
+                          },
                         ),
                       ),
                     ),
+                    ),
                   ),
+                ),
                 ],
               ),
             ),
@@ -484,10 +489,7 @@ class _NetWorthScreenState extends State<NetWorthScreen> {
                   _QuickNavButton(
                     icon: Icons.account_balance_wallet_outlined,
                     label: l10n.backup_accounts,
-                    onTap: () => Navigator.push(
-                      context,
-                      ExpensyRoute(builder: (_) => const AccountsScreen()),
-                    ),
+                    onTap: () => _jumpToAccountsTab(app, subTab: 0),
                   ),
                   _QuickNavButton(
                     icon: Icons.inventory_2_outlined,
@@ -529,64 +531,72 @@ class _NetWorthScreenState extends State<NetWorthScreen> {
                 icon: Icons.account_balance_wallet_outlined,
                 color: kCertificateColor,
                 label: l10n.netWorth_liquidCash,
-                amountFormatted: fmt(app.totalLiquidAccountsValue),
+                amountFormatted: fmt(wealth.liquidAssets),
                 percentage: totalAssets > 0
-                    ? app.totalLiquidAccountsValue / totalAssets
+                    ? wealth.liquidAssets / totalAssets
                     : 0,
-                onTap: () => Navigator.push(
-                  context,
-                  ExpensyRoute(builder: (_) => const AccountsScreen()),
-                ),
+                onTap: () => _jumpToAccountsTab(app, subTab: 0),
               ),
-              if (app.totalGoldValue > 0)
+              if (wealth.goldAssets > 0)
                 _BreakdownItem(
                   icon: Icons.diamond_outlined,
                   color: kGoldColor,
                   label: l10n.netWorth_goldValuation,
-                  amountFormatted: fmt(app.totalGoldValue),
+                  amountFormatted: fmt(wealth.goldAssets),
                   percentage: totalAssets > 0
-                      ? app.totalGoldValue / totalAssets
+                      ? wealth.goldAssets / totalAssets
                       : 0,
-                  onTap: () => Navigator.push(
-                    context,
-                    ExpensyRoute(builder: (_) => const AccountsScreen()),
-                  ),
+                  onTap: () => _jumpToAccountsTab(app, subTab: 0),
                 ),
               _BreakdownItem(
                 icon: Icons.inventory_2_outlined,
                 color: kAssetsColor,
                 label: l10n.netWorth_fixedAssets,
-                amountFormatted: fmt(app.totalAssetsValue),
+                amountFormatted: fmt(wealth.fixedAssets),
                 percentage: totalAssets > 0
-                    ? app.totalAssetsValue / totalAssets
+                    ? wealth.fixedAssets / totalAssets
                     : 0,
                 onTap: () => Navigator.push(
                   context,
                   ExpensyRoute(builder: (_) => const AssetsScreen()),
                 ),
               ),
-              if (app.totalCertificatesValue > 0)
+              if (wealth.certificates > 0)
                 _BreakdownItem(
                   icon: Icons.workspace_premium_outlined,
                   color: kCertificateColor,
                   label: l10n.certificates_title,
-                  amountFormatted: fmt(app.totalCertificatesValue),
+                  amountFormatted: fmt(wealth.certificates),
                   percentage: totalAssets > 0
-                      ? app.totalCertificatesValue / totalAssets
+                      ? wealth.certificates / totalAssets
                       : 0,
                   onTap: () => Navigator.push(
                     context,
                     ExpensyRoute(builder: (_) => const CertificatesScreen()),
                   ),
                 ),
-              if (app.totalLentMoneyValue > 0)
+              if (wealth.savingsGoals > 0)
+                _BreakdownItem(
+                  icon: Icons.savings_outlined,
+                  color: okColor,
+                  label: l10n.backup_savingsGoals,
+                  amountFormatted: fmt(wealth.savingsGoals),
+                  percentage: totalAssets > 0
+                      ? wealth.savingsGoals / totalAssets
+                      : 0,
+                  onTap: () => Navigator.push(
+                    context,
+                    ExpensyRoute(builder: (_) => const WishlistScreen()),
+                  ),
+                ),
+              if (wealth.lentReceivables > 0)
                 _BreakdownItem(
                   icon: Icons.handshake_outlined,
                   color: cs.primary,
                   label: l10n.netWorth_moneyLent,
-                  amountFormatted: fmt(app.totalLentMoneyValue),
+                  amountFormatted: fmt(wealth.lentReceivables),
                   percentage: totalAssets > 0
-                      ? app.totalLentMoneyValue / totalAssets
+                      ? wealth.lentReceivables / totalAssets
                       : 0,
                   onTap: () => Navigator.push(
                     context,
@@ -605,42 +615,39 @@ class _NetWorthScreenState extends State<NetWorthScreen> {
             items: totalLiabilities <= 0
                 ? []
                 : [
-                    if (app.totalDebtAccounts > 0)
+                    if (wealth.creditDebt > 0)
                       _BreakdownItem(
                         icon: Icons.credit_card_outlined,
                         color: kWarningColor,
                         label: l10n.netWorth_creditDebt,
-                        amountFormatted: fmt(app.totalDebtAccounts),
+                        amountFormatted: fmt(wealth.creditDebt),
                         percentage: totalLiabilities > 0
-                            ? app.totalDebtAccounts / totalLiabilities
+                            ? wealth.creditDebt / totalLiabilities
                             : 0,
-                        onTap: () => Navigator.push(
-                          context,
-                          ExpensyRoute(builder: (_) => const AccountsScreen()),
-                        ),
+                        onTap: () => _jumpToAccountsTab(app, subTab: 1),
                       ),
-                    if (app.totalOutstandingLoanDebt > 0)
+                    if (wealth.loanDebt > 0)
                       _BreakdownItem(
                         icon: Icons.account_balance_outlined,
                         color: const Color(0xFF7B1FA2),
                         label: l10n.netWorth_loanDebt,
-                        amountFormatted: fmt(app.totalOutstandingLoanDebt),
+                        amountFormatted: fmt(wealth.loanDebt),
                         percentage: totalLiabilities > 0
-                            ? app.totalOutstandingLoanDebt / totalLiabilities
+                            ? wealth.loanDebt / totalLiabilities
                             : 0,
                         onTap: () => Navigator.push(
                           context,
                           ExpensyRoute(builder: (_) => const LoansScreen()),
                         ),
                       ),
-                    if (app.totalBorrowedMoneyValue > 0)
+                    if (wealth.borrowedPayables > 0)
                       _BreakdownItem(
                         icon: Icons.money_off_outlined,
                         color: kDangerColor,
                         label: l10n.netWorth_moneyBorrowed,
-                        amountFormatted: fmt(app.totalBorrowedMoneyValue),
+                        amountFormatted: fmt(wealth.borrowedPayables),
                         percentage: totalLiabilities > 0
-                            ? app.totalBorrowedMoneyValue / totalLiabilities
+                            ? wealth.borrowedPayables / totalLiabilities
                             : 0,
                         onTap: () => Navigator.push(
                           context,
@@ -692,7 +699,7 @@ class _NetWorthScreenState extends State<NetWorthScreen> {
                       ],
                     ),
                     const SizedBox(height: 8),
-                    ..._buildHistoryList(
+                    _buildHistorySection(
                       snapshots.reversed.toList(),
                       _showAllHistory ? snapshots.length : 5,
                       fmt,
@@ -708,37 +715,44 @@ class _NetWorthScreenState extends State<NetWorthScreen> {
     );
   }
 
-  // Helper method `_buildHistoryList`: handles user action or computes derived UI state.
-  List<Widget> _buildHistoryList(
+  Widget _buildHistorySection(
     List<NetWorthSnapshot> list,
     int count,
-    // Helper method `Function`: handles user action or computes derived UI state.
     String Function(double) fmt,
     ColorScheme cs,
   ) {
     final app = context.read<AppProvider>();
-    final display = list.take(count).toList();
-    final items = <Widget>[];
+    final l10n = AppLocalizations.of(context)!;
+    final okColor = successColor(Theme.of(context).brightness);
+    final displayCount = count.clamp(0, list.length);
 
-    for (int i = 0; i < display.length; i++) {
-      final snap = display[i];
-      final parsedDate = DateTime.tryParse(snap.date);
-      final dateText = parsedDate != null
-          ? DateFormat('EEE, d MMM yyyy').format(parsedDate)
-          : snap.date;
+    return ListView.separated(
+      shrinkWrap: true,
+      physics: const NeverScrollableScrollPhysics(),
+      itemCount: displayCount,
+      separatorBuilder: (_, __) => Divider(
+        height: 1,
+        color: cs.outlineVariant.withValues(alpha: 0.2),
+      ),
+      itemBuilder: (context, i) {
+        final snap = list[i];
+        final parsedDate = DateTime.tryParse(snap.date);
+        final dateText =
+            parsedDate != null ? _historyFmt.format(parsedDate) : snap.date;
 
-      final convertedNw = app.convertToMain(snap.netWorth, snap.currency);
-      final convertedAssets = app.convertToMain(snap.totalAssets, snap.currency);
-      final convertedAccounts = app.convertToMain(snap.totalAccounts, snap.currency);
+        final convertedNw = app.convertToMain(snap.netWorth, snap.currency);
+        final convertedAssets =
+            app.convertToMain(snap.totalAssets, snap.currency);
+        final convertedAccounts =
+            app.convertToMain(snap.totalAccounts, snap.currency);
 
-      double? delta;
-      if (i + 1 < display.length) {
-        final prev = display[i + 1];
-        delta = convertedNw - app.convertToMain(prev.netWorth, prev.currency);
-      }
+        double? delta;
+        if (i + 1 < displayCount) {
+          final prev = list[i + 1];
+          delta = convertedNw - app.convertToMain(prev.netWorth, prev.currency);
+        }
 
-      items.add(
-        Padding(
+        return Padding(
           padding: const EdgeInsets.symmetric(vertical: 8),
           child: Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -755,7 +769,7 @@ class _NetWorthScreenState extends State<NetWorthScreen> {
                       ),
                     ),
                     Text(
-                      AppLocalizations.of(context)!.netWorth_snapBreakdown(
+                      l10n.netWorth_snapBreakdown(
                         fmt(convertedAssets),
                         fmt(convertedAccounts),
                       ),
@@ -783,29 +797,22 @@ class _NetWorthScreenState extends State<NetWorthScreen> {
                   ),
                   if (delta != null && delta.abs() > 0.01)
                     Text(
-                      '${delta >= 0 ? '+' : ''}${fmt(delta)}',
+                      app.settings.hideBalance
+                          ? kMaskedBalance
+                          : '${delta >= 0 ? '+' : ''}${fmt(delta)}',
                       style: TextStyle(
                         fontSize: 10,
                         fontWeight: FontWeight.w700,
-                        color: delta >= 0 ? kSuccessColor : cs.error,
+                        color: delta >= 0 ? okColor : cs.error,
                       ),
                     ),
                 ],
               ),
             ],
           ),
-        ),
-      );
-
-      if (i < display.length - 1) {
-        items.add(Divider(
-          height: 1,
-          color: cs.outlineVariant.withValues(alpha: 0.2),
-        ));
-      }
-    }
-
-    return items;
+        );
+      },
+    );
   }
 }
 
@@ -1043,9 +1050,13 @@ class _SectionBreakdownCard extends StatelessWidget {
                           ],
                         ),
                         const SizedBox(width: 4),
-                        Icon(Icons.chevron_right_rounded,
-                            size: 18,
-                            color: cs.onSurface.withValues(alpha: 0.4)),
+                        Icon(
+                          Directionality.of(context) == TextDirection.rtl
+                              ? Icons.chevron_left_rounded
+                              : Icons.chevron_right_rounded,
+                          size: 18,
+                          color: cs.onSurface.withValues(alpha: 0.4),
+                        ),
                       ],
                     ),
                   ),

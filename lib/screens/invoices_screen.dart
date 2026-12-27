@@ -1,10 +1,11 @@
 // lib/screens/invoices_screen.dart
 // note: Standalone Invoices Vault with camera document scanner, gallery/PDF import,
-// offline OCR pre-fill, warranty tracking, search, and filters.
+// offline OCR pre-fill, warranty tracking, collapsible search, sort, and filters.
 import 'dart:io';
 import 'package:file_picker/file_picker.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
+import '../l10n/app_localizations.dart';
 import '../models/models.dart';
 import '../providers/app_provider.dart';
 import '../services/invoice_storage_service.dart';
@@ -24,10 +25,26 @@ class InvoicesScreen extends StatefulWidget {
 
 class _InvoicesScreenState extends State<InvoicesScreen> {
   String _filter = 'all'; // all | active_warranty | expired
+  bool _showSearch = false;
+  final _searchCtrl = TextEditingController();
+  String _query = '';
+
+  @override
+  void dispose() {
+    _searchCtrl.dispose();
+    super.dispose();
+  }
+
+  String _resolveLangHint(BuildContext context) {
+    final app = context.read<AppProvider>();
+    return Localizations.maybeLocaleOf(context)?.languageCode ??
+        app.settings.languageCode;
+  }
 
   Future<void> _scanWithCamera() async {
     final storage = InvoiceStorageService();
-    final res = await storage.scanWithMlKit();
+    final langHint = _resolveLangHint(context);
+    final res = await storage.scanWithMlKit(langHint: langHint);
     if (!mounted) return;
     if (res.isOk) {
       await InvoiceSheet.show(
@@ -39,11 +56,12 @@ class _InvoicesScreenState extends State<InvoicesScreen> {
       return;
     }
     if (res.isCancelled) return;
+    final l10n = AppLocalizations.of(context)!;
     showAppSnackbar(
       context,
       res.errorMessage?.isNotEmpty == true
-          ? 'Could not scan invoice: ${res.errorMessage}'
-          : 'Camera scanner unavailable. You can import from Gallery or PDF instead.',
+          ? l10n.invoices_scanError(res.errorMessage!)
+          : l10n.invoices_scannerUnavailable,
     );
   }
 
@@ -52,10 +70,11 @@ class _InvoicesScreenState extends State<InvoicesScreen> {
       type: FileType.image,
     );
     if (picked.isEmpty || !mounted) return;
-    final paths =
-        picked.map((f) => f.path).whereType<String>().toList();
+    final paths = picked.map((f) => f.path).whereType<String>().toList();
     if (paths.isEmpty) return;
-    final ocr = await InvoiceStorageService().runOcr(paths.first);
+    final langHint = _resolveLangHint(context);
+    final ocr =
+        await InvoiceStorageService().runOcrMulti(paths, langHint: langHint);
     if (!mounted) return;
     await InvoiceSheet.show(
       context,
@@ -80,84 +99,212 @@ class _InvoicesScreenState extends State<InvoicesScreen> {
     );
   }
 
+  void _showSortSheet(BuildContext context, AppProvider app) {
+    final current = app.settings.invoicesSortBy;
+    final cs = Theme.of(context).colorScheme;
+    final l10n = AppLocalizations.of(context)!;
+    final options = [
+      ('newest', l10n.invoices_sortNewest, Icons.schedule_rounded),
+      (
+        'warranty_asc',
+        l10n.invoices_sortWarrantyAsc,
+        Icons.verified_user_outlined,
+      ),
+      ('amount_desc', l10n.invoices_sortAmountDesc, Icons.payments_outlined),
+    ];
+
+    showModalBottomSheet<void>(
+      context: context,
+      builder: (ctx) => SheetShell(
+        showHandle: true,
+        title: l10n.invoices_sortBy,
+        children: [
+          for (final opt in options)
+            ListTile(
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(14),
+              ),
+              leading: Icon(
+                opt.$3,
+                color: current == opt.$1 ? cs.primary : cs.onSurfaceVariant,
+              ),
+              title: Text(
+                opt.$2,
+                style: TextStyle(
+                  fontWeight:
+                      current == opt.$1 ? FontWeight.w800 : FontWeight.w500,
+                  color: current == opt.$1 ? cs.primary : cs.onSurface,
+                ),
+              ),
+              trailing: current == opt.$1
+                  ? Icon(Icons.check_rounded, color: cs.primary)
+                  : null,
+              onTap: () {
+                app.updateSetting('invoicesSortBy', opt.$1);
+                Navigator.pop(ctx);
+              },
+            ),
+        ],
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final app = context.watch<AppProvider>();
+    final l10n = AppLocalizations.of(context)!;
     final cs = Theme.of(context).colorScheme;
     final brightness = Theme.of(context).brightness;
     final invoiceYellow = invoiceAccentColor(brightness);
+    final successCol = successColor(brightness);
+    final warningCol = warningColor(brightness);
+    final dangerCol = dangerColor(brightness);
+    final hideBalance = app.settings.hideBalance;
+    final sortBy = app.settings.invoicesSortBy;
+
     final all = app.invoices;
     final activeWarranties = all.where((i) => i.isWarrantyActive).length;
     final expiredCount =
         all.where((i) => i.hasWarranty && !i.isWarrantyActive).length;
     final expiringSoon = all.where((i) => i.isWarrantyExpiringSoon).length;
 
+    final q = _query.trim().toLowerCase();
     final filtered = all.where((inv) {
       if (_filter == 'active_warranty' && !inv.isWarrantyActive) return false;
       if (_filter == 'expired' &&
           (!inv.hasWarranty || inv.isWarrantyActive)) {
         return false;
       }
+      if (q.isNotEmpty) {
+        final match = inv.title.toLowerCase().contains(q) ||
+            inv.vendor.toLowerCase().contains(q) ||
+            inv.categoryTag.toLowerCase().contains(q) ||
+            inv.notes.toLowerCase().contains(q);
+        if (!match) return false;
+      }
       return true;
     }).toList();
 
+    filtered.sort((a, b) {
+      switch (sortBy) {
+        case 'warranty_asc':
+          final aEnd = a.hasWarranty && a.isWarrantyActive
+              ? a.warrantyEndDate!
+              : null;
+          final bEnd = b.hasWarranty && b.isWarrantyActive
+              ? b.warrantyEndDate!
+              : null;
+          if (aEnd != null && bEnd != null) return aEnd.compareTo(bEnd);
+          if (aEnd != null) return -1;
+          if (bEnd != null) return 1;
+          return b.purchaseDate.compareTo(a.purchaseDate);
+        case 'amount_desc':
+          final cmp = b.amount.compareTo(a.amount);
+          return cmp != 0 ? cmp : b.purchaseDate.compareTo(a.purchaseDate);
+        case 'newest':
+        default:
+          return b.purchaseDate.compareTo(a.purchaseDate);
+      }
+    });
+
+    final bottomPad = 100.0 + MediaQuery.viewPaddingOf(context).bottom;
+
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Invoices Vault',
-            style: TextStyle(fontWeight: FontWeight.w800)),
+        title: Text(
+          l10n.invoices_title,
+          style: const TextStyle(fontWeight: FontWeight.w800),
+        ),
+        actions: [
+          Padding(
+            padding: const EdgeInsetsDirectional.only(end: 4),
+            child: FintechCircleButton(
+              icon: _showSearch ? Icons.close_rounded : Icons.search_rounded,
+              tooltip: _showSearch
+                  ? l10n.invoices_closeSearchTooltip
+                  : l10n.invoices_searchTooltip,
+              color: _showSearch ? cs.primaryContainer : null,
+              iconColor: _showSearch ? cs.primary : null,
+              onPressed: () {
+                setState(() {
+                  _showSearch = !_showSearch;
+                  if (!_showSearch) {
+                    _searchCtrl.clear();
+                    _query = '';
+                  }
+                });
+              },
+            ),
+          ),
+          Padding(
+            padding: const EdgeInsetsDirectional.only(end: 10),
+            child: FintechCircleButton(
+              icon: Icons.sort_rounded,
+              tooltip: l10n.invoices_sortTooltip,
+              color: sortBy != 'newest' ? cs.primaryContainer : null,
+              iconColor: sortBy != 'newest' ? cs.primary : null,
+              onPressed: () => _showSortSheet(context, app),
+            ),
+          ),
+        ],
       ),
       body: Column(
         children: [
+          CollapsibleFintechSearchBar(
+            visible: _showSearch,
+            controller: _searchCtrl,
+            hintText: l10n.invoices_searchHint,
+            autofocus: true,
+            margin: const EdgeInsetsDirectional.fromSTEB(16, 4, 16, 8),
+            onChanged: (v) => setState(() => _query = v),
+            onClear: () => setState(() => _query = ''),
+          ),
           if (all.isNotEmpty)
             Padding(
-              padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
+              padding: const EdgeInsetsDirectional.fromSTEB(16, 4, 16, 8),
               child: Row(
                 children: [
                   FintechSummaryChip(
-                    label: 'Saved',
+                    label: l10n.savings_saved,
                     value: '${all.length}',
                     color: invoiceYellow,
                   ),
                   const SizedBox(width: 8),
                   FintechSummaryChip(
-                    label: 'Warranties',
+                    label: l10n.invoices_warranties,
                     value: '$activeWarranties',
-                    color: kSuccessColor,
+                    color: successCol,
                   ),
                   const SizedBox(width: 8),
                   FintechSummaryChip(
-                    label: 'Expiring ≤30d',
+                    label: l10n.invoices_expiringSoon,
                     value: '$expiringSoon',
-                    color: expiringSoon > 0 ? kWarningColor : cs.onSurfaceVariant,
+                    color: expiringSoon > 0 ? warningCol : cs.onSurfaceVariant,
                   ),
                 ],
               ),
             ),
           Padding(
-            padding: const EdgeInsets.fromLTRB(16, 4, 16, 10),
+            padding: const EdgeInsetsDirectional.fromSTEB(16, 4, 16, 10),
             child: FintechSegmentedControl<String>(
               activeColor: invoiceYellow,
-              activeTextColor:
-                  ThemeData.estimateBrightnessForColor(invoiceYellow) ==
-                          Brightness.dark
-                      ? Colors.white
-                      : Colors.black87,
+              activeTextColor: onColorFor(invoiceYellow),
               selectedValue: _filter,
               onValueChanged: (val) => setState(() => _filter = val),
               items: [
                 FintechSegmentItem<String>(
                   value: 'all',
-                  label: 'All',
+                  label: l10n.transactions_all,
                   badge: '${all.length}',
                 ),
                 FintechSegmentItem<String>(
                   value: 'active_warranty',
-                  label: 'Active',
+                  label: l10n.certificates_active,
                   badge: '$activeWarranties',
                 ),
                 FintechSegmentItem<String>(
                   value: 'expired',
-                  label: 'Expired',
+                  label: l10n.invoices_filterExpired,
                   badge: '$expiredCount',
                 ),
               ],
@@ -165,41 +312,50 @@ class _InvoicesScreenState extends State<InvoicesScreen> {
           ),
           Expanded(
             child: filtered.isEmpty
-                ? const EmptyState(
-                    icon: Icons.document_scanner_outlined,
-                    message: 'No invoices saved yet',
-                    subMessage:
-                        'Tap + to scan a receipt with your camera or import a photo / PDF.',
+                ? EmptyState(
+                    icon: q.isNotEmpty
+                        ? Icons.search_off_rounded
+                        : Icons.document_scanner_outlined,
+                    message: q.isNotEmpty
+                        ? l10n.invoices_noMatches
+                        : l10n.invoices_emptyTitle,
+                    subMessage: q.isNotEmpty
+                        ? l10n.invoices_noMatchesSub
+                        : l10n.invoices_emptySub,
                   )
                 : ListView.builder(
-                    padding: const EdgeInsets.fromLTRB(16, 4, 16, 100),
+                    padding:
+                        EdgeInsetsDirectional.fromSTEB(16, 4, 16, bottomPad),
                     itemCount: filtered.length,
-                    itemBuilder: (_, i) => _InvoiceCard(inv: filtered[i]),
+                    itemBuilder: (_, i) => _InvoiceCard(
+                      inv: filtered[i],
+                      hideBalance: hideBalance,
+                    ),
                   ),
           ),
         ],
       ),
       floatingActionButton: ExpandableFab(
-        label: '',
-        showLabel: false,
+        label: l10n.home_add,
+        showLabel: true,
         color: invoiceYellow,
         items: [
           ExpandableFabItem(
-            label: 'Scan Invoice',
+            label: l10n.invoices_scanInvoice,
             icon: Icons.document_scanner_rounded,
             color: invoiceYellow,
             onTap: _scanWithCamera,
           ),
           ExpandableFabItem(
-            label: 'From Gallery',
+            label: l10n.invoices_fromGallery,
             icon: Icons.photo_library_outlined,
-            color: kSuccessColor,
+            color: successCol,
             onTap: _importGallery,
           ),
           ExpandableFabItem(
-            label: 'Import PDF',
+            label: l10n.invoices_importPdf,
             icon: Icons.picture_as_pdf_outlined,
-            color: kDangerColor,
+            color: dangerCol,
             onTap: _importPdf,
           ),
         ],
@@ -208,32 +364,73 @@ class _InvoicesScreenState extends State<InvoicesScreen> {
   }
 }
 
-class _InvoiceCard extends StatelessWidget {
+class _InvoiceCard extends StatefulWidget {
   final Invoice inv;
-  const _InvoiceCard({required this.inv});
+  final bool hideBalance;
+  const _InvoiceCard({required this.inv, required this.hideBalance});
+
+  @override
+  State<_InvoiceCard> createState() => _InvoiceCardState();
+}
+
+class _InvoiceCardState extends State<_InvoiceCard> {
+  Future<File?>? _thumbFuture;
+
+  @override
+  void initState() {
+    super.initState();
+    _initThumb();
+  }
+
+  @override
+  void didUpdateWidget(covariant _InvoiceCard oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    final oldPath = oldWidget.inv.filePaths.firstOrNull;
+    final newPath = widget.inv.filePaths.firstOrNull;
+    if (oldPath != newPath || oldWidget.inv.isPdf != widget.inv.isPdf) {
+      _initThumb();
+    }
+  }
+
+  void _initThumb() {
+    final inv = widget.inv;
+    if (inv.filePaths.isEmpty || inv.isPdf) {
+      _thumbFuture = null;
+      return;
+    }
+    _thumbFuture = _resolveExistingFile(inv.filePaths.first);
+  }
+
+  Future<File?> _resolveExistingFile(String relPath) async {
+    try {
+      final abs = await InvoiceStorageService().absolutePath(relPath);
+      final f = File(abs);
+      return await f.exists() ? f : null;
+    } catch (_) {
+      return null;
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
+    final inv = widget.inv;
+    final l10n = AppLocalizations.of(context)!;
     final cs = Theme.of(context).colorScheme;
-    final storage = InvoiceStorageService();
+    final brightness = Theme.of(context).brightness;
+    final successCol = successColor(brightness);
+    final warningCol = warningColor(brightness);
+    final dangerCol = dangerColor(brightness);
 
-    return Container(
+    return FintechCard(
       margin: const EdgeInsets.only(bottom: 10),
-      decoration: BoxDecoration(
-        color: cs.surfaceContainer,
-        borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: hairlineBorderColor(cs)),
+      padding: const EdgeInsets.all(12),
+      color: cs.surfaceContainer,
+      onTap: () => Navigator.push(
+        context,
+        ExpensyRoute(builder: (_) => InvoiceDetailScreen(invoice: inv)),
       ),
-      clipBehavior: Clip.antiAlias,
-      child: InkWell(
-        onTap: () => Navigator.push(
-          context,
-          ExpensyRoute(builder: (_) => InvoiceDetailScreen(invoice: inv)),
-        ),
-        child: Padding(
-          padding: const EdgeInsets.all(12),
-          child: Row(
-            children: [
+      child: Row(
+        children: [
               Container(
                 width: 54,
                 height: 54,
@@ -244,15 +441,19 @@ class _InvoiceCard extends StatelessWidget {
                 clipBehavior: Clip.antiAlias,
                 child: inv.filePaths.isEmpty
                     ? Icon(Icons.receipt_long_rounded,
-                        color: invoiceAccentColor(Theme.of(context).brightness))
+                        color: invoiceAccentColor(brightness))
                     : (inv.isPdf
                         ? Icon(Icons.picture_as_pdf_rounded, color: cs.error)
-                        : FutureBuilder<String>(
-                            future: storage.absolutePath(inv.filePaths.first),
+                        : FutureBuilder<File?>(
+                            future: _thumbFuture,
                             builder: (_, snap) {
-                              final p = snap.data;
-                              if (p != null && File(p).existsSync()) {
-                                return Image.file(File(p), fit: BoxFit.cover);
+                              final file = snap.data;
+                              if (file != null) {
+                                return Image.file(
+                                  file,
+                                  fit: BoxFit.cover,
+                                  cacheWidth: 162,
+                                );
                               }
                               return const Icon(Icons.image_outlined);
                             },
@@ -286,20 +487,22 @@ class _InvoiceCard extends StatelessWidget {
                       ),
                     ),
                     if (inv.hasWarranty) ...[
-                      const SizedBox(height: 4),
-                      Text(
-                        inv.isWarrantyActive
-                            ? 'Warranty: ${inv.warrantyDaysRemaining}d left'
-                            : 'Warranty expired',
-                        style: TextStyle(
-                          fontSize: 11,
-                          fontWeight: FontWeight.w700,
-                          color: inv.isWarrantyActive
-                              ? (inv.isWarrantyExpiringSoon
-                                  ? kWarningColor
-                                  : kSuccessColor)
-                              : kDangerColor,
-                        ),
+                      const SizedBox(height: 6),
+                      StatusBadge(
+                        label: inv.isWarrantyActive
+                            ? l10n.invoices_warrantyDaysLeft(
+                                inv.warrantyDaysRemaining ?? 0)
+                            : l10n.invoices_warrantyExpired,
+                        icon: inv.isWarrantyActive
+                            ? (inv.isWarrantyExpiringSoon
+                                ? Icons.warning_amber_rounded
+                                : Icons.verified_user_outlined)
+                            : Icons.cancel_outlined,
+                        color: inv.isWarrantyActive
+                            ? (inv.isWarrantyExpiringSoon
+                                ? warningCol
+                                : successCol)
+                            : dangerCol,
                       ),
                     ],
                   ],
@@ -308,7 +511,11 @@ class _InvoiceCard extends StatelessWidget {
               if (inv.amount > 0) ...[
                 const SizedBox(width: 8),
                 Text(
-                  formatAmount(inv.amount, inv.currency),
+                  formatAmountMasked(
+                    inv.amount,
+                    inv.currency,
+                    widget.hideBalance,
+                  ),
                   style: const TextStyle(
                     fontWeight: FontWeight.w800,
                     fontSize: 13.5,
@@ -316,8 +523,6 @@ class _InvoiceCard extends StatelessWidget {
                 ),
               ],
             ],
-          ),
-        ),
       ),
     );
   }

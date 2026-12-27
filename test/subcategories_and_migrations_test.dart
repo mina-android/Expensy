@@ -1,5 +1,4 @@
 // test/subcategories_and_migrations_test.dart
-import 'dart:io';
 import 'package:drift/drift.dart' show Variable;
 import 'package:drift/native.dart';
 import 'package:material_ui/material_ui.dart';
@@ -270,8 +269,8 @@ void main() {
 "2026-11-05T10:00:00.000","Transfer","Slice","INR","250","250","","","Single-leg transfer"
 ''';
 
-      final count = await provider.restoreTrackWallet(sampleCsv);
-      expect(count, 7);
+      final result = await provider.restoreTrackWallet(sampleCsv);
+      expect(result.imported, 7);
 
       expect(provider.accounts.any((a) => a.name == 'Slice'), isTrue);
       expect(provider.accounts.any((a) => a.name == 'Main Bank'), isTrue);
@@ -297,17 +296,50 @@ void main() {
       expect(totals.income, closeTo(5000.0, 0.01));
     });
 
-    test('restoreTrackWallet handles full 1,620-row sanitised TrackWallet CSV if present', () async {
-      final scratchFile = File(
-        r'C:\Users\minaa\.gemini\antigravity\brain\8ff2dd74-d15f-484a-b10c-c4d428595b99\scratch\trackwallet_sanitised.csv',
-      );
-      if (!scratchFile.existsSync()) return;
+    test('restoreTrackWallet handles portable CSV with multi-line notes, subcategories, transfers, and multi-currency', () async {
+      const portableCsv = '\uFEFFDate,Transaction,Account,Currency,Amount,Amount_INR,Category,Subcategory,Note\r\n'
+          '"2026-11-10T16:21:27.558","Expense","Slice","INR","-600","-600","Food","Groceries","Weekly veggies\nIncluded delivery tip"\r\n'
+          '"2026-11-09T23:00:02.822","Expense","Travel USD","USD","-25.50","-2150","Food","Coffee","Vendor ""Alpha"""\r\n'
+          '"2026-11-08T13:05:18.147","Expense","Euro Wallet","EUR","-12.00","-1080","Transport","Fuel","Highway toll"\r\n'
+          '"2026-11-07T09:00:00.000","Income","Main Bank","INR","5000","5000","Salary","","Monthly pay"\r\n'
+          '"2026-11-06T12:00:00.000","Transfer","Main Bank","INR","-1000","-1000","","","Transfer to Slice"\r\n'
+          '"2026-11-06T12:00:00.000","Transfer","Slice","INR","1000","1000","","","Transfer to Slice"\r\n'
+          '"2026-11-05T10:00:00.000","Transfer","Slice","INR","250","250","","","Single-leg transfer"\r\n';
 
-      final count = await provider.restoreTrackWallet(await scratchFile.readAsString());
-      expect(count, 1620);
-      expect(provider.transactions.where((t) => t.isTransfer).length, 48);
-      expect(provider.transactions.where((t) => !t.isTransfer && t.type == 'expense').length, 1571);
-      expect(provider.transactions.where((t) => !t.isTransfer && t.type == 'income').length, 1);
+      final result = await provider.restoreTrackWallet(portableCsv);
+      expect(result.imported, 7);
+
+      // Accounts preserve their own currencies.
+      expect(provider.accounts.firstWhere((a) => a.name == 'Slice').currency, 'INR');
+      expect(provider.accounts.firstWhere((a) => a.name == 'Travel USD').currency, 'USD');
+      expect(provider.accounts.firstWhere((a) => a.name == 'Euro Wallet').currency, 'EUR');
+
+      // Multi-line note and escaped quotes survive parsing intact.
+      final groceriesTx =
+          provider.transactions.firstWhere((t) => t.amount == 600.0 && t.type == 'expense');
+      expect(groceriesTx.note, 'Weekly veggies\nIncluded delivery tip');
+      final coffeeTx =
+          provider.transactions.firstWhere((t) => t.amount == 25.50 && t.type == 'expense');
+      expect(coffeeTx.note, 'Vendor "Alpha"');
+
+      // Subcategories created under matched parent categories.
+      expect(
+        provider.categories.any((c) => c.name == 'Groceries' && c.parentId == 'food_exp'),
+        isTrue,
+      );
+      expect(
+        provider.categories.any((c) => c.name == 'Coffee' && c.parentId == 'food_exp'),
+        isTrue,
+      );
+      expect(
+        provider.categories.any((c) => c.name == 'Fuel' && c.parentId == 'transport'),
+        isTrue,
+      );
+
+      // All 3 transfer legs use sys_transfer.
+      final transfers = provider.transactions.where((t) => t.isTransfer).toList();
+      expect(transfers.length, 3);
+      expect(transfers.every((t) => t.categoryId == 'sys_transfer'), isTrue);
     });
   });
 

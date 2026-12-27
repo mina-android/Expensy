@@ -3,7 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../utils/snackbar.dart';
 import '../l10n/app_localizations.dart';
 import 'package:provider/provider.dart';
-import 'package:intl/intl.dart';
+import 'package:intl/intl.dart' hide TextDirection;
 import '../providers/app_provider.dart';
 import '../models/models.dart';
 import '../theme/app_theme.dart';
@@ -69,8 +69,10 @@ class _AccountsScreenState extends State<AccountsScreen> {
     final l10n = AppLocalizations.of(context)!;
     final app = context.watch<AppProvider>();
     final cs = Theme.of(context).colorScheme;
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    final tabOrange = isDark ? const Color(0xFFFFB74D) : const Color(0xFFF57C00);
+    final brightness = Theme.of(context).brightness;
+    final isDark = brightness == Brightness.dark;
+    final tabOrange = tabAccentColor(3, brightness);
+    final hide = app.settings.hideBalance;
 
     final hasMultiCurrency =
         app.accounts.any((a) => a.currency != app.settings.currency);
@@ -125,31 +127,10 @@ class _AccountsScreenState extends State<AccountsScreen> {
                 Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
-                    Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                      decoration: BoxDecoration(
-                        color: tabOrange.withValues(alpha: isDark ? 0.25 : 0.12),
-                        borderRadius: BorderRadius.circular(20),
-                        border: Border.all(
-                          color: tabOrange.withValues(alpha: isDark ? 0.4 : 0.25),
-                        ),
-                      ),
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Icon(Icons.account_balance_wallet_rounded, size: 12, color: tabOrange),
-                          const SizedBox(width: 5),
-                          Text(
-                            l10n.accounts_totalBalance.toUpperCase(),
-                            style: TextStyle(
-                              fontSize: 10,
-                              fontWeight: FontWeight.w800,
-                              letterSpacing: 0.5,
-                              color: tabOrange,
-                            ),
-                          ),
-                        ],
-                      ),
+                    StatusBadge(
+                      label: l10n.accounts_totalBalance.toUpperCase(),
+                      color: tabOrange,
+                      icon: Icons.account_balance_wallet_rounded,
                     ),
                     Text(
                       app.settings.currency,
@@ -163,9 +144,11 @@ class _AccountsScreenState extends State<AccountsScreen> {
                 ),
                 const SizedBox(height: 10),
                 Text(
-                  app.settings.hideBalance
-                      ? '••••••'
-                      : formatAmount(app.totalBalanceAll, app.settings.currency),
+                  formatAmountMasked(
+                    app.totalBalanceAll,
+                    app.settings.currency,
+                    hide,
+                  ),
                   style: Theme.of(context).textTheme.headlineMedium?.copyWith(
                         fontWeight: FontWeight.w800,
                         letterSpacing: -0.5,
@@ -185,7 +168,10 @@ class _AccountsScreenState extends State<AccountsScreen> {
             child: FintechSegmentedControl<int>(
               activeColor: tabOrange,
               selectedValue: _tabIndex,
-              onValueChanged: (val) => setState(() => _tabIndex = val),
+              onValueChanged: (val) {
+                setState(() => _tabIndex = val);
+                app.accountsTabNotifier.value = val;
+              },
               items: [
                 FintechSegmentItem<int>(
                   value: 0,
@@ -291,7 +277,7 @@ class _RatesBanner extends StatelessWidget {
     } else {
       final lastFetched = app.ratesLastFetched;
       final timeStr = lastFetched != null
-          ? DateFormat('d MMM, HH:mm').format(lastFetched)
+          ? '${formatAppDate(lastFetched)}, ${DateFormat('HH:mm').format(lastFetched)}'
           : l10n.accounts_unknown;
       label = l10n.accounts_ratesUpdated(timeStr);
       bgColor = cs.surfaceContainerHigh;
@@ -392,7 +378,10 @@ class _AccountCard extends StatelessWidget {
                         borderRadius: BorderRadius.circular(6),
                       ),
                       child: Text(
-                        '${acc.goldKarat}k · ${acc.goldGrams!.toStringAsFixed(2)} g',
+                        l10n.common_goldSpec(
+                          acc.goldKarat!,
+                          acc.goldGrams!.toStringAsFixed(2),
+                        ),
                         style: TextStyle(
                           fontSize: 9,
                           fontWeight: FontWeight.w700,
@@ -425,7 +414,7 @@ class _AccountCard extends StatelessWidget {
                       final isDueSoon = diff <= 5;
 
                       return Container(
-                        margin: const EdgeInsets.only(left: 6),
+                        margin: const EdgeInsetsDirectional.only(start: 6),
                         padding: const EdgeInsets.symmetric(
                             horizontal: 6, vertical: 2),
                         decoration: BoxDecoration(
@@ -479,45 +468,27 @@ class _AccountCard extends StatelessWidget {
               );
             }),
             IconButton(
+                tooltip: l10n.accounts_editAccount,
                 icon: const Icon(Icons.edit_outlined, size: 20),
                 color: color,
                 onPressed: () =>
                     AccountsScreen.openSheet(context, existing: acc, isCard: acc.isCard)),
             IconButton(
+                tooltip: l10n.shared_widgets_delete_,
                 icon: const Icon(Icons.delete_outline_rounded, size: 20),
-                color: cs.error,
+                color: dangerColor(Theme.of(context).brightness),
                 onPressed: () async {
                   final blockReason =
                       app.getAccountDeletionBlockReason(acc.id, l10n);
                   if (blockReason != null) {
-                    showDialog(
-                      context: context,
-                      builder: (ctx) => AlertDialog(
-                        icon: Container(
-                          width: 44,
-                          height: 44,
-                          decoration: BoxDecoration(
-                            color: cs.error.withValues(alpha: 0.12),
-                            shape: BoxShape.circle,
-                          ),
-                          child: Icon(Icons.info_outline_rounded,
-                              color: cs.error, size: 24),
-                        ),
-                        title: Text(l10n.accounts_cannotDeleteAccount,
-                            textAlign: TextAlign.center),
-                        content: Text(blockReason, textAlign: TextAlign.center),
-                        actionsAlignment: MainAxisAlignment.center,
-                        actions: [
-                          FilledButton(
-                            style: FilledButton.styleFrom(
-                              shape: RoundedRectangleBorder(
-                                  borderRadius: BorderRadius.circular(14)),
-                            ),
-                            onPressed: () => Navigator.pop(ctx),
-                            child: Text(l10n.common_ok),
-                          ),
-                        ],
-                      ),
+                    FintechDialog.show(
+                      context,
+                      icon: Icon(Icons.info_outline_rounded,
+                          color: cs.error, size: 24),
+                      title: l10n.accounts_cannotDeleteAccount,
+                      content: blockReason,
+                      confirmText: l10n.common_ok,
+                      isDestructive: true,
                     );
                     return;
                   }
@@ -547,12 +518,15 @@ class _AccountCard extends StatelessWidget {
   Widget _regularStatsRow(BuildContext context, AppProvider app, ColorScheme cs,
       Color color, bool showConverted) {
     final l10n = AppLocalizations.of(context)!;
+    final brightness = Theme.of(context).brightness;
+    final hide = app.settings.hideBalance;
     final displayBalance = app.getEffectiveBalance(acc);
+    final stats = app.accountStats(acc.id);
     return Row(children: [
       _Stat(
         label: l10n.accounts_balance,
-        value: formatAmount(displayBalance, acc.currency),
-        subValue: showConverted
+        value: formatAmountMasked(displayBalance, acc.currency, hide),
+        subValue: showConverted && !hide
             ? '≈ ${formatAmount(app.convertToMain(displayBalance, acc.currency), app.settings.currency)}'
             : null,
         color: color,
@@ -560,18 +534,24 @@ class _AccountCard extends StatelessWidget {
       _Divider(),
       _Stat(
           label: l10n.accounts_income,
-          value: '+${formatAmount(app.getAccountIncome(acc.id), acc.currency)}',
-          color: kSuccessColor),
+          value: formatAmountMasked(
+            stats.income,
+            acc.currency,
+            hide,
+            showSign: true,
+          ),
+          color: successColor(brightness)),
       _Divider(),
       _Stat(
           label: l10n.accounts_expense,
-          value:
-              '-${formatAmount(app.getAccountExpense(acc.id), acc.currency)}',
-          color: kDangerColor),
+          value: hide
+              ? kMaskedBalance
+              : '-${formatAmount(stats.expense, acc.currency)}',
+          color: dangerColor(brightness)),
       _Divider(),
       _Stat(
           label: l10n.accounts_txs,
-          value: '${app.getAccountTransactions(acc.id).length}',
+          value: '${stats.txCount}',
           color: cs.secondary),
     ]);
   }
@@ -579,6 +559,7 @@ class _AccountCard extends StatelessWidget {
   Widget _goldStatsRow(BuildContext context, AppProvider app, ColorScheme cs,
       Color color, bool showConverted) {
     final l10n = AppLocalizations.of(context)!;
+    final hide = app.settings.hideBalance;
     final karat = acc.goldKarat ?? 24;
     final grams = acc.goldGrams ?? 0;
     final pricePerGram = grams > 0 && acc.balance > 0
@@ -590,8 +571,8 @@ class _AccountCard extends StatelessWidget {
     return Row(children: [
       _Stat(
         label: l10n.accounts_value,
-        value: formatAmount(acc.balance, acc.currency),
-        subValue: showConverted
+        value: formatAmountMasked(acc.balance, acc.currency, hide),
+        subValue: showConverted && !hide
             ? '≈ ${formatAmount(app.convertToMain(acc.balance, acc.currency), app.settings.currency)}'
             : null,
         color: color,
@@ -599,21 +580,21 @@ class _AccountCard extends StatelessWidget {
       _Divider(),
       _Stat(
         label: l10n.accounts_karat,
-        value: '${karat}k',
+        value: l10n.common_karatUnit(karat),
         subValue: l10n.accounts_pure((karat / 24 * 100).toStringAsFixed(1)),
         color: kGoldColor,
       ),
       _Divider(),
       _Stat(
         label: l10n.accounts_weightLabel,
-        value: '${grams.toStringAsFixed(2)} g',
+        value: l10n.common_gramUnit(grams.toStringAsFixed(2)),
         color: color,
       ),
       _Divider(),
       _Stat(
         label: l10n.accounts_perGram,
         value: pricePerGram != null
-            ? formatAmount(pricePerGram, acc.currency)
+            ? formatAmountMasked(pricePerGram, acc.currency, hide)
             : '—',
         color: cs.secondary,
       ),
@@ -920,6 +901,8 @@ class _AccountSheetState extends State<_AccountSheet> {
                 final val = opt[0];
                 final lbl = opt[1];
                 final sel = _type == val;
+                final selBg = val == 'gold' ? kGoldColor : cs.primary;
+                final selFg = val == 'gold' ? onColorFor(kGoldColor) : cs.onPrimary;
                 return GestureDetector(
                   onTap: () => setState(() {
                     _type = val;
@@ -933,22 +916,18 @@ class _AccountSheetState extends State<_AccountSheet> {
                     padding:
                         const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
                     decoration: BoxDecoration(
-                      color: sel
-                          ? (val == 'gold'
-                              ? kGoldColor
-                              : cs.primary)
-                          : cs.surfaceContainerHigh,
+                      color: sel ? selBg : cs.surfaceContainerHigh,
                       borderRadius: BorderRadius.circular(12),
                     ),
                     child: Row(mainAxisSize: MainAxisSize.min, children: [
                       Icon(_typeIcon(val),
-                          size: 16, color: sel ? Colors.white : cs.onSurface),
+                          size: 16, color: sel ? selFg : cs.onSurface),
                       const SizedBox(width: 6),
                       Text(lbl,
                           style: TextStyle(
                               fontWeight: FontWeight.w600,
                               fontSize: 13,
-                              color: sel ? Colors.white : cs.onSurface)),
+                              color: sel ? selFg : cs.onSurface)),
                     ]),
                   ),
                 );
@@ -962,31 +941,13 @@ class _AccountSheetState extends State<_AccountSheet> {
                   .labelMedium
                   ?.copyWith(letterSpacing: 1)),
           const SizedBox(height: 8),
-          GestureDetector(
-            onTap: () async {
-              final picked =
-                  await showCurrencyPicker(context, current: _currency);
-              if (picked != null) setState(() => _currency = picked);
+          FintechCurrencyField(
+            currencyCode: _currency,
+            showName: true,
+            compact: true,
+            onChanged: (picked) {
+              if (mounted) setState(() => _currency = picked);
             },
-            child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-              decoration: BoxDecoration(
-                color: cs.surfaceContainerHigh,
-                borderRadius: BorderRadius.circular(12),
-                border: Border.all(color: cs.primary.withValues(alpha: 0.5)),
-              ),
-              child: Row(children: [
-                Icon(Icons.monetization_on_outlined,
-                    size: 18, color: cs.primary),
-                const SizedBox(width: 10),
-                Expanded(
-                    child: Text(
-                        '$_currency  ${currencyInfo(_currency).symbol}  —  ${currencyInfo(_currency).name}',
-                        style: const TextStyle(
-                            fontWeight: FontWeight.w600, fontSize: 14))),
-                const Icon(Icons.arrow_drop_down_rounded),
-              ]),
-            ),
           ),
           const SizedBox(height: 14),
 
@@ -1133,7 +1094,7 @@ class _AccountSheetState extends State<_AccountSheet> {
                       duration: const Duration(milliseconds: 150),
                       width: 36,
                       height: 36,
-                      margin: const EdgeInsets.only(right: 8),
+                      margin: const EdgeInsetsDirectional.only(end: 8),
                       decoration: BoxDecoration(
                         color: Color(c),
                         shape: BoxShape.circle,
@@ -1149,8 +1110,8 @@ class _AccountSheetState extends State<_AccountSheet> {
                             : [],
                       ),
                       child: sel
-                          ? const Icon(Icons.check,
-                              color: Colors.white, size: 18)
+                          ? Icon(Icons.check,
+                              color: onColorFor(Color(c)), size: 18)
                           : null,
                     ),
                   );
@@ -1214,6 +1175,7 @@ class _CardSheetState extends State<_CardSheet> {
   String _currency = 'EGP';
   int _color = 0xFF6750A4;
   bool _excludeFromTotal = false;
+  bool _creditIsOverpaid = false;
 
   // Reminders
   bool _creditReminderEnabled = false;
@@ -1242,9 +1204,12 @@ class _CardSheetState extends State<_CardSheet> {
       _currency = e.currency;
       _color = e.colorValue;
       _excludeFromTotal = e.excludeFromTotal;
-      _balCtrl.text = (e.type == 'credit' && e.balance < 0)
-          ? (-e.balance).toStringAsFixed(2)
-          : e.balance.toStringAsFixed(2);
+      if (e.type == 'credit') {
+        _creditIsOverpaid = e.balance > 0;
+        _balCtrl.text = e.balance.abs().toStringAsFixed(2);
+      } else {
+        _balCtrl.text = e.balance.toStringAsFixed(2);
+      }
       _cardHolderNameCtrl.text = e.cardHolderName ?? '';
       _cardNumberLast4Ctrl.text = e.cardNumberLast4 ?? '';
       _cardExpiryCtrl.text = e.cardExpiry ?? '';
@@ -1264,11 +1229,14 @@ class _CardSheetState extends State<_CardSheet> {
           );
         }
       }
+      if (e.type == 'debit' && e.linkedAccountId != null) {
+        final bank = app.accountById(e.linkedAccountId!);
+        if (bank != null) _currency = bank.currency;
+      }
     } else {
       _type = 'credit';
       _linkedAccountId = null;
     }
-    // (Live preview now updated via ValueListenableBuilder)
   }
 
   @override
@@ -1290,7 +1258,7 @@ class _CardSheetState extends State<_CardSheet> {
       context: context,
       initialTime: _creditReminderTime,
     );
-    if (picked != null) setState(() => _creditReminderTime = picked);
+    if (picked != null && mounted) setState(() => _creditReminderTime = picked);
   }
 
   Future<void> _submit() async {
@@ -1307,11 +1275,22 @@ class _CardSheetState extends State<_CardSheet> {
 
     final rawAmount = double.tryParse(_balCtrl.text);
     final double balance;
+    String effectiveCurrency = _currency;
     if (isDebit) {
       balance = isEdit ? widget.existing!.balance : 0.0;
+      final bank = _linkedAccountId != null
+          ? app.accountById(_linkedAccountId!)
+          : null;
+      if (bank != null) {
+        effectiveCurrency = bank.currency;
+      }
     } else if (isCredit) {
-      final owed = rawAmount?.abs() ?? (isEdit ? (widget.existing!.balance < 0 ? -widget.existing!.balance : 0.0) : 0.0);
-      balance = owed > 0 ? -owed : 0.0;
+      final mag = rawAmount?.abs() ?? (isEdit ? widget.existing!.balance.abs() : 0.0);
+      if (mag == 0) {
+        balance = 0.0;
+      } else {
+        balance = _creditIsOverpaid ? mag : -mag;
+      }
     } else {
       balance = rawAmount ?? (isEdit ? widget.existing!.balance : 0.0);
     }
@@ -1351,7 +1330,7 @@ class _CardSheetState extends State<_CardSheet> {
       await app.updateAccount(widget.existing!.copyWith(
         name: name,
         type: _type,
-        currency: _currency,
+        currency: effectiveCurrency,
         balance: balance,
         colorValue: _color,
         excludeFromTotal: _excludeFromTotal,
@@ -1377,7 +1356,7 @@ class _CardSheetState extends State<_CardSheet> {
         id: app.newId(),
         name: name,
         type: _type,
-        currency: _currency,
+        currency: effectiveCurrency,
         balance: balance,
         colorValue: _color,
         excludeFromTotal: _excludeFromTotal,
@@ -1447,18 +1426,26 @@ class _CardSheetState extends State<_CardSheet> {
                 final val = opt[0];
                 final lbl = opt[1];
                 final sel = _type == val;
+                final selBg = val == 'gold' ? kGoldColor : cs.primary;
+                final selFg = val == 'gold' ? onColorFor(kGoldColor) : cs.onPrimary;
                 return GestureDetector(
                   onTap: () => setState(() {
                     _type = val;
-                    // When switching to gold, default currency to main currency.
                     if (val == 'gold') {
                       _currency = app.settings.currency;
-                    } else if (val == 'debit' && _linkedAccountId == null) {
+                    } else if (val == 'debit') {
                       final banks = app.accounts
-                          .where((a) => a.type == 'bank')
+                          .where((a) => a.type == 'bank' && !a.dontLinkToCard)
                           .toList();
-                      if (banks.isNotEmpty) {
-                        _linkedAccountId = banks.first.id;
+                      final valid = banks.any((b) => b.id == _linkedAccountId);
+                      if (!valid) {
+                        _linkedAccountId = banks.firstOrNull?.id;
+                      }
+                      final linked = _linkedAccountId != null
+                          ? app.accountById(_linkedAccountId!)
+                          : null;
+                      if (linked != null) {
+                        _currency = linked.currency;
                       }
                     }
                   }),
@@ -1467,22 +1454,18 @@ class _CardSheetState extends State<_CardSheet> {
                     padding:
                         const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
                     decoration: BoxDecoration(
-                      color: sel
-                          ? (val == 'gold'
-                              ? kGoldColor
-                              : cs.primary)
-                          : cs.surfaceContainerHigh,
+                      color: sel ? selBg : cs.surfaceContainerHigh,
                       borderRadius: BorderRadius.circular(12),
                     ),
                     child: Row(mainAxisSize: MainAxisSize.min, children: [
                       Icon(_typeIcon(val),
-                          size: 16, color: sel ? Colors.white : cs.onSurface),
+                          size: 16, color: sel ? selFg : cs.onSurface),
                       const SizedBox(width: 6),
                       Text(lbl,
                           style: TextStyle(
                               fontWeight: FontWeight.w600,
                               fontSize: 13,
-                              color: sel ? Colors.white : cs.onSurface)),
+                              color: sel ? selFg : cs.onSurface)),
                     ]),
                   ),
                 );
@@ -1496,31 +1479,14 @@ class _CardSheetState extends State<_CardSheet> {
                   .labelMedium
                   ?.copyWith(letterSpacing: 1)),
           const SizedBox(height: 8),
-          GestureDetector(
-            onTap: () async {
-              final picked =
-                  await showCurrencyPicker(context, current: _currency);
-              if (picked != null) setState(() => _currency = picked);
+          FintechCurrencyField(
+            currencyCode: _currency,
+            showName: true,
+            compact: true,
+            enabled: !(isDebit && _linkedAccountId != null),
+            onChanged: (picked) {
+              if (mounted) setState(() => _currency = picked);
             },
-            child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-              decoration: BoxDecoration(
-                color: cs.surfaceContainerHigh,
-                borderRadius: BorderRadius.circular(12),
-                border: Border.all(color: cs.primary.withValues(alpha: 0.5)),
-              ),
-              child: Row(children: [
-                Icon(Icons.monetization_on_outlined,
-                    size: 18, color: cs.primary),
-                const SizedBox(width: 10),
-                Expanded(
-                    child: Text(
-                        '$_currency  ${currencyInfo(_currency).symbol}  —  ${currencyInfo(_currency).name}',
-                        style: const TextStyle(
-                            fontWeight: FontWeight.w600, fontSize: 14))),
-                const Icon(Icons.arrow_drop_down_rounded),
-              ]),
-            ),
           ),
           const SizedBox(height: 14),
 
@@ -1548,19 +1514,37 @@ class _CardSheetState extends State<_CardSheet> {
               ),
             ),
           ] else ...[
-            // ── Regular balance field ─────────────────────────────────
+            if (isCredit) ...[
+              TypeToggleChips(
+                selectedValue: _creditIsOverpaid ? 'overpaid' : 'owed',
+                firstValue: 'owed',
+                firstLabel: l10n.accounts_amountOwedToggle,
+                firstColor: dangerColor(cs.brightness),
+                secondValue: 'overpaid',
+                secondLabel: l10n.accounts_overpaidToggle,
+                secondColor: successColor(cs.brightness),
+                onChanged: (v) =>
+                    setState(() => _creditIsOverpaid = (v == 'overpaid')),
+              ),
+              const SizedBox(height: 10),
+            ],
+            // ── Regular / signed credit balance field ─────────────────
             TextField(textInputAction: TextInputAction.next, 
               controller: _balCtrl,
               keyboardType:
                   const TextInputType.numberWithOptions(decimal: true),
               decoration: InputDecoration(
                   labelText: isCredit
-                      ? (isEdit
-                          ? l10n.accounts_amountCurrentlyOwed
-                          : l10n.accounts_initialAmountOwed)
+                      ? (_creditIsOverpaid
+                          ? l10n.accounts_creditOverpaymentBalance
+                          : (isEdit
+                              ? l10n.accounts_amountCurrentlyOwed
+                              : l10n.accounts_initialAmountOwed))
                       : (isEdit ? l10n.accounts_balance : l10n.accounts_initialBalance),
                   helperText: isCredit
-                      ? l10n.accounts_cardDebtHint
+                      ? (_creditIsOverpaid
+                          ? l10n.accounts_creditOverpaymentHelper
+                          : l10n.accounts_cardDebtHint)
                       : null,
                   prefixText: '${currencyInfo(_currency).symbol} '),
             ),
@@ -1690,7 +1674,7 @@ class _CardSheetState extends State<_CardSheet> {
                       onTap: () => setState(() => _linkedAccountId = null),
                       child: AnimatedContainer(
                         duration: const Duration(milliseconds: 140),
-                        margin: const EdgeInsets.only(right: 10),
+                        margin: const EdgeInsetsDirectional.only(end: 10),
                         padding: const EdgeInsets.symmetric(
                             horizontal: 20, vertical: 14),
                         decoration: BoxDecoration(
@@ -1704,17 +1688,25 @@ class _CardSheetState extends State<_CardSheet> {
                                 fontSize: 14,
                                 fontWeight: FontWeight.w600,
                                 color: _linkedAccountId == null
-                                    ? Colors.white
+                                    ? cs.onPrimary
                                     : cs.onSurface)),
                       ),
                     ),
-                  ...app.accounts.where((a) => a.type == 'bank').map((a) {
+                  ...app.accounts
+                      .where((a) =>
+                          a.type == 'bank' && (!isDebit || !a.dontLinkToCard))
+                      .map((a) {
                     final sel = _linkedAccountId == a.id;
                     return GestureDetector(
-                      onTap: () => setState(() => _linkedAccountId = a.id),
+                      onTap: () => setState(() {
+                        _linkedAccountId = a.id;
+                        if (isDebit) {
+                          _currency = a.currency;
+                        }
+                      }),
                       child: AnimatedContainer(
                         duration: const Duration(milliseconds: 140),
-                        margin: const EdgeInsets.only(right: 10),
+                        margin: const EdgeInsetsDirectional.only(end: 10),
                         padding: const EdgeInsets.symmetric(
                             horizontal: 20, vertical: 14),
                         decoration: BoxDecoration(
@@ -1725,7 +1717,7 @@ class _CardSheetState extends State<_CardSheet> {
                             style: TextStyle(
                                 fontSize: 14,
                                 fontWeight: FontWeight.w600,
-                                color: sel ? Colors.white : cs.onSurface)),
+                                color: sel ? cs.onPrimary : cs.onSurface)),
                       ),
                     );
                   }),
@@ -1789,7 +1781,7 @@ class _CardSheetState extends State<_CardSheet> {
                       duration: const Duration(milliseconds: 150),
                       width: 36,
                       height: 36,
-                      margin: const EdgeInsets.only(right: 8),
+                      margin: const EdgeInsetsDirectional.only(end: 8),
                       decoration: BoxDecoration(
                         color: Color(c),
                         shape: BoxShape.circle,
@@ -1805,8 +1797,8 @@ class _CardSheetState extends State<_CardSheet> {
                             : [],
                       ),
                       child: sel
-                          ? const Icon(Icons.check,
-                              color: Colors.white, size: 18)
+                          ? Icon(Icons.check,
+                              color: onColorFor(Color(c)), size: 18)
                           : null,
                     ),
                   );
@@ -1881,8 +1873,8 @@ class _RealWorldCard extends StatelessWidget {
         child: Stack(
           children: [
             // Decorative elements
-            Positioned(
-              right: -20,
+            PositionedDirectional(
+              end: -20,
               top: -20,
               child: Container(
                 width: 100,
@@ -1893,8 +1885,8 @@ class _RealWorldCard extends StatelessWidget {
                 ),
               ),
             ),
-            Positioned(
-              left: -30,
+            PositionedDirectional(
+              start: -30,
               bottom: -40,
               child: Container(
                 width: 150,
@@ -1905,46 +1897,26 @@ class _RealWorldCard extends StatelessWidget {
                 ),
               ),
             ),
-            Positioned(
-              top: 11,
-              right: 12,
+            PositionedDirectional(
+              top: 4,
+              end: 4,
               child: IconButton(
+                tooltip: l10n.shared_widgets_delete_,
                 icon: const Icon(Icons.delete_outline,
-                    color: Colors.white70, size: 28),
-                padding: EdgeInsets.zero,
-                constraints: const BoxConstraints(),
+                    color: Colors.white70, size: 24),
+                constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
                 onPressed: () async {
                   final blockReason =
                       app.getAccountDeletionBlockReason(acc.id, l10n);
                   if (blockReason != null) {
-                    showDialog(
-                      context: context,
-                      builder: (ctx) => AlertDialog(
-                        icon: Container(
-                          width: 44,
-                          height: 44,
-                          decoration: BoxDecoration(
-                            color: cs.error.withValues(alpha: 0.12),
-                            shape: BoxShape.circle,
-                          ),
-                          child: Icon(Icons.info_outline_rounded,
-                              color: cs.error, size: 24),
-                        ),
-                        title: Text(l10n.accounts_cannotDeleteAccount,
-                            textAlign: TextAlign.center),
-                        content: Text(blockReason, textAlign: TextAlign.center),
-                        actionsAlignment: MainAxisAlignment.center,
-                        actions: [
-                          FilledButton(
-                            style: FilledButton.styleFrom(
-                              shape: RoundedRectangleBorder(
-                                  borderRadius: BorderRadius.circular(14)),
-                            ),
-                            onPressed: () => Navigator.pop(ctx),
-                            child: Text(l10n.common_ok),
-                          ),
-                        ],
-                      ),
+                    FintechDialog.show(
+                      context,
+                      icon: Icon(Icons.info_outline_rounded,
+                          color: cs.error, size: 24),
+                      title: l10n.accounts_cannotDeleteAccount,
+                      content: blockReason,
+                      confirmText: l10n.common_ok,
+                      isDestructive: true,
                     );
                     return;
                   }
@@ -2070,7 +2042,7 @@ class _RealWorldCard extends StatelessWidget {
                           if (acc.type == 'credit' &&
                               (acc.creditLimit ?? 0) > 0) ...[
                             Text(
-                                '${l10n.creditCard_limit.toUpperCase()}: ${formatAmount(acc.creditLimit!, acc.currency)}',
+                                '${l10n.creditCard_limit.toUpperCase()}: ${formatAmountMasked(acc.creditLimit!, acc.currency, app.settings.hideBalance)}',
                                 style: TextStyle(
                                     color: Colors.white.withValues(alpha: 0.8),
                                     fontSize: 9,
@@ -2084,7 +2056,12 @@ class _RealWorldCard extends StatelessWidget {
                                   fontSize: 9,
                                   letterSpacing: 1)),
                           const SizedBox(height: 2),
-                          Text(formatAmount(app.getEffectiveBalance(acc), acc.currency),
+                          Text(
+                              formatAmountMasked(
+                                app.getEffectiveBalance(acc),
+                                acc.currency,
+                                app.settings.hideBalance,
+                              ),
                               style: const TextStyle(
                                   color: Colors.white,
                                   fontSize: 16,
@@ -2110,13 +2087,15 @@ class _RealWorldCard extends StatelessWidget {
 
     // Credit Card Statement & Settlement Workflow
     final statement = app.getCreditCardStatement(acc);
+    final brightness = Theme.of(context).brightness;
+    final hide = app.settings.hideBalance;
     final Color tierColor;
     if (statement.utilizationPercent < 30.0) {
-      tierColor = kSuccessColor; // Low: Emerald Green
+      tierColor = successColor(brightness); // Low: Emerald Green
     } else if (statement.utilizationPercent <= 70.0) {
-      tierColor = kWarningColor; // Moderate: Amber
+      tierColor = warningColor(brightness); // Moderate: Amber
     } else {
-      tierColor = kDangerColor; // High: Crimson Red
+      tierColor = dangerColor(brightness); // High: Crimson Red
     }
 
     return Padding(
@@ -2199,23 +2178,33 @@ class _RealWorldCard extends StatelessWidget {
                 Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
-                    Text(
-                      '${l10n.creditCard_availableCredit}: ${formatAmount(statement.availableCredit, acc.currency)}',
-                      style: TextStyle(
-                        fontSize: 11,
-                        color: cs.onSurfaceVariant,
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                    if (statement.creditLimit > 0)
-                      Text(
-                        '${l10n.creditCard_limit}: ${formatAmount(statement.creditLimit, acc.currency)}',
+                    Flexible(
+                      child: Text(
+                        '${l10n.creditCard_availableCredit}: ${formatAmountMasked(statement.availableCredit, acc.currency, hide)}',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
                         style: TextStyle(
                           fontSize: 11,
                           color: cs.onSurfaceVariant,
                           fontWeight: FontWeight.w600,
                         ),
                       ),
+                    ),
+                    if (statement.creditLimit > 0) ...[
+                      const SizedBox(width: 8),
+                      Flexible(
+                        child: Text(
+                          '${l10n.creditCard_limit}: ${formatAmountMasked(statement.creditLimit, acc.currency, hide)}',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            fontSize: 11,
+                            color: cs.onSurfaceVariant,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                      ),
+                    ],
                   ],
                 ),
 
@@ -2227,38 +2216,42 @@ class _RealWorldCard extends StatelessWidget {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
-                      Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            l10n.creditCard_statementBalance,
-                            style: TextStyle(
-                              fontSize: 11,
-                              color: cs.onSurfaceVariant,
-                              fontWeight: FontWeight.w600,
-                            ),
-                          ),
-                          const SizedBox(height: 2),
-                          Text(
-                            formatAmount(statement.statementBalance,
-                                acc.currency),
-                            style: const TextStyle(
-                              fontSize: 16,
-                              fontWeight: FontWeight.w800,
-                            ),
-                          ),
-                          if (statement.unbilledBalance > 0) ...[
-                            const SizedBox(height: 2),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
                             Text(
-                              '${l10n.creditCard_unbilledBalance}: ${formatAmount(statement.unbilledBalance, acc.currency)}',
+                              l10n.creditCard_statementBalance,
                               style: TextStyle(
                                 fontSize: 11,
-                                color:
-                                    cs.onSurfaceVariant.withValues(alpha: 0.8),
+                                color: cs.onSurfaceVariant,
+                                fontWeight: FontWeight.w600,
                               ),
                             ),
+                            const SizedBox(height: 2),
+                            Text(
+                              formatAmountMasked(statement.statementBalance,
+                                  acc.currency, hide),
+                              style: const TextStyle(
+                                fontSize: 16,
+                                fontWeight: FontWeight.w800,
+                              ),
+                            ),
+                            if (statement.unbilledBalance > 0) ...[
+                              const SizedBox(height: 2),
+                              Text(
+                                '${l10n.creditCard_unbilledBalance}: ${formatAmountMasked(statement.unbilledBalance, acc.currency, hide)}',
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(
+                                  fontSize: 11,
+                                  color:
+                                      cs.onSurfaceVariant.withValues(alpha: 0.8),
+                                ),
+                              ),
+                            ],
                           ],
-                        ],
+                        ),
                       ),
                       if (statement.dueDate != null)
                         Container(
@@ -2275,7 +2268,7 @@ class _RealWorldCard extends StatelessWidget {
                             children: [
                               Text(
                                 statement.isOverdue
-                                    ? '${l10n.recurring_overdue} (${-statement.daysUntilDue!}d)'
+                                    ? '${l10n.recurring_overdue} (${l10n.common_daysShort(-statement.daysUntilDue!)})'
                                     : statement.daysUntilDue == 0
                                         ? l10n.recurring_dueToday
                                         : l10n.recurring_dueInDays(statement.daysUntilDue!),
@@ -2284,18 +2277,18 @@ class _RealWorldCard extends StatelessWidget {
                                   fontWeight: FontWeight.w800,
                                   color: (statement.isOverdue ||
                                           statement.isDueSoon)
-                                      ? cs.error
+                                      ? dangerColor(brightness)
                                       : cs.onSurfaceVariant,
                                 ),
                               ),
                               Text(
-                                DateFormat.MMMd().format(statement.dueDate!),
+                                formatAppDate(statement.dueDate!),
                                 style: TextStyle(
                                   fontSize: 10,
                                   fontWeight: FontWeight.w600,
                                   color: (statement.isOverdue ||
                                           statement.isDueSoon)
-                                      ? cs.error.withValues(alpha: 0.8)
+                                      ? dangerColor(brightness).withValues(alpha: 0.8)
                                       : cs.onSurfaceVariant
                                           .withValues(alpha: 0.7),
                                 ),
@@ -2313,10 +2306,6 @@ class _RealWorldCard extends StatelessWidget {
                       style: FilledButton.styleFrom(
                         backgroundColor: cs.primary,
                         foregroundColor: cs.onPrimary,
-                        padding: const EdgeInsets.symmetric(vertical: 12),
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(14),
-                        ),
                       ),
                       icon: const Icon(Icons.payments_rounded, size: 18),
                       label: Text(
@@ -2442,9 +2431,11 @@ class _GoldPreviewCard extends StatelessWidget {
 
         // Big value display
         if (preview != null)
-          Text(formatAmount(preview!, currency),
-              style: const TextStyle(
-                  fontSize: 22, fontWeight: FontWeight.w800, color: goldColor))
+          Text(
+            formatAmountMasked(preview!, currency, app.settings.hideBalance),
+            style: const TextStyle(
+                fontSize: 22, fontWeight: FontWeight.w800, color: goldColor),
+          )
         else
           Text(l10n.accounts_enterWeightAboveToSe,
               style: TextStyle(
@@ -2456,7 +2447,11 @@ class _GoldPreviewCard extends StatelessWidget {
           Divider(color: goldColor.withValues(alpha: 0.2), height: 12),
           _InfoRow(
             label: l10n.accounts_spotPriceLabel(karat),
-            value: formatAmount(pricePerGramKarat, currency),
+            value: formatAmountMasked(
+              pricePerGramKarat,
+              currency,
+              app.settings.hideBalance,
+            ),
             color: goldColor,
           ),
           if (grams != null && grams! > 0) ...[
@@ -2622,7 +2617,12 @@ class _CreditReminderSection extends StatelessWidget {
                                   fontWeight: FontWeight.w700,
                                   color: cs.primary)),
                         ])),
-                    Icon(Icons.chevron_right_rounded, color: cs.primary),
+                    Icon(
+                      Directionality.of(context) == TextDirection.rtl
+                          ? Icons.chevron_left_rounded
+                          : Icons.chevron_right_rounded,
+                      color: cs.primary,
+                    ),
                   ]),
                 ),
               ),

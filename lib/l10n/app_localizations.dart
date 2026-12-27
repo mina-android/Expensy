@@ -115,12 +115,6 @@ abstract class AppLocalizations {
     Locale('zh')
   ];
 
-  /// No description provided for @appTitle.
-  ///
-  /// In en, this message translates to:
-  /// **'Expensy'**
-  String get appTitle;
-
   /// No description provided for @settings_title.
   ///
   /// In en, this message translates to:
@@ -192,12 +186,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Accent Color'**
   String get settings_accentColor;
-
-  /// Accent Color subtitle
-  ///
-  /// In en, this message translates to:
-  /// **'Choose a seed color for the app'**
-  String get settings_accentColorSubtitle;
 
   /// No description provided for @settings_appFont.
   ///
@@ -397,18 +385,6 @@ abstract class AppLocalizations {
   /// **'No recurring income'**
   String get recurring_noRecurringIncome;
 
-  /// No description provided for @recurring_addExpense.
-  ///
-  /// In en, this message translates to:
-  /// **'Add Expense'**
-  String get recurring_addExpense;
-
-  /// No description provided for @recurring_addIncome.
-  ///
-  /// In en, this message translates to:
-  /// **'Add Income'**
-  String get recurring_addIncome;
-
   /// No description provided for @recurring_tapPlusToAddOne.
   ///
   /// In en, this message translates to:
@@ -426,12 +402,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'{paid}/{total} paid'**
   String recurring_paidPayments(Object paid, Object total);
-
-  /// No description provided for @recurring_totalAmount.
-  ///
-  /// In en, this message translates to:
-  /// **'Total: {amount}'**
-  String recurring_totalAmount(Object amount);
 
   /// No description provided for @recurring_overdue.
   ///
@@ -474,18 +444,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Pay'**
   String get recurring_pay;
-
-  /// No description provided for @recurring_del.
-  ///
-  /// In en, this message translates to:
-  /// **'Del'**
-  String get recurring_del;
-
-  /// No description provided for @recurring_historyCount.
-  ///
-  /// In en, this message translates to:
-  /// **'History ({count})'**
-  String recurring_historyCount(Object count);
 
   /// No description provided for @recurring_paymentHistory.
   ///
@@ -727,12 +685,6 @@ abstract class AppLocalizations {
   /// **'Save Changes'**
   String get accounts_saveChanges;
 
-  /// No description provided for @accounts_addAccountBtn.
-  ///
-  /// In en, this message translates to:
-  /// **'Add Account'**
-  String get accounts_addAccountBtn;
-
   /// No description provided for @accounts_fetchingGoldPrice.
   ///
   /// In en, this message translates to:
@@ -774,12 +726,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Tap + to log money lent or borrowed'**
   String get lended_person_tapPlusToLog;
-
-  /// No description provided for @lended_person_name.
-  ///
-  /// In en, this message translates to:
-  /// **'Name'**
-  String get lended_person_name;
 
   /// No description provided for @lended_person_notesOptional.
   ///
@@ -1003,12 +949,6 @@ abstract class AppLocalizations {
   /// **'Continue'**
   String get onboarding_continue;
 
-  /// No description provided for @onboarding_getStarted.
-  ///
-  /// In en, this message translates to:
-  /// **'Get Started'**
-  String get onboarding_getStarted;
-
   /// No description provided for @onboarding_yourPersonalTracker.
   ///
   /// In en, this message translates to:
@@ -1063,12 +1003,6 @@ abstract class AppLocalizations {
   /// **'Savings'**
   String get onboarding_savings;
 
-  /// No description provided for @onboarding_credit.
-  ///
-  /// In en, this message translates to:
-  /// **'Credit'**
-  String get onboarding_credit;
-
   /// No description provided for @onboarding_wallet.
   ///
   /// In en, this message translates to:
@@ -1084,7 +1018,7 @@ abstract class AppLocalizations {
   /// No description provided for @backup_replaceDataWarning.
   ///
   /// In en, this message translates to:
-  /// **'This will replace ALL your current data with the backup.\nThis cannot be undone.'**
+  /// **'This will replace ALL your current data with the backup.\nA safety snapshot is saved so you can undo this restore.'**
   String get backup_replaceDataWarning;
 
   /// No description provided for @backup_whatsIncluded.
@@ -1205,31 +1139,31 @@ abstract class AppLocalizations {
   ///
   /// In en, this message translates to:
   /// **'Backup saved successfully:\n{savedPath}'**
-  String backup_backupSavedSuccessfully(Object savedPath);
+  String backup_backupSavedSuccessfully(String savedPath);
 
   /// No description provided for @backup_backupFailed.
   ///
   /// In en, this message translates to:
   /// **'Backup failed: {error}'**
-  String backup_backupFailed(Object error);
+  String backup_backupFailed(String error);
 
   /// No description provided for @backup_upgradedFrom.
   ///
   /// In en, this message translates to:
   /// **' (upgraded from v{originalVersion} → v{schemaVersion})'**
-  String backup_upgradedFrom(Object originalVersion, Object schemaVersion);
+  String backup_upgradedFrom(String originalVersion, String schemaVersion);
 
   /// No description provided for @backup_dataRestoredSuccessfully.
   ///
   /// In en, this message translates to:
   /// **'Data restored successfully!{vLabel}'**
-  String backup_dataRestoredSuccessfully(Object vLabel);
+  String backup_dataRestoredSuccessfully(String vLabel);
 
   /// No description provided for @backup_restoreFailed.
   ///
   /// In en, this message translates to:
   /// **'Restore failed: {error}'**
-  String backup_restoreFailed(Object error);
+  String backup_restoreFailed(String error);
 
   /// No description provided for @backup_restoreFailedCorrupted.
   ///
@@ -1295,19 +1229,19 @@ abstract class AppLocalizations {
   ///
   /// In en, this message translates to:
   /// **'{amount} over'**
-  String budget_overAmount(Object amount);
+  String budget_overAmount(String amount);
 
   /// No description provided for @budget_leftAmount.
   ///
   /// In en, this message translates to:
   /// **'{amount} left'**
-  String budget_leftAmount(Object amount);
+  String budget_leftAmount(String amount);
 
   /// No description provided for @budget_percentUsed.
   ///
   /// In en, this message translates to:
   /// **'{percent}% used'**
-  String budget_percentUsed(Object percent);
+  String budget_percentUsed(String percent);
 
   /// No description provided for @budget_editBudget.
   ///
@@ -1331,19 +1265,19 @@ abstract class AppLocalizations {
   ///
   /// In en, this message translates to:
   /// **'Preview for \"{catName}\"'**
-  String budget_previewFor(Object catName);
+  String budget_previewFor(String catName);
 
   /// No description provided for @budget_spentAmount.
   ///
   /// In en, this message translates to:
   /// **'Spent: {amount}'**
-  String budget_spentAmount(Object amount);
+  String budget_spentAmount(String amount);
 
   /// No description provided for @budget_ofAmount.
   ///
   /// In en, this message translates to:
   /// **'of {amount}'**
-  String budget_ofAmount(Object amount);
+  String budget_ofAmount(String amount);
 
   /// No description provided for @budget_saveChanges.
   ///
@@ -1537,12 +1471,6 @@ abstract class AppLocalizations {
   /// **'Today'**
   String get calendar_today;
 
-  /// No description provided for @calendar_averageDaily.
-  ///
-  /// In en, this message translates to:
-  /// **'Daily avg: {amount}'**
-  String calendar_averageDaily(Object amount);
-
   /// No description provided for @wrapped_title.
   ///
   /// In en, this message translates to:
@@ -1709,7 +1637,7 @@ abstract class AppLocalizations {
   ///
   /// In en, this message translates to:
   /// **'per day · based on {days} days this month'**
-  String insights_perDayBasedOn(Object days);
+  String insights_perDayBasedOn(String days);
 
   /// No description provided for @insights_incomeVsExpenses.
   ///
@@ -1721,19 +1649,19 @@ abstract class AppLocalizations {
   ///
   /// In en, this message translates to:
   /// **'Income {amount}'**
-  String insights_incomeAmount(Object amount);
+  String insights_incomeAmount(String amount);
 
   /// No description provided for @insights_expensesAmount.
   ///
   /// In en, this message translates to:
   /// **'Expenses {amount}'**
-  String insights_expensesAmount(Object amount);
+  String insights_expensesAmount(String amount);
 
   /// No description provided for @insights_percentSaved.
   ///
   /// In en, this message translates to:
   /// **'{percent}% saved this month'**
-  String insights_percentSaved(Object percent);
+  String insights_percentSaved(String percent);
 
   /// No description provided for @insights_topSpendingCategories.
   ///
@@ -1745,7 +1673,7 @@ abstract class AppLocalizations {
   ///
   /// In en, this message translates to:
   /// **'{percent}% of total'**
-  String insights_percentOfTotal(Object percent);
+  String insights_percentOfTotal(String percent);
 
   /// No description provided for @insights_biggestExpenseThisMonth.
   ///
@@ -1853,19 +1781,13 @@ abstract class AppLocalizations {
   ///
   /// In en, this message translates to:
   /// **'6-Month Overview · {accountName}'**
-  String statistics_6MonthOverviewAccount(Object accountName);
+  String statistics_6MonthOverviewAccount(String accountName);
 
   /// No description provided for @statistics_6MonthOverview.
   ///
   /// In en, this message translates to:
   /// **'6-Month Overview'**
   String get statistics_6MonthOverview;
-
-  /// No description provided for @statistics_percentOfBudget.
-  ///
-  /// In en, this message translates to:
-  /// **'{percent}% of budget'**
-  String statistics_percentOfBudget(Object percent);
 
   /// No description provided for @add_transaction_editTransaction.
   ///
@@ -1889,7 +1811,7 @@ abstract class AppLocalizations {
   ///
   /// In en, this message translates to:
   /// **'≈ {amount} will be deducted from {accountName}'**
-  String add_transaction_conversionPreview(Object accountName, Object amount);
+  String add_transaction_conversionPreview(String amount, String accountName);
 
   /// No description provided for @add_transaction_accountFallback.
   ///
@@ -1961,7 +1883,7 @@ abstract class AppLocalizations {
   ///
   /// In en, this message translates to:
   /// **'{count, plural, =1{1 item} other{{count} items}}'**
-  String more_wishlistSub(num count);
+  String more_wishlistSub(int count);
 
   /// No description provided for @more_lentMoney.
   ///
@@ -1973,7 +1895,7 @@ abstract class AppLocalizations {
   ///
   /// In en, this message translates to:
   /// **'{count} outstanding'**
-  String more_lentMoneySub(Object count);
+  String more_lentMoneySub(int count);
 
   /// No description provided for @more_assets.
   ///
@@ -1985,7 +1907,7 @@ abstract class AppLocalizations {
   ///
   /// In en, this message translates to:
   /// **'{count, plural, =1{1 item} other{{count} items}}'**
-  String more_assetsSub(num count);
+  String more_assetsSub(int count);
 
   /// No description provided for @more_categories.
   ///
@@ -1997,7 +1919,7 @@ abstract class AppLocalizations {
   ///
   /// In en, this message translates to:
   /// **'{count, plural, =1{1 category} other{{count} categories}}'**
-  String more_categoriesSub(num count);
+  String more_categoriesSub(int count);
 
   /// No description provided for @more_exportTransactions.
   ///
@@ -2029,12 +1951,6 @@ abstract class AppLocalizations {
   /// **'Settings'**
   String get more_settings;
 
-  /// No description provided for @more_settingsSub.
-  ///
-  /// In en, this message translates to:
-  /// **'Theme, currency & preferences'**
-  String get more_settingsSub;
-
   /// No description provided for @more_sectionTools.
   ///
   /// In en, this message translates to:
@@ -2053,18 +1969,6 @@ abstract class AppLocalizations {
   /// **'Preferences & Data'**
   String get more_sectionPreferences;
 
-  /// No description provided for @home_greeting.
-  ///
-  /// In en, this message translates to:
-  /// **'Hi, {name} 👋'**
-  String home_greeting(Object name);
-
-  /// No description provided for @home_there.
-  ///
-  /// In en, this message translates to:
-  /// **'there'**
-  String get home_there;
-
   /// No description provided for @home_income.
   ///
   /// In en, this message translates to:
@@ -2076,12 +1980,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Expenses'**
   String get home_expenses;
-
-  /// No description provided for @home_net.
-  ///
-  /// In en, this message translates to:
-  /// **'Net'**
-  String get home_net;
 
   /// No description provided for @wishlist_noItems.
   ///
@@ -2209,12 +2107,6 @@ abstract class AppLocalizations {
   /// **'\"{name}\" marked as purchased!'**
   String wishlist_itemPurchased(String name);
 
-  /// No description provided for @wishlist_viewGoal.
-  ///
-  /// In en, this message translates to:
-  /// **'View Savings Goal'**
-  String get wishlist_viewGoal;
-
   /// No description provided for @savings_linkedWishlist.
   ///
   /// In en, this message translates to:
@@ -2279,7 +2171,7 @@ abstract class AppLocalizations {
   ///
   /// In en, this message translates to:
   /// **'{count, plural, =1{1 active record} other{{count} active records}}'**
-  String lended_activeRecords(num count);
+  String lended_activeRecords(int count);
 
   /// No description provided for @lended_editPerson.
   ///
@@ -2393,49 +2285,43 @@ abstract class AppLocalizations {
   ///
   /// In en, this message translates to:
   /// **'{minutes}m ago'**
-  String currency_converter_rateAgeMins(Object minutes);
+  String currency_converter_rateAgeMins(int minutes);
 
   /// No description provided for @currency_converter_rateAgeHours.
   ///
   /// In en, this message translates to:
   /// **'{hours}h ago'**
-  String currency_converter_rateAgeHours(Object hours);
+  String currency_converter_rateAgeHours(int hours);
 
   /// No description provided for @currency_converter_rateAgeDays.
   ///
   /// In en, this message translates to:
   /// **'{days}d ago'**
-  String currency_converter_rateAgeDays(Object days);
+  String currency_converter_rateAgeDays(int days);
 
   /// No description provided for @currency_converter_commonConversions.
   ///
   /// In en, this message translates to:
   /// **'Common Conversions from {fromCurrency}'**
-  String currency_converter_commonConversions(Object fromCurrency);
+  String currency_converter_commonConversions(String fromCurrency);
 
   /// No description provided for @transfer_fromAcc.
   ///
   /// In en, this message translates to:
   /// **'From ({currency})'**
-  String transfer_fromAcc(Object currency);
+  String transfer_fromAcc(String currency);
 
   /// No description provided for @transfer_toAcc.
   ///
   /// In en, this message translates to:
   /// **'To ({currency})'**
-  String transfer_toAcc(Object currency);
+  String transfer_toAcc(String currency);
 
   /// No description provided for @transfer_exchangeRatesNotLoaded.
   ///
   /// In en, this message translates to:
   /// **'Exchange rates not loaded — amount will be transferred as-is'**
   String get transfer_exchangeRatesNotLoaded;
-
-  /// No description provided for @transfer_amount.
-  ///
-  /// In en, this message translates to:
-  /// **'Amount'**
-  String get transfer_amount;
 
   /// No description provided for @transfer_noteOptional.
   ///
@@ -2459,19 +2345,13 @@ abstract class AppLocalizations {
   ///
   /// In en, this message translates to:
   /// **'{count, plural, =1{1 transaction in range} other{{count} transactions in range}}'**
-  String export_txCount(num count);
+  String export_txCount(int count);
 
   /// No description provided for @export_saved.
   ///
   /// In en, this message translates to:
   /// **'Saved: {path}'**
-  String export_saved(Object path);
-
-  /// No description provided for @export_complete.
-  ///
-  /// In en, this message translates to:
-  /// **'Export complete'**
-  String get export_complete;
+  String export_saved(String path);
 
   /// No description provided for @export_exporting.
   ///
@@ -2489,7 +2369,7 @@ abstract class AppLocalizations {
   ///
   /// In en, this message translates to:
   /// **'Delete \"{name}\"? This cannot be undone.'**
-  String shared_widgets_deleteConfirm(Object name);
+  String shared_widgets_deleteConfirm(String name);
 
   /// No description provided for @shared_widgets_searchByCode.
   ///
@@ -2550,18 +2430,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Exclude from Total Balance'**
   String get accounts_excludeFromTotalBala;
-
-  /// Toggle to prevent bank account from linking with a card and restore manual balance and exclude toggle
-  ///
-  /// In en, this message translates to:
-  /// **'Don\'t link to Card'**
-  String get accounts_dontLinkToCard;
-
-  /// Subtitle describing the Don't link to Card toggle
-  ///
-  /// In en, this message translates to:
-  /// **'Manage this account\'s balance manually and prevent cards from linking to it'**
-  String get accounts_dontLinkToCardDesc;
 
   /// No description provided for @accounts_color.
   ///
@@ -2692,7 +2560,7 @@ abstract class AppLocalizations {
   /// No description provided for @budget_empty.
   ///
   /// In en, this message translates to:
-  /// **' · '**
+  /// **'·'**
   String get budget_empty;
 
   /// No description provided for @budget_overBudget.
@@ -2953,23 +2821,11 @@ abstract class AppLocalizations {
   /// **'Good evening'**
   String get home_goodEvening;
 
-  /// No description provided for @home_transferAction.
-  ///
-  /// In en, this message translates to:
-  /// **'Transfer'**
-  String get home_transferAction;
-
   /// No description provided for @home_converterAction.
   ///
   /// In en, this message translates to:
   /// **'Converter'**
   String get home_converterAction;
-
-  /// No description provided for @home_insightsAction.
-  ///
-  /// In en, this message translates to:
-  /// **'Insights'**
-  String get home_insightsAction;
 
   /// No description provided for @home_calendarAction.
   ///
@@ -3036,18 +2892,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Delete person'**
   String get lended_person_deletePerson;
-
-  /// No description provided for @lended_person_editPerson.
-  ///
-  /// In en, this message translates to:
-  /// **'Edit Person'**
-  String get lended_person_editPerson;
-
-  /// No description provided for @lended_person_color.
-  ///
-  /// In en, this message translates to:
-  /// **'Color'**
-  String get lended_person_color;
 
   /// No description provided for @lended_person_saveChanges.
   ///
@@ -3505,12 +3349,6 @@ abstract class AppLocalizations {
   /// **'Installments ({count})'**
   String recurring_installments(Object count);
 
-  /// No description provided for @recurring_recurringType.
-  ///
-  /// In en, this message translates to:
-  /// **'Recurring Type'**
-  String get recurring_recurringType;
-
   /// No description provided for @recurring_subscription.
   ///
   /// In en, this message translates to:
@@ -3558,30 +3396,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Daily Auto Backup'**
   String get backup_dailyAutoBackup;
-
-  /// No description provided for @backup_runsDailyAt.
-  ///
-  /// In en, this message translates to:
-  /// **'Runs daily at {time}'**
-  String backup_runsDailyAt(String time);
-
-  /// No description provided for @backup_lastBackup.
-  ///
-  /// In en, this message translates to:
-  /// **'Last backup: {time}'**
-  String backup_lastBackup(String time);
-
-  /// No description provided for @backup_savingTo.
-  ///
-  /// In en, this message translates to:
-  /// **'Saving to: {path}'**
-  String backup_savingTo(String path);
-
-  /// No description provided for @backup_changeTime.
-  ///
-  /// In en, this message translates to:
-  /// **'Change Time'**
-  String get backup_changeTime;
 
   /// No description provided for @backup_changeFolder.
   ///
@@ -3701,7 +3515,7 @@ abstract class AppLocalizations {
   ///
   /// In en, this message translates to:
   /// **'{count, plural, =1{1 active loan} other{{count} active loans}}'**
-  String more_loansSub(num count);
+  String more_loansSub(int count);
 
   /// No description provided for @loans_title.
   ///
@@ -3827,7 +3641,7 @@ abstract class AppLocalizations {
   ///
   /// In en, this message translates to:
   /// **'{count, plural, =1{1 month} other{{count} months}}'**
-  String loans_durationMonths(num count);
+  String loans_durationMonths(int count);
 
   /// No description provided for @loans_paymentHistory.
   ///
@@ -3852,12 +3666,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Monthly Obligation'**
   String get loans_monthlyObligation;
-
-  /// No description provided for @insights_loans.
-  ///
-  /// In en, this message translates to:
-  /// **'Loans'**
-  String get insights_loans;
 
   /// No description provided for @backup_loans.
   ///
@@ -4003,12 +3811,6 @@ abstract class AppLocalizations {
   /// **'Are you sure you want to delete this loan and all its payments?'**
   String get loans_confirmDeleteLoan;
 
-  /// No description provided for @loans_deletePayment.
-  ///
-  /// In en, this message translates to:
-  /// **'Delete Payment'**
-  String get loans_deletePayment;
-
   /// No description provided for @loans_confirmDeletePayment.
   ///
   /// In en, this message translates to:
@@ -4020,12 +3822,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Split Categories'**
   String get split_transactions_title;
-
-  /// No description provided for @split_transactions_badge.
-  ///
-  /// In en, this message translates to:
-  /// **'Split'**
-  String get split_transactions_badge;
 
   /// No description provided for @split_transactions_addSplit.
   ///
@@ -4171,12 +3967,6 @@ abstract class AppLocalizations {
   /// **'Debt Ratio'**
   String get netWorth_debtRatio;
 
-  /// No description provided for @netWorth_quickActions.
-  ///
-  /// In en, this message translates to:
-  /// **'Quick Actions'**
-  String get netWorth_quickActions;
-
   /// No description provided for @netWorth_history.
   ///
   /// In en, this message translates to:
@@ -4291,42 +4081,6 @@ abstract class AppLocalizations {
   /// **'Skip for now'**
   String get onboarding_skipForNow;
 
-  /// No description provided for @onboarding_addCard.
-  ///
-  /// In en, this message translates to:
-  /// **'Add a Card'**
-  String get onboarding_addCard;
-
-  /// No description provided for @onboarding_skipCardDesc.
-  ///
-  /// In en, this message translates to:
-  /// **'You can skip this if you don\'t want to add a card right now.'**
-  String get onboarding_skipCardDesc;
-
-  /// No description provided for @onboarding_cardNameLabel.
-  ///
-  /// In en, this message translates to:
-  /// **'Card Name (e.g. Visa Platinum)'**
-  String get onboarding_cardNameLabel;
-
-  /// No description provided for @onboarding_debitCard.
-  ///
-  /// In en, this message translates to:
-  /// **'Debit Card'**
-  String get onboarding_debitCard;
-
-  /// No description provided for @onboarding_creditLimit.
-  ///
-  /// In en, this message translates to:
-  /// **'Credit Limit'**
-  String get onboarding_creditLimit;
-
-  /// No description provided for @onboarding_amountUsed.
-  ///
-  /// In en, this message translates to:
-  /// **'Amount Used'**
-  String get onboarding_amountUsed;
-
   /// No description provided for @accounts_cardHolderOptional.
   ///
   /// In en, this message translates to:
@@ -4387,18 +4141,6 @@ abstract class AppLocalizations {
   /// **'Linked Bank Account (Optional)'**
   String get accounts_linkedAccountOptional;
 
-  /// No description provided for @accounts_excludeCardBalance.
-  ///
-  /// In en, this message translates to:
-  /// **'Exclude card balance from account balance'**
-  String get accounts_excludeCardBalance;
-
-  /// No description provided for @accounts_excludeCardBalanceDesc.
-  ///
-  /// In en, this message translates to:
-  /// **'This card\'s balance will not be added to its linked bank account.'**
-  String get accounts_excludeCardBalanceDesc;
-
   /// No description provided for @accounts_cardHolderHeader.
   ///
   /// In en, this message translates to:
@@ -4429,17 +4171,11 @@ abstract class AppLocalizations {
   /// **'Get an advance heads-up 2 days before due date'**
   String get accounts_remind2DaysBeforeDesc;
 
-  /// No description provided for @accounts_targetSaved.
-  ///
-  /// In en, this message translates to:
-  /// **'Target / Saved'**
-  String get accounts_targetSaved;
-
   /// No description provided for @transactions_selectedCount.
   ///
   /// In en, this message translates to:
   /// **'{count, plural, =1{1 selected} other{{count} selected}}'**
-  String transactions_selectedCount(num count);
+  String transactions_selectedCount(int count);
 
   /// No description provided for @transactions_changeCategory.
   ///
@@ -4488,12 +4224,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Apply Filters'**
   String get transactions_applyFilters;
-
-  /// No description provided for @presets_new.
-  ///
-  /// In en, this message translates to:
-  /// **'New'**
-  String get presets_new;
 
   /// No description provided for @presets_presetName.
   ///
@@ -4693,12 +4423,6 @@ abstract class AppLocalizations {
   /// **'Record deleted'**
   String get common_recordDeleted;
 
-  /// No description provided for @common_paymentDeleted.
-  ///
-  /// In en, this message translates to:
-  /// **'Payment deleted'**
-  String get common_paymentDeleted;
-
   /// No description provided for @loans_skippedInstallment.
   ///
   /// In en, this message translates to:
@@ -4884,12 +4608,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'No Certificates Yet'**
   String get certificates_noCertificates;
-
-  /// No description provided for @certificates_noCertificatesDesc.
-  ///
-  /// In en, this message translates to:
-  /// **'Track your high-yield certificates, deposits, and auto-collected interest returns.'**
-  String get certificates_noCertificatesDesc;
 
   /// No description provided for @certificates_active.
   ///
@@ -5101,23 +4819,23 @@ abstract class AppLocalizations {
   /// **'None (Top-Level Category)'**
   String get categories_noneRoot;
 
-  /// No description provided for @categories_loadDefaults.
+  /// No description provided for @categories_ignoredBadge.
   ///
   /// In en, this message translates to:
-  /// **'Load Default Subcategories'**
-  String get categories_loadDefaults;
+  /// **'Ignored'**
+  String get categories_ignoredBadge;
 
-  /// No description provided for @categories_defaultsLoaded.
+  /// No description provided for @categories_excludeFromTotals.
   ///
   /// In en, this message translates to:
-  /// **'Loaded {count} default subcategories'**
-  String categories_defaultsLoaded(int count);
+  /// **'Exclude from totals'**
+  String get categories_excludeFromTotals;
 
-  /// No description provided for @categories_defaultsAlreadyLoaded.
+  /// No description provided for @categories_excludeFromTotalsSub.
   ///
   /// In en, this message translates to:
-  /// **'Default subcategories are already loaded'**
-  String get categories_defaultsAlreadyLoaded;
+  /// **'Hide from budgets and daily spending totals'**
+  String get categories_excludeFromTotalsSub;
 
   /// No description provided for @statistics_byCategory.
   ///
@@ -5574,12 +5292,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Repayment'**
   String get calendar_repayment;
-
-  /// No description provided for @calendar_transfersDue.
-  ///
-  /// In en, this message translates to:
-  /// **'Recurring Transfers Due'**
-  String get calendar_transfersDue;
 
   /// No description provided for @accounts_subtitleCount.
   ///
@@ -7062,6 +6774,3788 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'{amount} due in 2 days'**
   String notif_recurringExpenseDueSoonBody(String amount);
+
+  /// No description provided for @currency_USD.
+  ///
+  /// In en, this message translates to:
+  /// **'US Dollar'**
+  String get currency_USD;
+
+  /// No description provided for @currency_EUR.
+  ///
+  /// In en, this message translates to:
+  /// **'Euro'**
+  String get currency_EUR;
+
+  /// No description provided for @currency_GBP.
+  ///
+  /// In en, this message translates to:
+  /// **'British Pound'**
+  String get currency_GBP;
+
+  /// No description provided for @currency_BRL.
+  ///
+  /// In en, this message translates to:
+  /// **'Brazilian Real'**
+  String get currency_BRL;
+
+  /// No description provided for @currency_PEN.
+  ///
+  /// In en, this message translates to:
+  /// **'Peruvian Sol'**
+  String get currency_PEN;
+
+  /// No description provided for @currency_MXN.
+  ///
+  /// In en, this message translates to:
+  /// **'Mexican Peso'**
+  String get currency_MXN;
+
+  /// No description provided for @currency_COP.
+  ///
+  /// In en, this message translates to:
+  /// **'Colombian Peso'**
+  String get currency_COP;
+
+  /// No description provided for @currency_CLP.
+  ///
+  /// In en, this message translates to:
+  /// **'Chilean Peso'**
+  String get currency_CLP;
+
+  /// No description provided for @currency_ARS.
+  ///
+  /// In en, this message translates to:
+  /// **'Argentine Peso'**
+  String get currency_ARS;
+
+  /// No description provided for @currency_CAD.
+  ///
+  /// In en, this message translates to:
+  /// **'Canadian Dollar'**
+  String get currency_CAD;
+
+  /// No description provided for @currency_AUD.
+  ///
+  /// In en, this message translates to:
+  /// **'Australian Dollar'**
+  String get currency_AUD;
+
+  /// No description provided for @currency_EGP.
+  ///
+  /// In en, this message translates to:
+  /// **'Egyptian Pound'**
+  String get currency_EGP;
+
+  /// No description provided for @currency_SAR.
+  ///
+  /// In en, this message translates to:
+  /// **'Saudi Riyal'**
+  String get currency_SAR;
+
+  /// No description provided for @currency_AED.
+  ///
+  /// In en, this message translates to:
+  /// **'UAE Dirham'**
+  String get currency_AED;
+
+  /// No description provided for @currency_KWD.
+  ///
+  /// In en, this message translates to:
+  /// **'Kuwaiti Dinar'**
+  String get currency_KWD;
+
+  /// No description provided for @currency_QAR.
+  ///
+  /// In en, this message translates to:
+  /// **'Qatari Riyal'**
+  String get currency_QAR;
+
+  /// No description provided for @currency_BHD.
+  ///
+  /// In en, this message translates to:
+  /// **'Bahraini Dinar'**
+  String get currency_BHD;
+
+  /// No description provided for @currency_OMR.
+  ///
+  /// In en, this message translates to:
+  /// **'Omani Rial'**
+  String get currency_OMR;
+
+  /// No description provided for @currency_JOD.
+  ///
+  /// In en, this message translates to:
+  /// **'Jordanian Dinar'**
+  String get currency_JOD;
+
+  /// No description provided for @currency_MAD.
+  ///
+  /// In en, this message translates to:
+  /// **'Moroccan Dirham'**
+  String get currency_MAD;
+
+  /// No description provided for @currency_TND.
+  ///
+  /// In en, this message translates to:
+  /// **'Tunisian Dinar'**
+  String get currency_TND;
+
+  /// No description provided for @currency_LYD.
+  ///
+  /// In en, this message translates to:
+  /// **'Libyan Dinar'**
+  String get currency_LYD;
+
+  /// No description provided for @currency_DZD.
+  ///
+  /// In en, this message translates to:
+  /// **'Algerian Dinar'**
+  String get currency_DZD;
+
+  /// No description provided for @currency_SDG.
+  ///
+  /// In en, this message translates to:
+  /// **'Sudanese Pound'**
+  String get currency_SDG;
+
+  /// No description provided for @currency_NGN.
+  ///
+  /// In en, this message translates to:
+  /// **'Nigerian Naira'**
+  String get currency_NGN;
+
+  /// No description provided for @currency_GHS.
+  ///
+  /// In en, this message translates to:
+  /// **'Ghanaian Cedi'**
+  String get currency_GHS;
+
+  /// No description provided for @currency_KES.
+  ///
+  /// In en, this message translates to:
+  /// **'Kenyan Shilling'**
+  String get currency_KES;
+
+  /// No description provided for @currency_ZAR.
+  ///
+  /// In en, this message translates to:
+  /// **'South African Rand'**
+  String get currency_ZAR;
+
+  /// No description provided for @currency_ETB.
+  ///
+  /// In en, this message translates to:
+  /// **'Ethiopian Birr'**
+  String get currency_ETB;
+
+  /// No description provided for @currency_TZS.
+  ///
+  /// In en, this message translates to:
+  /// **'Tanzanian Shilling'**
+  String get currency_TZS;
+
+  /// No description provided for @currency_UGX.
+  ///
+  /// In en, this message translates to:
+  /// **'Ugandan Shilling'**
+  String get currency_UGX;
+
+  /// No description provided for @currency_RWF.
+  ///
+  /// In en, this message translates to:
+  /// **'Rwandan Franc'**
+  String get currency_RWF;
+
+  /// No description provided for @currency_XOF.
+  ///
+  /// In en, this message translates to:
+  /// **'West African CFA'**
+  String get currency_XOF;
+
+  /// No description provided for @currency_XAF.
+  ///
+  /// In en, this message translates to:
+  /// **'Central African CFA'**
+  String get currency_XAF;
+
+  /// No description provided for @currency_MZN.
+  ///
+  /// In en, this message translates to:
+  /// **'Mozambican Metical'**
+  String get currency_MZN;
+
+  /// No description provided for @currency_ZMW.
+  ///
+  /// In en, this message translates to:
+  /// **'Zambian Kwacha'**
+  String get currency_ZMW;
+
+  /// No description provided for @currency_JPY.
+  ///
+  /// In en, this message translates to:
+  /// **'Japanese Yen'**
+  String get currency_JPY;
+
+  /// No description provided for @currency_CNY.
+  ///
+  /// In en, this message translates to:
+  /// **'Chinese Yuan'**
+  String get currency_CNY;
+
+  /// No description provided for @currency_INR.
+  ///
+  /// In en, this message translates to:
+  /// **'Indian Rupee'**
+  String get currency_INR;
+
+  /// No description provided for @currency_KRW.
+  ///
+  /// In en, this message translates to:
+  /// **'South Korean Won'**
+  String get currency_KRW;
+
+  /// No description provided for @currency_IDR.
+  ///
+  /// In en, this message translates to:
+  /// **'Indonesian Rupiah'**
+  String get currency_IDR;
+
+  /// No description provided for @currency_MYR.
+  ///
+  /// In en, this message translates to:
+  /// **'Malaysian Ringgit'**
+  String get currency_MYR;
+
+  /// No description provided for @currency_SGD.
+  ///
+  /// In en, this message translates to:
+  /// **'Singapore Dollar'**
+  String get currency_SGD;
+
+  /// No description provided for @currency_THB.
+  ///
+  /// In en, this message translates to:
+  /// **'Thai Baht'**
+  String get currency_THB;
+
+  /// No description provided for @currency_VND.
+  ///
+  /// In en, this message translates to:
+  /// **'Vietnamese Dong'**
+  String get currency_VND;
+
+  /// No description provided for @currency_PHP.
+  ///
+  /// In en, this message translates to:
+  /// **'Philippine Peso'**
+  String get currency_PHP;
+
+  /// No description provided for @currency_PKR.
+  ///
+  /// In en, this message translates to:
+  /// **'Pakistani Rupee'**
+  String get currency_PKR;
+
+  /// No description provided for @currency_BDT.
+  ///
+  /// In en, this message translates to:
+  /// **'Bangladeshi Taka'**
+  String get currency_BDT;
+
+  /// No description provided for @currency_LKR.
+  ///
+  /// In en, this message translates to:
+  /// **'Sri Lankan Rupee'**
+  String get currency_LKR;
+
+  /// No description provided for @currency_NPR.
+  ///
+  /// In en, this message translates to:
+  /// **'Nepali Rupee'**
+  String get currency_NPR;
+
+  /// No description provided for @currency_MMK.
+  ///
+  /// In en, this message translates to:
+  /// **'Myanmar Kyat'**
+  String get currency_MMK;
+
+  /// No description provided for @currency_TWD.
+  ///
+  /// In en, this message translates to:
+  /// **'Taiwan Dollar'**
+  String get currency_TWD;
+
+  /// No description provided for @currency_HKD.
+  ///
+  /// In en, this message translates to:
+  /// **'Hong Kong Dollar'**
+  String get currency_HKD;
+
+  /// No description provided for @currency_ILS.
+  ///
+  /// In en, this message translates to:
+  /// **'Israeli Shekel'**
+  String get currency_ILS;
+
+  /// No description provided for @currency_TRY.
+  ///
+  /// In en, this message translates to:
+  /// **'Turkish Lira'**
+  String get currency_TRY;
+
+  /// No description provided for @currency_CHF.
+  ///
+  /// In en, this message translates to:
+  /// **'Swiss Franc'**
+  String get currency_CHF;
+
+  /// No description provided for @currency_SEK.
+  ///
+  /// In en, this message translates to:
+  /// **'Swedish Krona'**
+  String get currency_SEK;
+
+  /// No description provided for @currency_NOK.
+  ///
+  /// In en, this message translates to:
+  /// **'Norwegian Krone'**
+  String get currency_NOK;
+
+  /// No description provided for @currency_DKK.
+  ///
+  /// In en, this message translates to:
+  /// **'Danish Krone'**
+  String get currency_DKK;
+
+  /// No description provided for @currency_PLN.
+  ///
+  /// In en, this message translates to:
+  /// **'Polish Zloty'**
+  String get currency_PLN;
+
+  /// No description provided for @currency_CZK.
+  ///
+  /// In en, this message translates to:
+  /// **'Czech Koruna'**
+  String get currency_CZK;
+
+  /// No description provided for @currency_HUF.
+  ///
+  /// In en, this message translates to:
+  /// **'Hungarian Forint'**
+  String get currency_HUF;
+
+  /// No description provided for @currency_RON.
+  ///
+  /// In en, this message translates to:
+  /// **'Romanian Leu'**
+  String get currency_RON;
+
+  /// No description provided for @currency_BGN.
+  ///
+  /// In en, this message translates to:
+  /// **'Bulgarian Lev'**
+  String get currency_BGN;
+
+  /// No description provided for @currency_RUB.
+  ///
+  /// In en, this message translates to:
+  /// **'Russian Ruble'**
+  String get currency_RUB;
+
+  /// No description provided for @currency_UAH.
+  ///
+  /// In en, this message translates to:
+  /// **'Ukrainian Hryvnia'**
+  String get currency_UAH;
+
+  /// No description provided for @currency_GEL.
+  ///
+  /// In en, this message translates to:
+  /// **'Georgian Lari'**
+  String get currency_GEL;
+
+  /// No description provided for @currency_AFN.
+  ///
+  /// In en, this message translates to:
+  /// **'Afghan Afghani'**
+  String get currency_AFN;
+
+  /// No description provided for @currency_ALL.
+  ///
+  /// In en, this message translates to:
+  /// **'Albanian Lek'**
+  String get currency_ALL;
+
+  /// No description provided for @currency_AMD.
+  ///
+  /// In en, this message translates to:
+  /// **'Armenian Dram'**
+  String get currency_AMD;
+
+  /// No description provided for @currency_AOA.
+  ///
+  /// In en, this message translates to:
+  /// **'Angolan Kwanza'**
+  String get currency_AOA;
+
+  /// No description provided for @currency_AWG.
+  ///
+  /// In en, this message translates to:
+  /// **'Aruban Florin'**
+  String get currency_AWG;
+
+  /// No description provided for @currency_AZN.
+  ///
+  /// In en, this message translates to:
+  /// **'Azerbaijani Manat'**
+  String get currency_AZN;
+
+  /// No description provided for @currency_BAM.
+  ///
+  /// In en, this message translates to:
+  /// **'Bosnia-Herzegovina Convertible Mark'**
+  String get currency_BAM;
+
+  /// No description provided for @currency_BBD.
+  ///
+  /// In en, this message translates to:
+  /// **'Barbadian Dollar'**
+  String get currency_BBD;
+
+  /// No description provided for @currency_BIF.
+  ///
+  /// In en, this message translates to:
+  /// **'Burundian Franc'**
+  String get currency_BIF;
+
+  /// No description provided for @currency_BMD.
+  ///
+  /// In en, this message translates to:
+  /// **'Bermudian Dollar'**
+  String get currency_BMD;
+
+  /// No description provided for @currency_BND.
+  ///
+  /// In en, this message translates to:
+  /// **'Brunei Dollar'**
+  String get currency_BND;
+
+  /// No description provided for @currency_BOB.
+  ///
+  /// In en, this message translates to:
+  /// **'Bolivian Boliviano'**
+  String get currency_BOB;
+
+  /// No description provided for @currency_BSD.
+  ///
+  /// In en, this message translates to:
+  /// **'Bahamian Dollar'**
+  String get currency_BSD;
+
+  /// No description provided for @currency_BTN.
+  ///
+  /// In en, this message translates to:
+  /// **'Bhutanese Ngultrum'**
+  String get currency_BTN;
+
+  /// No description provided for @currency_BWP.
+  ///
+  /// In en, this message translates to:
+  /// **'Botswana Pula'**
+  String get currency_BWP;
+
+  /// No description provided for @currency_BYN.
+  ///
+  /// In en, this message translates to:
+  /// **'Belarusian Ruble'**
+  String get currency_BYN;
+
+  /// No description provided for @currency_BZD.
+  ///
+  /// In en, this message translates to:
+  /// **'Belize Dollar'**
+  String get currency_BZD;
+
+  /// No description provided for @currency_CDF.
+  ///
+  /// In en, this message translates to:
+  /// **'Congolese Franc'**
+  String get currency_CDF;
+
+  /// No description provided for @currency_CRC.
+  ///
+  /// In en, this message translates to:
+  /// **'Costa Rican Colón'**
+  String get currency_CRC;
+
+  /// No description provided for @currency_CUP.
+  ///
+  /// In en, this message translates to:
+  /// **'Cuban Peso'**
+  String get currency_CUP;
+
+  /// No description provided for @currency_CVE.
+  ///
+  /// In en, this message translates to:
+  /// **'Cape Verdean Escudo'**
+  String get currency_CVE;
+
+  /// No description provided for @currency_DJF.
+  ///
+  /// In en, this message translates to:
+  /// **'Djiboutian Franc'**
+  String get currency_DJF;
+
+  /// No description provided for @currency_DOP.
+  ///
+  /// In en, this message translates to:
+  /// **'Dominican Peso'**
+  String get currency_DOP;
+
+  /// No description provided for @currency_ERN.
+  ///
+  /// In en, this message translates to:
+  /// **'Eritrean Nakfa'**
+  String get currency_ERN;
+
+  /// No description provided for @currency_FJD.
+  ///
+  /// In en, this message translates to:
+  /// **'Fijian Dollar'**
+  String get currency_FJD;
+
+  /// No description provided for @currency_GIP.
+  ///
+  /// In en, this message translates to:
+  /// **'Gibraltar Pound'**
+  String get currency_GIP;
+
+  /// No description provided for @currency_GMD.
+  ///
+  /// In en, this message translates to:
+  /// **'Gambian Dalasi'**
+  String get currency_GMD;
+
+  /// No description provided for @currency_GNF.
+  ///
+  /// In en, this message translates to:
+  /// **'Guinean Franc'**
+  String get currency_GNF;
+
+  /// No description provided for @currency_GTQ.
+  ///
+  /// In en, this message translates to:
+  /// **'Guatemalan Quetzal'**
+  String get currency_GTQ;
+
+  /// No description provided for @currency_GYD.
+  ///
+  /// In en, this message translates to:
+  /// **'Guyanese Dollar'**
+  String get currency_GYD;
+
+  /// No description provided for @currency_HNL.
+  ///
+  /// In en, this message translates to:
+  /// **'Honduran Lempira'**
+  String get currency_HNL;
+
+  /// No description provided for @currency_HTG.
+  ///
+  /// In en, this message translates to:
+  /// **'Haitian Gourde'**
+  String get currency_HTG;
+
+  /// No description provided for @currency_IQD.
+  ///
+  /// In en, this message translates to:
+  /// **'Iraqi Dinar'**
+  String get currency_IQD;
+
+  /// No description provided for @currency_IRR.
+  ///
+  /// In en, this message translates to:
+  /// **'Iranian Rial'**
+  String get currency_IRR;
+
+  /// No description provided for @currency_ISK.
+  ///
+  /// In en, this message translates to:
+  /// **'Icelandic Króna'**
+  String get currency_ISK;
+
+  /// No description provided for @currency_JMD.
+  ///
+  /// In en, this message translates to:
+  /// **'Jamaican Dollar'**
+  String get currency_JMD;
+
+  /// No description provided for @currency_KGS.
+  ///
+  /// In en, this message translates to:
+  /// **'Kyrgyzstani Som'**
+  String get currency_KGS;
+
+  /// No description provided for @currency_KHR.
+  ///
+  /// In en, this message translates to:
+  /// **'Cambodian Riel'**
+  String get currency_KHR;
+
+  /// No description provided for @currency_KMF.
+  ///
+  /// In en, this message translates to:
+  /// **'Comorian Franc'**
+  String get currency_KMF;
+
+  /// No description provided for @currency_KYD.
+  ///
+  /// In en, this message translates to:
+  /// **'Cayman Islands Dollar'**
+  String get currency_KYD;
+
+  /// No description provided for @currency_KZT.
+  ///
+  /// In en, this message translates to:
+  /// **'Kazakhstani Tenge'**
+  String get currency_KZT;
+
+  /// No description provided for @currency_LAK.
+  ///
+  /// In en, this message translates to:
+  /// **'Lao Kip'**
+  String get currency_LAK;
+
+  /// No description provided for @currency_LBP.
+  ///
+  /// In en, this message translates to:
+  /// **'Lebanese Pound'**
+  String get currency_LBP;
+
+  /// No description provided for @currency_LRD.
+  ///
+  /// In en, this message translates to:
+  /// **'Liberian Dollar'**
+  String get currency_LRD;
+
+  /// No description provided for @currency_LSL.
+  ///
+  /// In en, this message translates to:
+  /// **'Lesotho Loti'**
+  String get currency_LSL;
+
+  /// No description provided for @currency_MDL.
+  ///
+  /// In en, this message translates to:
+  /// **'Moldovan Leu'**
+  String get currency_MDL;
+
+  /// No description provided for @currency_MGA.
+  ///
+  /// In en, this message translates to:
+  /// **'Malagasy Ariary'**
+  String get currency_MGA;
+
+  /// No description provided for @currency_MKD.
+  ///
+  /// In en, this message translates to:
+  /// **'Macedonian Denar'**
+  String get currency_MKD;
+
+  /// No description provided for @currency_MNT.
+  ///
+  /// In en, this message translates to:
+  /// **'Mongolian Tögrög'**
+  String get currency_MNT;
+
+  /// No description provided for @currency_MOP.
+  ///
+  /// In en, this message translates to:
+  /// **'Macanese Pataca'**
+  String get currency_MOP;
+
+  /// No description provided for @currency_MRU.
+  ///
+  /// In en, this message translates to:
+  /// **'Mauritanian Ouguiya'**
+  String get currency_MRU;
+
+  /// No description provided for @currency_MUR.
+  ///
+  /// In en, this message translates to:
+  /// **'Mauritian Rupee'**
+  String get currency_MUR;
+
+  /// No description provided for @currency_MVR.
+  ///
+  /// In en, this message translates to:
+  /// **'Maldivian Rufiyaa'**
+  String get currency_MVR;
+
+  /// No description provided for @currency_MWK.
+  ///
+  /// In en, this message translates to:
+  /// **'Malawian Kwacha'**
+  String get currency_MWK;
+
+  /// No description provided for @currency_NAD.
+  ///
+  /// In en, this message translates to:
+  /// **'Namibian Dollar'**
+  String get currency_NAD;
+
+  /// No description provided for @currency_NIO.
+  ///
+  /// In en, this message translates to:
+  /// **'Nicaraguan Córdoba'**
+  String get currency_NIO;
+
+  /// No description provided for @currency_NZD.
+  ///
+  /// In en, this message translates to:
+  /// **'New Zealand Dollar'**
+  String get currency_NZD;
+
+  /// No description provided for @currency_PAB.
+  ///
+  /// In en, this message translates to:
+  /// **'Panamanian Balboa'**
+  String get currency_PAB;
+
+  /// No description provided for @currency_PGK.
+  ///
+  /// In en, this message translates to:
+  /// **'Papua New Guinean Kina'**
+  String get currency_PGK;
+
+  /// No description provided for @currency_PYG.
+  ///
+  /// In en, this message translates to:
+  /// **'Paraguayan Guaraní'**
+  String get currency_PYG;
+
+  /// No description provided for @currency_RSD.
+  ///
+  /// In en, this message translates to:
+  /// **'Serbian Dinar'**
+  String get currency_RSD;
+
+  /// No description provided for @currency_SBD.
+  ///
+  /// In en, this message translates to:
+  /// **'Solomon Islands Dollar'**
+  String get currency_SBD;
+
+  /// No description provided for @currency_SCR.
+  ///
+  /// In en, this message translates to:
+  /// **'Seychellois Rupee'**
+  String get currency_SCR;
+
+  /// No description provided for @currency_SHP.
+  ///
+  /// In en, this message translates to:
+  /// **'Saint Helena Pound'**
+  String get currency_SHP;
+
+  /// No description provided for @currency_SLE.
+  ///
+  /// In en, this message translates to:
+  /// **'Sierra Leonean Leone'**
+  String get currency_SLE;
+
+  /// No description provided for @currency_SOS.
+  ///
+  /// In en, this message translates to:
+  /// **'Somali Shilling'**
+  String get currency_SOS;
+
+  /// No description provided for @currency_SRD.
+  ///
+  /// In en, this message translates to:
+  /// **'Surinamese Dollar'**
+  String get currency_SRD;
+
+  /// No description provided for @currency_SSP.
+  ///
+  /// In en, this message translates to:
+  /// **'South Sudanese Pound'**
+  String get currency_SSP;
+
+  /// No description provided for @currency_STN.
+  ///
+  /// In en, this message translates to:
+  /// **'São Tomé & Príncipe Dobra'**
+  String get currency_STN;
+
+  /// No description provided for @currency_SYP.
+  ///
+  /// In en, this message translates to:
+  /// **'Syrian Pound'**
+  String get currency_SYP;
+
+  /// No description provided for @currency_SZL.
+  ///
+  /// In en, this message translates to:
+  /// **'Swazi Lilangeni'**
+  String get currency_SZL;
+
+  /// No description provided for @currency_TJS.
+  ///
+  /// In en, this message translates to:
+  /// **'Tajikistani Somoni'**
+  String get currency_TJS;
+
+  /// No description provided for @currency_TMT.
+  ///
+  /// In en, this message translates to:
+  /// **'Turkmenistani Manat'**
+  String get currency_TMT;
+
+  /// No description provided for @currency_TOP.
+  ///
+  /// In en, this message translates to:
+  /// **'Tongan Paʻanga'**
+  String get currency_TOP;
+
+  /// No description provided for @currency_TTD.
+  ///
+  /// In en, this message translates to:
+  /// **'Trinidad & Tobago Dollar'**
+  String get currency_TTD;
+
+  /// No description provided for @currency_UYU.
+  ///
+  /// In en, this message translates to:
+  /// **'Uruguayan Peso'**
+  String get currency_UYU;
+
+  /// No description provided for @currency_UZS.
+  ///
+  /// In en, this message translates to:
+  /// **'Uzbekistani Som'**
+  String get currency_UZS;
+
+  /// No description provided for @currency_VES.
+  ///
+  /// In en, this message translates to:
+  /// **'Venezuelan Bolívar'**
+  String get currency_VES;
+
+  /// No description provided for @currency_VUV.
+  ///
+  /// In en, this message translates to:
+  /// **'Vanuatu Vatu'**
+  String get currency_VUV;
+
+  /// No description provided for @currency_WST.
+  ///
+  /// In en, this message translates to:
+  /// **'Samoan Tālā'**
+  String get currency_WST;
+
+  /// No description provided for @currency_XCD.
+  ///
+  /// In en, this message translates to:
+  /// **'East Caribbean Dollar'**
+  String get currency_XCD;
+
+  /// No description provided for @currency_XCG.
+  ///
+  /// In en, this message translates to:
+  /// **'Caribbean Guilder'**
+  String get currency_XCG;
+
+  /// No description provided for @currency_XPF.
+  ///
+  /// In en, this message translates to:
+  /// **'CFP Franc'**
+  String get currency_XPF;
+
+  /// No description provided for @currency_YER.
+  ///
+  /// In en, this message translates to:
+  /// **'Yemeni Rial'**
+  String get currency_YER;
+
+  /// No description provided for @currency_ZWG.
+  ///
+  /// In en, this message translates to:
+  /// **'Zimbabwe Gold'**
+  String get currency_ZWG;
+
+  /// No description provided for @seed_violet.
+  ///
+  /// In en, this message translates to:
+  /// **'Violet'**
+  String get seed_violet;
+
+  /// No description provided for @seed_blue.
+  ///
+  /// In en, this message translates to:
+  /// **'Blue'**
+  String get seed_blue;
+
+  /// No description provided for @seed_green.
+  ///
+  /// In en, this message translates to:
+  /// **'Green'**
+  String get seed_green;
+
+  /// No description provided for @seed_rose.
+  ///
+  /// In en, this message translates to:
+  /// **'Rose'**
+  String get seed_rose;
+
+  /// No description provided for @seed_amber.
+  ///
+  /// In en, this message translates to:
+  /// **'Amber'**
+  String get seed_amber;
+
+  /// No description provided for @seed_teal.
+  ///
+  /// In en, this message translates to:
+  /// **'Teal'**
+  String get seed_teal;
+
+  /// No description provided for @seed_orange.
+  ///
+  /// In en, this message translates to:
+  /// **'Orange'**
+  String get seed_orange;
+
+  /// No description provided for @seed_indigo.
+  ///
+  /// In en, this message translates to:
+  /// **'Indigo'**
+  String get seed_indigo;
+
+  /// No description provided for @seed_cyan.
+  ///
+  /// In en, this message translates to:
+  /// **'Cyan'**
+  String get seed_cyan;
+
+  /// No description provided for @seed_pink.
+  ///
+  /// In en, this message translates to:
+  /// **'Pink'**
+  String get seed_pink;
+
+  /// No description provided for @seed_lime.
+  ///
+  /// In en, this message translates to:
+  /// **'Lime'**
+  String get seed_lime;
+
+  /// No description provided for @seed_deep_purple.
+  ///
+  /// In en, this message translates to:
+  /// **'Deep Purple'**
+  String get seed_deep_purple;
+
+  /// No description provided for @seed_crimson.
+  ///
+  /// In en, this message translates to:
+  /// **'Crimson'**
+  String get seed_crimson;
+
+  /// No description provided for @seed_midnight.
+  ///
+  /// In en, this message translates to:
+  /// **'Midnight'**
+  String get seed_midnight;
+
+  /// No description provided for @seed_forest.
+  ///
+  /// In en, this message translates to:
+  /// **'Forest'**
+  String get seed_forest;
+
+  /// No description provided for @seed_mint.
+  ///
+  /// In en, this message translates to:
+  /// **'Mint'**
+  String get seed_mint;
+
+  /// No description provided for @seed_olive.
+  ///
+  /// In en, this message translates to:
+  /// **'Olive'**
+  String get seed_olive;
+
+  /// No description provided for @seed_sage.
+  ///
+  /// In en, this message translates to:
+  /// **'Sage'**
+  String get seed_sage;
+
+  /// No description provided for @seed_sky.
+  ///
+  /// In en, this message translates to:
+  /// **'Sky Blue'**
+  String get seed_sky;
+
+  /// No description provided for @seed_navy.
+  ///
+  /// In en, this message translates to:
+  /// **'Navy'**
+  String get seed_navy;
+
+  /// No description provided for @seed_cobalt.
+  ///
+  /// In en, this message translates to:
+  /// **'Cobalt'**
+  String get seed_cobalt;
+
+  /// No description provided for @seed_ocean.
+  ///
+  /// In en, this message translates to:
+  /// **'Ocean'**
+  String get seed_ocean;
+
+  /// No description provided for @seed_coral.
+  ///
+  /// In en, this message translates to:
+  /// **'Coral'**
+  String get seed_coral;
+
+  /// No description provided for @seed_gold.
+  ///
+  /// In en, this message translates to:
+  /// **'Gold'**
+  String get seed_gold;
+
+  /// No description provided for @seed_slate.
+  ///
+  /// In en, this message translates to:
+  /// **'Slate'**
+  String get seed_slate;
+
+  /// No description provided for @seed_magenta.
+  ///
+  /// In en, this message translates to:
+  /// **'Magenta'**
+  String get seed_magenta;
+
+  /// No description provided for @seed_turquoise.
+  ///
+  /// In en, this message translates to:
+  /// **'Turquoise'**
+  String get seed_turquoise;
+
+  /// No description provided for @seed_brown.
+  ///
+  /// In en, this message translates to:
+  /// **'Brown'**
+  String get seed_brown;
+
+  /// No description provided for @seed_lavender.
+  ///
+  /// In en, this message translates to:
+  /// **'Lavender'**
+  String get seed_lavender;
+
+  /// No description provided for @catIcon_bank.
+  ///
+  /// In en, this message translates to:
+  /// **'Bank'**
+  String get catIcon_bank;
+
+  /// No description provided for @catIcon_cash.
+  ///
+  /// In en, this message translates to:
+  /// **'Cash'**
+  String get catIcon_cash;
+
+  /// No description provided for @catIcon_card.
+  ///
+  /// In en, this message translates to:
+  /// **'Card'**
+  String get catIcon_card;
+
+  /// No description provided for @catIcon_savings.
+  ///
+  /// In en, this message translates to:
+  /// **'Savings'**
+  String get catIcon_savings;
+
+  /// No description provided for @catIcon_investment.
+  ///
+  /// In en, this message translates to:
+  /// **'Investment'**
+  String get catIcon_investment;
+
+  /// No description provided for @catIcon_exchange.
+  ///
+  /// In en, this message translates to:
+  /// **'Exchange'**
+  String get catIcon_exchange;
+
+  /// No description provided for @catIcon_wallet.
+  ///
+  /// In en, this message translates to:
+  /// **'Wallet'**
+  String get catIcon_wallet;
+
+  /// No description provided for @catIcon_money.
+  ///
+  /// In en, this message translates to:
+  /// **'Money'**
+  String get catIcon_money;
+
+  /// No description provided for @catIcon_receipt.
+  ///
+  /// In en, this message translates to:
+  /// **'Receipt'**
+  String get catIcon_receipt;
+
+  /// No description provided for @catIcon_bill.
+  ///
+  /// In en, this message translates to:
+  /// **'Bill'**
+  String get catIcon_bill;
+
+  /// No description provided for @catIcon_dollar.
+  ///
+  /// In en, this message translates to:
+  /// **'Dollar'**
+  String get catIcon_dollar;
+
+  /// No description provided for @catIcon_gift.
+  ///
+  /// In en, this message translates to:
+  /// **'Gift'**
+  String get catIcon_gift;
+
+  /// No description provided for @catIcon_food.
+  ///
+  /// In en, this message translates to:
+  /// **'Food'**
+  String get catIcon_food;
+
+  /// No description provided for @catIcon_coffee.
+  ///
+  /// In en, this message translates to:
+  /// **'Coffee'**
+  String get catIcon_coffee;
+
+  /// No description provided for @catIcon_fastFood.
+  ///
+  /// In en, this message translates to:
+  /// **'Fast Food'**
+  String get catIcon_fastFood;
+
+  /// No description provided for @catIcon_grocery.
+  ///
+  /// In en, this message translates to:
+  /// **'Grocery'**
+  String get catIcon_grocery;
+
+  /// No description provided for @catIcon_home.
+  ///
+  /// In en, this message translates to:
+  /// **'Home'**
+  String get catIcon_home;
+
+  /// No description provided for @catIcon_house.
+  ///
+  /// In en, this message translates to:
+  /// **'House'**
+  String get catIcon_house;
+
+  /// No description provided for @catIcon_electricity.
+  ///
+  /// In en, this message translates to:
+  /// **'Electricity'**
+  String get catIcon_electricity;
+
+  /// No description provided for @catIcon_water.
+  ///
+  /// In en, this message translates to:
+  /// **'Water'**
+  String get catIcon_water;
+
+  /// No description provided for @catIcon_internet.
+  ///
+  /// In en, this message translates to:
+  /// **'Internet'**
+  String get catIcon_internet;
+
+  /// No description provided for @catIcon_gas.
+  ///
+  /// In en, this message translates to:
+  /// **'Gas'**
+  String get catIcon_gas;
+
+  /// No description provided for @catIcon_car.
+  ///
+  /// In en, this message translates to:
+  /// **'Car'**
+  String get catIcon_car;
+
+  /// No description provided for @catIcon_bus.
+  ///
+  /// In en, this message translates to:
+  /// **'Bus'**
+  String get catIcon_bus;
+
+  /// No description provided for @catIcon_flight.
+  ///
+  /// In en, this message translates to:
+  /// **'Flight'**
+  String get catIcon_flight;
+
+  /// No description provided for @catIcon_taxi.
+  ///
+  /// In en, this message translates to:
+  /// **'Taxi'**
+  String get catIcon_taxi;
+
+  /// No description provided for @catIcon_bike.
+  ///
+  /// In en, this message translates to:
+  /// **'Bike'**
+  String get catIcon_bike;
+
+  /// No description provided for @catIcon_train.
+  ///
+  /// In en, this message translates to:
+  /// **'Train'**
+  String get catIcon_train;
+
+  /// No description provided for @catIcon_shopping.
+  ///
+  /// In en, this message translates to:
+  /// **'Shopping'**
+  String get catIcon_shopping;
+
+  /// No description provided for @catIcon_cart.
+  ///
+  /// In en, this message translates to:
+  /// **'Cart'**
+  String get catIcon_cart;
+
+  /// No description provided for @catIcon_clothes.
+  ///
+  /// In en, this message translates to:
+  /// **'Clothes'**
+  String get catIcon_clothes;
+
+  /// No description provided for @catIcon_electronics.
+  ///
+  /// In en, this message translates to:
+  /// **'Electronics'**
+  String get catIcon_electronics;
+
+  /// No description provided for @catIcon_health.
+  ///
+  /// In en, this message translates to:
+  /// **'Health'**
+  String get catIcon_health;
+
+  /// No description provided for @catIcon_medical.
+  ///
+  /// In en, this message translates to:
+  /// **'Medical'**
+  String get catIcon_medical;
+
+  /// No description provided for @catIcon_hospital.
+  ///
+  /// In en, this message translates to:
+  /// **'Hospital'**
+  String get catIcon_hospital;
+
+  /// No description provided for @catIcon_gym.
+  ///
+  /// In en, this message translates to:
+  /// **'Gym'**
+  String get catIcon_gym;
+
+  /// No description provided for @catIcon_spa.
+  ///
+  /// In en, this message translates to:
+  /// **'Spa'**
+  String get catIcon_spa;
+
+  /// No description provided for @catIcon_movie.
+  ///
+  /// In en, this message translates to:
+  /// **'Movie'**
+  String get catIcon_movie;
+
+  /// No description provided for @catIcon_gaming.
+  ///
+  /// In en, this message translates to:
+  /// **'Gaming'**
+  String get catIcon_gaming;
+
+  /// No description provided for @catIcon_music.
+  ///
+  /// In en, this message translates to:
+  /// **'Music'**
+  String get catIcon_music;
+
+  /// No description provided for @catIcon_book.
+  ///
+  /// In en, this message translates to:
+  /// **'Book'**
+  String get catIcon_book;
+
+  /// No description provided for @catIcon_school.
+  ///
+  /// In en, this message translates to:
+  /// **'School'**
+  String get catIcon_school;
+
+  /// No description provided for @catIcon_sports.
+  ///
+  /// In en, this message translates to:
+  /// **'Sports'**
+  String get catIcon_sports;
+
+  /// No description provided for @catIcon_travel.
+  ///
+  /// In en, this message translates to:
+  /// **'Travel'**
+  String get catIcon_travel;
+
+  /// No description provided for @catIcon_work.
+  ///
+  /// In en, this message translates to:
+  /// **'Work'**
+  String get catIcon_work;
+
+  /// No description provided for @catIcon_business.
+  ///
+  /// In en, this message translates to:
+  /// **'Business'**
+  String get catIcon_business;
+
+  /// No description provided for @catIcon_laptop.
+  ///
+  /// In en, this message translates to:
+  /// **'Laptop'**
+  String get catIcon_laptop;
+
+  /// No description provided for @catIcon_people.
+  ///
+  /// In en, this message translates to:
+  /// **'People'**
+  String get catIcon_people;
+
+  /// No description provided for @catIcon_handshake.
+  ///
+  /// In en, this message translates to:
+  /// **'Handshake'**
+  String get catIcon_handshake;
+
+  /// No description provided for @catIcon_label.
+  ///
+  /// In en, this message translates to:
+  /// **'Label'**
+  String get catIcon_label;
+
+  /// No description provided for @catIcon_star.
+  ///
+  /// In en, this message translates to:
+  /// **'Star'**
+  String get catIcon_star;
+
+  /// No description provided for @catIcon_trophy.
+  ///
+  /// In en, this message translates to:
+  /// **'Trophy'**
+  String get catIcon_trophy;
+
+  /// No description provided for @catIcon_category.
+  ///
+  /// In en, this message translates to:
+  /// **'Category'**
+  String get catIcon_category;
+
+  /// No description provided for @catIcon_pets.
+  ///
+  /// In en, this message translates to:
+  /// **'Pets'**
+  String get catIcon_pets;
+
+  /// No description provided for @catIcon_child.
+  ///
+  /// In en, this message translates to:
+  /// **'Child'**
+  String get catIcon_child;
+
+  /// No description provided for @catIcon_phone.
+  ///
+  /// In en, this message translates to:
+  /// **'Phone'**
+  String get catIcon_phone;
+
+  /// No description provided for @catIcon_subscription.
+  ///
+  /// In en, this message translates to:
+  /// **'Subscription'**
+  String get catIcon_subscription;
+
+  /// No description provided for @catIcon_insurance.
+  ///
+  /// In en, this message translates to:
+  /// **'Insurance'**
+  String get catIcon_insurance;
+
+  /// No description provided for @catIcon_tax.
+  ///
+  /// In en, this message translates to:
+  /// **'Tax'**
+  String get catIcon_tax;
+
+  /// No description provided for @catIcon_rent.
+  ///
+  /// In en, this message translates to:
+  /// **'Rent'**
+  String get catIcon_rent;
+
+  /// No description provided for @catIcon_salary.
+  ///
+  /// In en, this message translates to:
+  /// **'Salary'**
+  String get catIcon_salary;
+
+  /// No description provided for @catIcon_charity.
+  ///
+  /// In en, this message translates to:
+  /// **'Charity'**
+  String get catIcon_charity;
+
+  /// No description provided for @catIcon_laundry.
+  ///
+  /// In en, this message translates to:
+  /// **'Laundry'**
+  String get catIcon_laundry;
+
+  /// No description provided for @catIcon_parking.
+  ///
+  /// In en, this message translates to:
+  /// **'Parking'**
+  String get catIcon_parking;
+
+  /// No description provided for @catIcon_ev.
+  ///
+  /// In en, this message translates to:
+  /// **'EV'**
+  String get catIcon_ev;
+
+  /// No description provided for @catIcon_repairs.
+  ///
+  /// In en, this message translates to:
+  /// **'Repairs'**
+  String get catIcon_repairs;
+
+  /// No description provided for @catIcon_salon.
+  ///
+  /// In en, this message translates to:
+  /// **'Salon'**
+  String get catIcon_salon;
+
+  /// No description provided for @catIcon_bakery.
+  ///
+  /// In en, this message translates to:
+  /// **'Bakery'**
+  String get catIcon_bakery;
+
+  /// No description provided for @catIcon_drinks.
+  ///
+  /// In en, this message translates to:
+  /// **'Drinks'**
+  String get catIcon_drinks;
+
+  /// No description provided for @catIcon_pharmacy.
+  ///
+  /// In en, this message translates to:
+  /// **'Pharmacy'**
+  String get catIcon_pharmacy;
+
+  /// No description provided for @catIcon_dentist.
+  ///
+  /// In en, this message translates to:
+  /// **'Dentist'**
+  String get catIcon_dentist;
+
+  /// No description provided for @catIcon_streaming.
+  ///
+  /// In en, this message translates to:
+  /// **'Streaming'**
+  String get catIcon_streaming;
+
+  /// No description provided for @catIcon_camera.
+  ///
+  /// In en, this message translates to:
+  /// **'Camera'**
+  String get catIcon_camera;
+
+  /// No description provided for @catIcon_cloud.
+  ///
+  /// In en, this message translates to:
+  /// **'Cloud'**
+  String get catIcon_cloud;
+
+  /// No description provided for @catIcon_shipping.
+  ///
+  /// In en, this message translates to:
+  /// **'Shipping'**
+  String get catIcon_shipping;
+
+  /// No description provided for @catIcon_cleaning.
+  ///
+  /// In en, this message translates to:
+  /// **'Cleaning'**
+  String get catIcon_cleaning;
+
+  /// No description provided for @catIcon_garden.
+  ///
+  /// In en, this message translates to:
+  /// **'Garden'**
+  String get catIcon_garden;
+
+  /// No description provided for @catIcon_furniture.
+  ///
+  /// In en, this message translates to:
+  /// **'Furniture'**
+  String get catIcon_furniture;
+
+  /// No description provided for @catIcon_hotel.
+  ///
+  /// In en, this message translates to:
+  /// **'Hotel'**
+  String get catIcon_hotel;
+
+  /// No description provided for @catIcon_beach.
+  ///
+  /// In en, this message translates to:
+  /// **'Beach'**
+  String get catIcon_beach;
+
+  /// No description provided for @catIcon_security.
+  ///
+  /// In en, this message translates to:
+  /// **'Security'**
+  String get catIcon_security;
+
+  /// No description provided for @catIcon_certificate.
+  ///
+  /// In en, this message translates to:
+  /// **'Certificate'**
+  String get catIcon_certificate;
+
+  /// No description provided for @catIcon_hobby.
+  ///
+  /// In en, this message translates to:
+  /// **'Hobby'**
+  String get catIcon_hobby;
+
+  /// No description provided for @catIcon_news.
+  ///
+  /// In en, this message translates to:
+  /// **'News'**
+  String get catIcon_news;
+
+  /// No description provided for @catIcon_family.
+  ///
+  /// In en, this message translates to:
+  /// **'Family'**
+  String get catIcon_family;
+
+  /// No description provided for @catIcon_emergency.
+  ///
+  /// In en, this message translates to:
+  /// **'Emergency'**
+  String get catIcon_emergency;
+
+  /// No description provided for @catIcon_refund.
+  ///
+  /// In en, this message translates to:
+  /// **'Refund'**
+  String get catIcon_refund;
+
+  /// No description provided for @notifChannel_recurring_name.
+  ///
+  /// In en, this message translates to:
+  /// **'Recurring Payment Reminders'**
+  String get notifChannel_recurring_name;
+
+  /// No description provided for @notifChannel_recurring_desc.
+  ///
+  /// In en, this message translates to:
+  /// **'Reminders for bills and recurring expenses'**
+  String get notifChannel_recurring_desc;
+
+  /// No description provided for @notifChannel_lended_name.
+  ///
+  /// In en, this message translates to:
+  /// **'Lent & Borrowed Reminders'**
+  String get notifChannel_lended_name;
+
+  /// No description provided for @notifChannel_lended_desc.
+  ///
+  /// In en, this message translates to:
+  /// **'Reminders for lent and borrowed money due dates'**
+  String get notifChannel_lended_desc;
+
+  /// No description provided for @notifChannel_budget_name.
+  ///
+  /// In en, this message translates to:
+  /// **'Budget & Goal Alerts'**
+  String get notifChannel_budget_name;
+
+  /// No description provided for @notifChannel_budget_desc.
+  ///
+  /// In en, this message translates to:
+  /// **'Immediate alerts for exceeded budgets and completed goals.'**
+  String get notifChannel_budget_desc;
+
+  /// No description provided for @notifChannel_daily_name.
+  ///
+  /// In en, this message translates to:
+  /// **'Daily Transaction Reminder'**
+  String get notifChannel_daily_name;
+
+  /// No description provided for @notifChannel_daily_desc.
+  ///
+  /// In en, this message translates to:
+  /// **'Nightly nudge to log your daily spending.'**
+  String get notifChannel_daily_desc;
+
+  /// No description provided for @notifChannel_loans_name.
+  ///
+  /// In en, this message translates to:
+  /// **'Loan Payment Reminders'**
+  String get notifChannel_loans_name;
+
+  /// No description provided for @notifChannel_loans_desc.
+  ///
+  /// In en, this message translates to:
+  /// **'Reminders when a loan installment is due'**
+  String get notifChannel_loans_desc;
+
+  /// No description provided for @notifChannel_credit_name.
+  ///
+  /// In en, this message translates to:
+  /// **'Credit Card Reminders'**
+  String get notifChannel_credit_name;
+
+  /// No description provided for @notifChannel_credit_desc.
+  ///
+  /// In en, this message translates to:
+  /// **'Reminders to pay credit card bills'**
+  String get notifChannel_credit_desc;
+
+  /// No description provided for @notifChannel_certificates_name.
+  ///
+  /// In en, this message translates to:
+  /// **'Time Deposit Reminders'**
+  String get notifChannel_certificates_name;
+
+  /// No description provided for @notifChannel_certificates_desc.
+  ///
+  /// In en, this message translates to:
+  /// **'Reminders when a certificate or deposit payout is due'**
+  String get notifChannel_certificates_desc;
+
+  /// No description provided for @notifChannel_invoices_name.
+  ///
+  /// In en, this message translates to:
+  /// **'Warranty Reminders'**
+  String get notifChannel_invoices_name;
+
+  /// No description provided for @notifChannel_invoices_desc.
+  ///
+  /// In en, this message translates to:
+  /// **'Reminders before purchased item warranties expire'**
+  String get notifChannel_invoices_desc;
+
+  /// No description provided for @notifChannel_backup_name.
+  ///
+  /// In en, this message translates to:
+  /// **'Automatic Backup Alerts'**
+  String get notifChannel_backup_name;
+
+  /// No description provided for @notifChannel_backup_desc.
+  ///
+  /// In en, this message translates to:
+  /// **'Notifications for automated backup status and error alerts'**
+  String get notifChannel_backup_desc;
+
+  /// No description provided for @notif_budgetWarningTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Budget Warning: {percent}% Used'**
+  String notif_budgetWarningTitle(int percent);
+
+  /// No description provided for @notif_budgetWarningBody.
+  ///
+  /// In en, this message translates to:
+  /// **'You\'ve used {percent}% of your {period} {category} budget ({remaining} remaining).'**
+  String notif_budgetWarningBody(
+      int percent, String period, String category, String remaining);
+
+  /// No description provided for @notif_warrantyExpiresTodayTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Warranty expires today: {title}'**
+  String notif_warrantyExpiresTodayTitle(String title);
+
+  /// No description provided for @notif_warrantyExpiresTodayVendorBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Your warranty from {vendor} ends today.'**
+  String notif_warrantyExpiresTodayVendorBody(String vendor);
+
+  /// No description provided for @notif_warrantyExpiresTodayBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Your warranty period ends today.'**
+  String get notif_warrantyExpiresTodayBody;
+
+  /// No description provided for @notif_warrantyExpiringSoonTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Warranty expiring soon: {title}'**
+  String notif_warrantyExpiringSoonTitle(String title);
+
+  /// No description provided for @notif_warrantyExpiringSoonBody.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 day remaining on your warranty.} other{{count} days remaining on your warranty.}}'**
+  String notif_warrantyExpiringSoonBody(int count);
+
+  /// No description provided for @common_clear.
+  ///
+  /// In en, this message translates to:
+  /// **'Clear'**
+  String get common_clear;
+
+  /// No description provided for @common_delete.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete'**
+  String get common_delete;
+
+  /// No description provided for @common_share.
+  ///
+  /// In en, this message translates to:
+  /// **'Share'**
+  String get common_share;
+
+  /// No description provided for @common_karatUnit.
+  ///
+  /// In en, this message translates to:
+  /// **'{karat}k'**
+  String common_karatUnit(int karat);
+
+  /// No description provided for @common_gramUnit.
+  ///
+  /// In en, this message translates to:
+  /// **'{grams} g'**
+  String common_gramUnit(String grams);
+
+  /// No description provided for @common_goldSpec.
+  ///
+  /// In en, this message translates to:
+  /// **'{karat}k · {grams} g'**
+  String common_goldSpec(int karat, String grams);
+
+  /// No description provided for @common_paused.
+  ///
+  /// In en, this message translates to:
+  /// **'Paused'**
+  String get common_paused;
+
+  /// No description provided for @common_pausedCaps.
+  ///
+  /// In en, this message translates to:
+  /// **'PAUSED'**
+  String get common_pausedCaps;
+
+  /// No description provided for @common_completedCaps.
+  ///
+  /// In en, this message translates to:
+  /// **'COMPLETED'**
+  String get common_completedCaps;
+
+  /// No description provided for @common_pause.
+  ///
+  /// In en, this message translates to:
+  /// **'Pause'**
+  String get common_pause;
+
+  /// No description provided for @common_resume.
+  ///
+  /// In en, this message translates to:
+  /// **'Resume'**
+  String get common_resume;
+
+  /// No description provided for @common_sort.
+  ///
+  /// In en, this message translates to:
+  /// **'Sort'**
+  String get common_sort;
+
+  /// No description provided for @keypad_showTooltip.
+  ///
+  /// In en, this message translates to:
+  /// **'Show keypad'**
+  String get keypad_showTooltip;
+
+  /// No description provided for @keypad_hideTooltip.
+  ///
+  /// In en, this message translates to:
+  /// **'Hide keypad'**
+  String get keypad_hideTooltip;
+
+  /// No description provided for @settings_securityAppLock.
+  ///
+  /// In en, this message translates to:
+  /// **'Security & App Lock'**
+  String get settings_securityAppLock;
+
+  /// No description provided for @settings_appLockTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'App Lock (PIN / Biometrics)'**
+  String get settings_appLockTitle;
+
+  /// No description provided for @settings_appLockProtectedSub.
+  ///
+  /// In en, this message translates to:
+  /// **'Protected with PIN'**
+  String get settings_appLockProtectedSub;
+
+  /// No description provided for @settings_appLockProtectedBiometricSub.
+  ///
+  /// In en, this message translates to:
+  /// **'Protected with PIN & biometrics'**
+  String get settings_appLockProtectedBiometricSub;
+
+  /// No description provided for @settings_appLockDisabledSub.
+  ///
+  /// In en, this message translates to:
+  /// **'Require authentication when opening Expensy'**
+  String get settings_appLockDisabledSub;
+
+  /// No description provided for @settings_pinSaveFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not save PIN. Use 4–6 digits.'**
+  String get settings_pinSaveFailed;
+
+  /// No description provided for @settings_changePin.
+  ///
+  /// In en, this message translates to:
+  /// **'Change PIN'**
+  String get settings_changePin;
+
+  /// No description provided for @settings_pinUpdated.
+  ///
+  /// In en, this message translates to:
+  /// **'PIN updated.'**
+  String get settings_pinUpdated;
+
+  /// No description provided for @settings_biometricUnlock.
+  ///
+  /// In en, this message translates to:
+  /// **'Biometric Unlock'**
+  String get settings_biometricUnlock;
+
+  /// No description provided for @settings_hideInRecentApps.
+  ///
+  /// In en, this message translates to:
+  /// **'Hide in Recent Apps'**
+  String get settings_hideInRecentApps;
+
+  /// No description provided for @settings_hideInRecentAppsSub.
+  ///
+  /// In en, this message translates to:
+  /// **'Blanks screen preview in app switcher'**
+  String get settings_hideInRecentAppsSub;
+
+  /// No description provided for @settings_autoLockTimeout.
+  ///
+  /// In en, this message translates to:
+  /// **'Auto-Lock Timeout'**
+  String get settings_autoLockTimeout;
+
+  /// No description provided for @settings_timeoutImmediately.
+  ///
+  /// In en, this message translates to:
+  /// **'Immediately'**
+  String get settings_timeoutImmediately;
+
+  /// No description provided for @settings_timeout1Min.
+  ///
+  /// In en, this message translates to:
+  /// **'1 min'**
+  String get settings_timeout1Min;
+
+  /// No description provided for @settings_timeout5Min.
+  ///
+  /// In en, this message translates to:
+  /// **'5 min'**
+  String get settings_timeout5Min;
+
+  /// No description provided for @settings_timeout15Min.
+  ///
+  /// In en, this message translates to:
+  /// **'15 min'**
+  String get settings_timeout15Min;
+
+  /// No description provided for @settings_compactLists.
+  ///
+  /// In en, this message translates to:
+  /// **'Compact List Density'**
+  String get settings_compactLists;
+
+  /// No description provided for @settings_compactListsSub.
+  ///
+  /// In en, this message translates to:
+  /// **'Tighter rows in Transactions & Recurring'**
+  String get settings_compactListsSub;
+
+  /// No description provided for @settings_smartCategorySuggestions.
+  ///
+  /// In en, this message translates to:
+  /// **'Smart Category Suggestions'**
+  String get settings_smartCategorySuggestions;
+
+  /// No description provided for @settings_smartCategorySuggestionsSub.
+  ///
+  /// In en, this message translates to:
+  /// **'Suggest past category when typing description'**
+  String get settings_smartCategorySuggestionsSub;
+
+  /// No description provided for @settings_displayFinancialCycle.
+  ///
+  /// In en, this message translates to:
+  /// **'Display & Financial Cycle'**
+  String get settings_displayFinancialCycle;
+
+  /// No description provided for @settings_monthlyCycleStartDay.
+  ///
+  /// In en, this message translates to:
+  /// **'Monthly Cycle Start Day'**
+  String get settings_monthlyCycleStartDay;
+
+  /// No description provided for @settings_monthlyCycleStartDaySub.
+  ///
+  /// In en, this message translates to:
+  /// **'Align budgets to payday (day {day})'**
+  String settings_monthlyCycleStartDaySub(int day);
+
+  /// No description provided for @settings_dayNumber.
+  ///
+  /// In en, this message translates to:
+  /// **'Day {day}'**
+  String settings_dayNumber(int day);
+
+  /// No description provided for @settings_numberFormatting.
+  ///
+  /// In en, this message translates to:
+  /// **'Number Formatting'**
+  String get settings_numberFormatting;
+
+  /// No description provided for @settings_compactFormatExample.
+  ///
+  /// In en, this message translates to:
+  /// **'1.3K'**
+  String get settings_compactFormatExample;
+
+  /// No description provided for @settings_defaultStartTab.
+  ///
+  /// In en, this message translates to:
+  /// **'Default Start Tab'**
+  String get settings_defaultStartTab;
+
+  /// No description provided for @settings_budgetAlertThreshold.
+  ///
+  /// In en, this message translates to:
+  /// **'Budget Alert Threshold'**
+  String get settings_budgetAlertThreshold;
+
+  /// No description provided for @settings_rateSyncPolicy.
+  ///
+  /// In en, this message translates to:
+  /// **'Rate Sync Policy'**
+  String get settings_rateSyncPolicy;
+
+  /// No description provided for @settings_rateSyncAppOpen.
+  ///
+  /// In en, this message translates to:
+  /// **'App Open'**
+  String get settings_rateSyncAppOpen;
+
+  /// No description provided for @settings_rateSyncWifiOnly.
+  ///
+  /// In en, this message translates to:
+  /// **'Wi-Fi Only'**
+  String get settings_rateSyncWifiOnly;
+
+  /// No description provided for @settings_rateSyncManual.
+  ///
+  /// In en, this message translates to:
+  /// **'Manual'**
+  String get settings_rateSyncManual;
+
+  /// No description provided for @settings_reminderControls.
+  ///
+  /// In en, this message translates to:
+  /// **'Reminder Controls'**
+  String get settings_reminderControls;
+
+  /// No description provided for @settings_recurringBills.
+  ///
+  /// In en, this message translates to:
+  /// **'Recurring Bills'**
+  String get settings_recurringBills;
+
+  /// No description provided for @settings_creditCardDueDates.
+  ///
+  /// In en, this message translates to:
+  /// **'Credit Card Due Dates'**
+  String get settings_creditCardDueDates;
+
+  /// No description provided for @settings_loanInstallments.
+  ///
+  /// In en, this message translates to:
+  /// **'Loan Installments'**
+  String get settings_loanInstallments;
+
+  /// No description provided for @settings_certificatePayouts.
+  ///
+  /// In en, this message translates to:
+  /// **'Certificate Payouts'**
+  String get settings_certificatePayouts;
+
+  /// No description provided for @settings_lentBorrowedDues.
+  ///
+  /// In en, this message translates to:
+  /// **'Lent / Borrowed Dues'**
+  String get settings_lentBorrowedDues;
+
+  /// No description provided for @settings_invoiceWarranties.
+  ///
+  /// In en, this message translates to:
+  /// **'Invoice Warranties'**
+  String get settings_invoiceWarranties;
+
+  /// No description provided for @settings_dangerZone.
+  ///
+  /// In en, this message translates to:
+  /// **'Danger Zone'**
+  String get settings_dangerZone;
+
+  /// No description provided for @settings_resetAllData.
+  ///
+  /// In en, this message translates to:
+  /// **'Reset All Data'**
+  String get settings_resetAllData;
+
+  /// No description provided for @settings_resetAllDataSub.
+  ///
+  /// In en, this message translates to:
+  /// **'Wipes all records & invoice scans (saves a local safety snapshot first)'**
+  String get settings_resetAllDataSub;
+
+  /// No description provided for @settings_resetAllDataConfirmTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Reset All Data?'**
+  String get settings_resetAllDataConfirmTitle;
+
+  /// No description provided for @settings_resetAllDataConfirmBody.
+  ///
+  /// In en, this message translates to:
+  /// **'This will permanently clear all accounts, transactions, budgets, loans, certificates, lent records, invoices, and settings. A local pre-reset safety snapshot will be created first.'**
+  String get settings_resetAllDataConfirmBody;
+
+  /// No description provided for @settings_resetEverything.
+  ///
+  /// In en, this message translates to:
+  /// **'Reset Everything'**
+  String get settings_resetEverything;
+
+  /// No description provided for @settings_confirmFactoryReset.
+  ///
+  /// In en, this message translates to:
+  /// **'Confirm Factory Reset'**
+  String get settings_confirmFactoryReset;
+
+  /// No description provided for @settings_confirmFactoryResetSub.
+  ///
+  /// In en, this message translates to:
+  /// **'Authenticate to erase all Expensy data'**
+  String get settings_confirmFactoryResetSub;
+
+  /// No description provided for @settings_allDataReset.
+  ///
+  /// In en, this message translates to:
+  /// **'All data has been reset.'**
+  String get settings_allDataReset;
+
+  /// No description provided for @settings_enterPinToConfirm.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter PIN'**
+  String get settings_enterPinToConfirm;
+
+  /// No description provided for @settings_enterPinHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Confirm with your PIN'**
+  String get settings_enterPinHint;
+
+  /// No description provided for @settings_pinCooldown.
+  ///
+  /// In en, this message translates to:
+  /// **'Too many attempts. Wait {seconds}s.'**
+  String settings_pinCooldown(int seconds);
+
+  /// No description provided for @settings_incorrectPin.
+  ///
+  /// In en, this message translates to:
+  /// **'Incorrect PIN'**
+  String get settings_incorrectPin;
+
+  /// No description provided for @settings_verify.
+  ///
+  /// In en, this message translates to:
+  /// **'Verify'**
+  String get settings_verify;
+
+  /// No description provided for @appLock_unlockTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Unlock Expensy'**
+  String get appLock_unlockTitle;
+
+  /// No description provided for @appLock_biometricSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Use biometrics to access your finances'**
+  String get appLock_biometricSubtitle;
+
+  /// No description provided for @appLock_authContinue.
+  ///
+  /// In en, this message translates to:
+  /// **'Authenticate to continue'**
+  String get appLock_authContinue;
+
+  /// No description provided for @appLock_usePin.
+  ///
+  /// In en, this message translates to:
+  /// **'Use PIN'**
+  String get appLock_usePin;
+
+  /// No description provided for @auth_revealBalancesTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Reveal Balances'**
+  String get auth_revealBalancesTitle;
+
+  /// No description provided for @auth_revealBalancesSub.
+  ///
+  /// In en, this message translates to:
+  /// **'Authenticate to show hidden monetary amounts'**
+  String get auth_revealBalancesSub;
+
+  /// No description provided for @appLock_useBiometrics.
+  ///
+  /// In en, this message translates to:
+  /// **'Use Biometrics'**
+  String get appLock_useBiometrics;
+
+  /// No description provided for @appLock_lockedTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Expensy is Locked'**
+  String get appLock_lockedTitle;
+
+  /// No description provided for @appLock_tooManyAttempts.
+  ///
+  /// In en, this message translates to:
+  /// **'Too many attempts. Try again in {seconds}s'**
+  String appLock_tooManyAttempts(int seconds);
+
+  /// No description provided for @appLock_incorrectPinAttempts.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{Incorrect PIN (1 failed attempt)} other{Incorrect PIN ({count} failed attempts)}}'**
+  String appLock_incorrectPinAttempts(int count);
+
+  /// No description provided for @appLock_enterPinToContinue.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter your PIN to continue'**
+  String get appLock_enterPinToContinue;
+
+  /// No description provided for @appLock_submitPin.
+  ///
+  /// In en, this message translates to:
+  /// **'Submit PIN'**
+  String get appLock_submitPin;
+
+  /// No description provided for @appLock_deleteLastDigit.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete last digit'**
+  String get appLock_deleteLastDigit;
+
+  /// No description provided for @appLock_setPinTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Set App Lock PIN'**
+  String get appLock_setPinTitle;
+
+  /// No description provided for @appLock_newPinLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'New PIN (4–6 digits)'**
+  String get appLock_newPinLabel;
+
+  /// No description provided for @appLock_confirmPinLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Confirm PIN'**
+  String get appLock_confirmPinLabel;
+
+  /// No description provided for @appLock_pinLengthError.
+  ///
+  /// In en, this message translates to:
+  /// **'PIN must be 4–6 digits'**
+  String get appLock_pinLengthError;
+
+  /// No description provided for @appLock_pinMismatchError.
+  ///
+  /// In en, this message translates to:
+  /// **'PINs do not match'**
+  String get appLock_pinMismatchError;
+
+  /// No description provided for @appLock_savePin.
+  ///
+  /// In en, this message translates to:
+  /// **'Save PIN'**
+  String get appLock_savePin;
+
+  /// No description provided for @invoices_title.
+  ///
+  /// In en, this message translates to:
+  /// **'Invoices Vault'**
+  String get invoices_title;
+
+  /// No description provided for @invoices_navLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Invoices'**
+  String get invoices_navLabel;
+
+  /// No description provided for @invoices_navSub.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} saved'**
+  String invoices_navSub(int count);
+
+  /// No description provided for @invoices_scanError.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not scan invoice: {error}'**
+  String invoices_scanError(String error);
+
+  /// No description provided for @invoices_scannerUnavailable.
+  ///
+  /// In en, this message translates to:
+  /// **'Camera scanner unavailable. You can import from Gallery or PDF instead.'**
+  String get invoices_scannerUnavailable;
+
+  /// No description provided for @invoices_sortNewest.
+  ///
+  /// In en, this message translates to:
+  /// **'Newest First'**
+  String get invoices_sortNewest;
+
+  /// No description provided for @invoices_sortWarrantyAsc.
+  ///
+  /// In en, this message translates to:
+  /// **'Warranty Expiring Soonest'**
+  String get invoices_sortWarrantyAsc;
+
+  /// No description provided for @invoices_sortAmountDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Highest Amount'**
+  String get invoices_sortAmountDesc;
+
+  /// No description provided for @invoices_sortBy.
+  ///
+  /// In en, this message translates to:
+  /// **'Sort Invoices'**
+  String get invoices_sortBy;
+
+  /// No description provided for @invoices_searchTooltip.
+  ///
+  /// In en, this message translates to:
+  /// **'Search invoices'**
+  String get invoices_searchTooltip;
+
+  /// No description provided for @invoices_closeSearchTooltip.
+  ///
+  /// In en, this message translates to:
+  /// **'Close search'**
+  String get invoices_closeSearchTooltip;
+
+  /// No description provided for @invoices_sortTooltip.
+  ///
+  /// In en, this message translates to:
+  /// **'Sort invoices'**
+  String get invoices_sortTooltip;
+
+  /// No description provided for @invoices_searchHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Search title, store, tag, or notes…'**
+  String get invoices_searchHint;
+
+  /// No description provided for @invoices_clearSearchTooltip.
+  ///
+  /// In en, this message translates to:
+  /// **'Clear search'**
+  String get invoices_clearSearchTooltip;
+
+  /// No description provided for @invoices_warranties.
+  ///
+  /// In en, this message translates to:
+  /// **'Warranties'**
+  String get invoices_warranties;
+
+  /// No description provided for @invoices_expiringSoon.
+  ///
+  /// In en, this message translates to:
+  /// **'Expiring ≤30d'**
+  String get invoices_expiringSoon;
+
+  /// No description provided for @invoices_filterExpired.
+  ///
+  /// In en, this message translates to:
+  /// **'Expired'**
+  String get invoices_filterExpired;
+
+  /// No description provided for @invoices_emptyTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'No invoices saved yet'**
+  String get invoices_emptyTitle;
+
+  /// No description provided for @invoices_noMatches.
+  ///
+  /// In en, this message translates to:
+  /// **'No matching invoices'**
+  String get invoices_noMatches;
+
+  /// No description provided for @invoices_emptySub.
+  ///
+  /// In en, this message translates to:
+  /// **'Tap + to scan a receipt with your camera or import a photo / PDF.'**
+  String get invoices_emptySub;
+
+  /// No description provided for @invoices_noMatchesSub.
+  ///
+  /// In en, this message translates to:
+  /// **'Try a different title, store, or tag.'**
+  String get invoices_noMatchesSub;
+
+  /// No description provided for @invoices_scanInvoice.
+  ///
+  /// In en, this message translates to:
+  /// **'Scan Invoice'**
+  String get invoices_scanInvoice;
+
+  /// No description provided for @invoices_fromGallery.
+  ///
+  /// In en, this message translates to:
+  /// **'From Gallery'**
+  String get invoices_fromGallery;
+
+  /// No description provided for @invoices_importPdf.
+  ///
+  /// In en, this message translates to:
+  /// **'Import PDF'**
+  String get invoices_importPdf;
+
+  /// No description provided for @invoices_warrantyDaysLeft.
+  ///
+  /// In en, this message translates to:
+  /// **'Warranty: {days}d left'**
+  String invoices_warrantyDaysLeft(int days);
+
+  /// No description provided for @invoices_warrantyExpired.
+  ///
+  /// In en, this message translates to:
+  /// **'Warranty expired'**
+  String get invoices_warrantyExpired;
+
+  /// No description provided for @invoices_editInvoice.
+  ///
+  /// In en, this message translates to:
+  /// **'Edit Invoice'**
+  String get invoices_editInvoice;
+
+  /// No description provided for @invoices_deleteInvoice.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete invoice'**
+  String get invoices_deleteInvoice;
+
+  /// No description provided for @invoices_deleteConfirm.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete this invoice and its saved scan?'**
+  String get invoices_deleteConfirm;
+
+  /// No description provided for @invoices_pdfDocument.
+  ///
+  /// In en, this message translates to:
+  /// **'PDF Invoice Document'**
+  String get invoices_pdfDocument;
+
+  /// No description provided for @invoices_pdfDocumentAttached.
+  ///
+  /// In en, this message translates to:
+  /// **'PDF Document Attached'**
+  String get invoices_pdfDocumentAttached;
+
+  /// No description provided for @invoices_pdfMissing.
+  ///
+  /// In en, this message translates to:
+  /// **'PDF file not found on device'**
+  String get invoices_pdfMissing;
+
+  /// No description provided for @invoices_pdfOpenFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not open PDF invoice.'**
+  String get invoices_pdfOpenFailed;
+
+  /// No description provided for @invoices_openPrint.
+  ///
+  /// In en, this message translates to:
+  /// **'Open / Print'**
+  String get invoices_openPrint;
+
+  /// No description provided for @invoices_pdfShareFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not share PDF invoice.'**
+  String get invoices_pdfShareFailed;
+
+  /// No description provided for @invoices_vendor.
+  ///
+  /// In en, this message translates to:
+  /// **'Store / Vendor'**
+  String get invoices_vendor;
+
+  /// No description provided for @invoices_purchaseDate.
+  ///
+  /// In en, this message translates to:
+  /// **'Purchase Date'**
+  String get invoices_purchaseDate;
+
+  /// No description provided for @invoices_purchaseDateValue.
+  ///
+  /// In en, this message translates to:
+  /// **'Purchase Date: {date}'**
+  String invoices_purchaseDateValue(String date);
+
+  /// No description provided for @invoices_tag.
+  ///
+  /// In en, this message translates to:
+  /// **'Tag'**
+  String get invoices_tag;
+
+  /// No description provided for @invoices_warrantyStatus.
+  ///
+  /// In en, this message translates to:
+  /// **'Warranty Status'**
+  String get invoices_warrantyStatus;
+
+  /// No description provided for @invoices_daysRemaining.
+  ///
+  /// In en, this message translates to:
+  /// **'{days}d remaining'**
+  String invoices_daysRemaining(int days);
+
+  /// No description provided for @invoices_validUntil.
+  ///
+  /// In en, this message translates to:
+  /// **'Valid until {date}'**
+  String invoices_validUntil(String date);
+
+  /// No description provided for @invoices_titleRequiredError.
+  ///
+  /// In en, this message translates to:
+  /// **'Please enter a title for this invoice.'**
+  String get invoices_titleRequiredError;
+
+  /// No description provided for @invoices_priceInvalidError.
+  ///
+  /// In en, this message translates to:
+  /// **'Please enter a valid non-negative price.'**
+  String get invoices_priceInvalidError;
+
+  /// No description provided for @invoices_saveFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Failed to save invoice: {error}'**
+  String invoices_saveFailed(String error);
+
+  /// No description provided for @invoices_saveInvoice.
+  ///
+  /// In en, this message translates to:
+  /// **'Save Invoice'**
+  String get invoices_saveInvoice;
+
+  /// No description provided for @invoices_ocrAutoFilled.
+  ///
+  /// In en, this message translates to:
+  /// **'Auto-filled from offline OCR — please review before saving.'**
+  String get invoices_ocrAutoFilled;
+
+  /// No description provided for @invoices_itemTitleLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Item / Invoice Title *'**
+  String get invoices_itemTitleLabel;
+
+  /// No description provided for @invoices_totalPriceLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Total Price'**
+  String get invoices_totalPriceLabel;
+
+  /// No description provided for @invoices_warrantyHeader.
+  ///
+  /// In en, this message translates to:
+  /// **'WARRANTY'**
+  String get invoices_warrantyHeader;
+
+  /// No description provided for @invoices_warranty6Months.
+  ///
+  /// In en, this message translates to:
+  /// **'6 Months'**
+  String get invoices_warranty6Months;
+
+  /// No description provided for @invoices_warranty1Year.
+  ///
+  /// In en, this message translates to:
+  /// **'1 Year'**
+  String get invoices_warranty1Year;
+
+  /// No description provided for @invoices_warranty2Years.
+  ///
+  /// In en, this message translates to:
+  /// **'2 Years'**
+  String get invoices_warranty2Years;
+
+  /// No description provided for @invoices_warranty3Years.
+  ///
+  /// In en, this message translates to:
+  /// **'3 Years'**
+  String get invoices_warranty3Years;
+
+  /// No description provided for @invoices_warrantyReminderTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Warranty expiry reminder'**
+  String get invoices_warrantyReminderTitle;
+
+  /// No description provided for @invoices_warrantyReminderSub.
+  ///
+  /// In en, this message translates to:
+  /// **'Ends {date} (alerts 7d before & on day)'**
+  String invoices_warrantyReminderSub(String date);
+
+  /// No description provided for @invoices_categoryTagLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Category Tag (optional)'**
+  String get invoices_categoryTagLabel;
+
+  /// No description provided for @invoices_categoryTagHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Electronics, Appliance, Car...'**
+  String get invoices_categoryTagHint;
+
+  /// No description provided for @invoices_notesSerialLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Notes / Serial Number'**
+  String get invoices_notesSerialLabel;
+
+  /// No description provided for @invoices_removePage.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove page'**
+  String get invoices_removePage;
+
+  /// No description provided for @backup_csvNeedsRows.
+  ///
+  /// In en, this message translates to:
+  /// **'CSV file needs a header row and data rows.'**
+  String get backup_csvNeedsRows;
+
+  /// No description provided for @backup_csvImported.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{Imported 1 transaction from CSV.} other{Imported {count} transactions from CSV.}}'**
+  String backup_csvImported(int count);
+
+  /// No description provided for @backup_csvReadFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Failed to read CSV: {error}'**
+  String backup_csvReadFailed(String error);
+
+  /// No description provided for @backup_csvTemplateSaved.
+  ///
+  /// In en, this message translates to:
+  /// **'CSV template saved.'**
+  String get backup_csvTemplateSaved;
+
+  /// No description provided for @backup_csvTemplateFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Failed to save template: {error}'**
+  String backup_csvTemplateFailed(String error);
+
+  /// No description provided for @backup_lentRepayments.
+  ///
+  /// In en, this message translates to:
+  /// **'Lent Repayments'**
+  String get backup_lentRepayments;
+
+  /// No description provided for @backup_invoicesVault.
+  ///
+  /// In en, this message translates to:
+  /// **'Invoices Vault'**
+  String get backup_invoicesVault;
+
+  /// No description provided for @backup_encryptEnc.
+  ///
+  /// In en, this message translates to:
+  /// **'Encrypt backup (.enc)'**
+  String get backup_encryptEnc;
+
+  /// No description provided for @backup_importGenericCsv.
+  ///
+  /// In en, this message translates to:
+  /// **'Import Generic CSV'**
+  String get backup_importGenericCsv;
+
+  /// No description provided for @backup_csvTemplateHeader.
+  ///
+  /// In en, this message translates to:
+  /// **'CSV Template'**
+  String get backup_csvTemplateHeader;
+
+  /// No description provided for @backup_csvTemplateDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Save a ready-to-fill CSV with sample rows for easy importing.'**
+  String get backup_csvTemplateDesc;
+
+  /// No description provided for @backup_downloadCsvTemplate.
+  ///
+  /// In en, this message translates to:
+  /// **'Download CSV Template'**
+  String get backup_downloadCsvTemplate;
+
+  /// No description provided for @backup_saveCsvTemplateTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Save CSV Template'**
+  String get backup_saveCsvTemplateTitle;
+
+  /// No description provided for @backup_mapperSkip.
+  ///
+  /// In en, this message translates to:
+  /// **'— Skip —'**
+  String get backup_mapperSkip;
+
+  /// No description provided for @backup_mapperColumn.
+  ///
+  /// In en, this message translates to:
+  /// **'Column {index}'**
+  String backup_mapperColumn(int index);
+
+  /// No description provided for @backup_mapperTab.
+  ///
+  /// In en, this message translates to:
+  /// **'TAB'**
+  String get backup_mapperTab;
+
+  /// No description provided for @backup_mapperTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Map CSV Columns'**
+  String get backup_mapperTitle;
+
+  /// No description provided for @backup_mapperSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'{fileName} · {count} rows (delimiter: \"{delimiter}\")'**
+  String backup_mapperSubtitle(String fileName, int count, String delimiter);
+
+  /// No description provided for @backup_mapperTypeLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Type (Income/Expense)'**
+  String get backup_mapperTypeLabel;
+
+  /// No description provided for @backup_mapperRequiredError.
+  ///
+  /// In en, this message translates to:
+  /// **'Please map both Date and Amount columns.'**
+  String get backup_mapperRequiredError;
+
+  /// No description provided for @backup_mapperImportFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Import failed: {error}'**
+  String backup_mapperImportFailed(String error);
+
+  /// No description provided for @backup_mapperImportRows.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{Import 1 Row} other{Import {count} Rows}}'**
+  String backup_mapperImportRows(int count);
+
+  /// No description provided for @backup_zipEncodeFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Failed to encode backup ZIP archive.'**
+  String get backup_zipEncodeFailed;
+
+  /// No description provided for @backup_zipMissingJson.
+  ///
+  /// In en, this message translates to:
+  /// **'Invalid backup archive: backup.json not found inside ZIP.'**
+  String get backup_zipMissingJson;
+
+  /// No description provided for @backup_zipReadJsonFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Invalid backup archive: could not read backup.json.'**
+  String get backup_zipReadJsonFailed;
+
+  /// No description provided for @backup_encFileTooShort.
+  ///
+  /// In en, this message translates to:
+  /// **'File is corrupted or too short.'**
+  String get backup_encFileTooShort;
+
+  /// No description provided for @backup_encInvalidFormat.
+  ///
+  /// In en, this message translates to:
+  /// **'Invalid or unrecognized backup format.'**
+  String get backup_encInvalidFormat;
+
+  /// No description provided for @backup_encCorrupted.
+  ///
+  /// In en, this message translates to:
+  /// **'Corrupted encrypted backup.'**
+  String get backup_encCorrupted;
+
+  /// No description provided for @backup_encWrongPassword.
+  ///
+  /// In en, this message translates to:
+  /// **'Incorrect password or corrupted backup file.'**
+  String get backup_encWrongPassword;
+
+  /// No description provided for @backup_valNewerVersion.
+  ///
+  /// In en, this message translates to:
+  /// **'Backup version {version} is newer than current app version ({currentVersion}).'**
+  String backup_valNewerVersion(int version, int currentVersion);
+
+  /// No description provided for @backup_valOrphanPayments.
+  ///
+  /// In en, this message translates to:
+  /// **'Found {count} partial repayment records without a parent lent/borrowed entry.'**
+  String backup_valOrphanPayments(int count);
+
+  /// No description provided for @backup_valOrphanSplits.
+  ///
+  /// In en, this message translates to:
+  /// **'Found {count} transaction splits without a parent transaction.'**
+  String backup_valOrphanSplits(int count);
+
+  /// No description provided for @backup_valOrphanHistory.
+  ///
+  /// In en, this message translates to:
+  /// **'Found {count} recurring history records without a parent recurring payment.'**
+  String backup_valOrphanHistory(int count);
+
+  /// No description provided for @backup_valMissingTxAccounts.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} transactions reference accounts not in this backup.'**
+  String backup_valMissingTxAccounts(int count);
+
+  /// No description provided for @backup_valMissingRecAccounts.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} recurring rules reference accounts not in this backup.'**
+  String backup_valMissingRecAccounts(int count);
+
+  /// No description provided for @backup_valMissingPresetAccounts.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} presets reference accounts not in this backup.'**
+  String backup_valMissingPresetAccounts(int count);
+
+  /// No description provided for @backup_valOrphanSubcategories.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} subcategories reference a missing parent category and will be promoted on restore.'**
+  String backup_valOrphanSubcategories(int count);
+
+  /// No description provided for @export_asCsv.
+  ///
+  /// In en, this message translates to:
+  /// **'Export as CSV'**
+  String get export_asCsv;
+
+  /// No description provided for @export_formatCsv.
+  ///
+  /// In en, this message translates to:
+  /// **'Comma-Separated Values (.csv)'**
+  String get export_formatCsv;
+
+  /// No description provided for @export_formatCsvOption.
+  ///
+  /// In en, this message translates to:
+  /// **'CSV'**
+  String get export_formatCsvOption;
+
+  /// No description provided for @export_typeHeader.
+  ///
+  /// In en, this message translates to:
+  /// **'TYPE'**
+  String get export_typeHeader;
+
+  /// No description provided for @export_noTransactionsInRange.
+  ///
+  /// In en, this message translates to:
+  /// **'No transactions in this date range'**
+  String get export_noTransactionsInRange;
+
+  /// No description provided for @export_excelEncodeFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Excel encoding failed'**
+  String get export_excelEncodeFailed;
+
+  /// No description provided for @recurring_sortDueAsc.
+  ///
+  /// In en, this message translates to:
+  /// **'Next Due (Soonest first)'**
+  String get recurring_sortDueAsc;
+
+  /// No description provided for @recurring_sortDueDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Next Due (Latest first)'**
+  String get recurring_sortDueDesc;
+
+  /// No description provided for @recurring_sortAmountDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Amount (High → Low)'**
+  String get recurring_sortAmountDesc;
+
+  /// No description provided for @recurring_sortAmountAsc.
+  ///
+  /// In en, this message translates to:
+  /// **'Amount (Low → High)'**
+  String get recurring_sortAmountAsc;
+
+  /// No description provided for @recurring_sortFrequency.
+  ///
+  /// In en, this message translates to:
+  /// **'Frequency (Daily → Yearly)'**
+  String get recurring_sortFrequency;
+
+  /// No description provided for @recurring_sortNameAsc.
+  ///
+  /// In en, this message translates to:
+  /// **'Name (A → Z)'**
+  String get recurring_sortNameAsc;
+
+  /// No description provided for @recurring_sortTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Sort Recurring Payments'**
+  String get recurring_sortTitle;
+
+  /// No description provided for @recurring_payCustomAmount.
+  ///
+  /// In en, this message translates to:
+  /// **'Pay Custom Amount'**
+  String get recurring_payCustomAmount;
+
+  /// No description provided for @recurring_amountWithCurrency.
+  ///
+  /// In en, this message translates to:
+  /// **'Amount ({currency})'**
+  String recurring_amountWithCurrency(String currency);
+
+  /// No description provided for @recurring_invalidPositiveAmount.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter a valid positive amount'**
+  String get recurring_invalidPositiveAmount;
+
+  /// No description provided for @recurring_payNow.
+  ///
+  /// In en, this message translates to:
+  /// **'Pay Now'**
+  String get recurring_payNow;
+
+  /// No description provided for @recurring_paidAmount.
+  ///
+  /// In en, this message translates to:
+  /// **'Paid {amount}'**
+  String recurring_paidAmount(String amount);
+
+  /// No description provided for @recurring_accountRequired.
+  ///
+  /// In en, this message translates to:
+  /// **'Please select an account.'**
+  String get recurring_accountRequired;
+
+  /// No description provided for @recurring_frequencyMinError.
+  ///
+  /// In en, this message translates to:
+  /// **'Frequency must be at least 1.'**
+  String get recurring_frequencyMinError;
+
+  /// No description provided for @recurring_categoryRequired.
+  ///
+  /// In en, this message translates to:
+  /// **'Please select a category.'**
+  String get recurring_categoryRequired;
+
+  /// No description provided for @recurring_skippedRestored.
+  ///
+  /// In en, this message translates to:
+  /// **'Skipped payment restored.'**
+  String get recurring_skippedRestored;
+
+  /// No description provided for @recurring_undoPaidTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Undo paid payment?'**
+  String get recurring_undoPaidTitle;
+
+  /// No description provided for @recurring_undoPaidConfirm.
+  ///
+  /// In en, this message translates to:
+  /// **'This removes the linked transaction (if any), restores the account balance, and moves the next due date back.'**
+  String get recurring_undoPaidConfirm;
+
+  /// No description provided for @recurring_paidRestored.
+  ///
+  /// In en, this message translates to:
+  /// **'Paid payment restored.'**
+  String get recurring_paidRestored;
+
+  /// No description provided for @installment_congratulations.
+  ///
+  /// In en, this message translates to:
+  /// **'Congratulations! 🎉'**
+  String get installment_congratulations;
+
+  /// No description provided for @installment_completedMessage.
+  ///
+  /// In en, this message translates to:
+  /// **'You have completed all installments for \"{name}\".'**
+  String installment_completedMessage(String name);
+
+  /// No description provided for @installment_totalPaidCaps.
+  ///
+  /// In en, this message translates to:
+  /// **'TOTAL PAID'**
+  String get installment_totalPaidCaps;
+
+  /// No description provided for @installment_paymentsCaps.
+  ///
+  /// In en, this message translates to:
+  /// **'PAYMENTS'**
+  String get installment_paymentsCaps;
+
+  /// No description provided for @installment_completedFooter.
+  ///
+  /// In en, this message translates to:
+  /// **'This installment has been removed from your active recurring list. All past transactions remain safely in your history.'**
+  String get installment_completedFooter;
+
+  /// No description provided for @installment_awesome.
+  ///
+  /// In en, this message translates to:
+  /// **'Awesome!'**
+  String get installment_awesome;
+
+  /// No description provided for @transactions_sortTooltip.
+  ///
+  /// In en, this message translates to:
+  /// **'Sort transactions'**
+  String get transactions_sortTooltip;
+
+  /// No description provided for @transactions_sortTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Sort Transactions'**
+  String get transactions_sortTitle;
+
+  /// No description provided for @transactions_sortNewest.
+  ///
+  /// In en, this message translates to:
+  /// **'Newest First'**
+  String get transactions_sortNewest;
+
+  /// No description provided for @transactions_sortOldest.
+  ///
+  /// In en, this message translates to:
+  /// **'Oldest First'**
+  String get transactions_sortOldest;
+
+  /// No description provided for @transactions_sortHighest.
+  ///
+  /// In en, this message translates to:
+  /// **'Highest Amount'**
+  String get transactions_sortHighest;
+
+  /// No description provided for @transactions_sortLowest.
+  ///
+  /// In en, this message translates to:
+  /// **'Lowest Amount'**
+  String get transactions_sortLowest;
+
+  /// No description provided for @transactions_presetAllTime.
+  ///
+  /// In en, this message translates to:
+  /// **'All Time'**
+  String get transactions_presetAllTime;
+
+  /// No description provided for @transactions_presetThisMonth.
+  ///
+  /// In en, this message translates to:
+  /// **'This Month'**
+  String get transactions_presetThisMonth;
+
+  /// No description provided for @transactions_presetLastMonth.
+  ///
+  /// In en, this message translates to:
+  /// **'Last Month'**
+  String get transactions_presetLastMonth;
+
+  /// No description provided for @transactions_presetLast30.
+  ///
+  /// In en, this message translates to:
+  /// **'Last 30 Days'**
+  String get transactions_presetLast30;
+
+  /// No description provided for @transactions_presetCustomRange.
+  ///
+  /// In en, this message translates to:
+  /// **'Custom Range'**
+  String get transactions_presetCustomRange;
+
+  /// No description provided for @transactions_certificateProtected.
+  ///
+  /// In en, this message translates to:
+  /// **'Certificate transactions are protected and cannot be deleted here.'**
+  String get transactions_certificateProtected;
+
+  /// No description provided for @transactions_deletedSkippedCerts.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 certificate transaction skipped} other{{count} certificate transactions skipped}}'**
+  String transactions_deletedSkippedCerts(int count);
+
+  /// No description provided for @add_transaction_duplicateAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Duplicate (Log Again)'**
+  String get add_transaction_duplicateAction;
+
+  /// No description provided for @add_transaction_saveAsPreset.
+  ///
+  /// In en, this message translates to:
+  /// **'Save as Preset'**
+  String get add_transaction_saveAsPreset;
+
+  /// No description provided for @add_transaction_makeRecurring.
+  ///
+  /// In en, this message translates to:
+  /// **'Make Recurring'**
+  String get add_transaction_makeRecurring;
+
+  /// No description provided for @add_transaction_useSuggestedCategory.
+  ///
+  /// In en, this message translates to:
+  /// **'Use {category}'**
+  String add_transaction_useSuggestedCategory(String category);
+
+  /// No description provided for @home_showBalancesTooltip.
+  ///
+  /// In en, this message translates to:
+  /// **'Show balances'**
+  String get home_showBalancesTooltip;
+
+  /// No description provided for @home_hideBalancesTooltip.
+  ///
+  /// In en, this message translates to:
+  /// **'Hide balances'**
+  String get home_hideBalancesTooltip;
+
+  /// No description provided for @more_backupNudgeNeverTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Back up your data'**
+  String get more_backupNudgeNeverTitle;
+
+  /// No description provided for @more_backupNudgeOldTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Backup is over 30 days old'**
+  String get more_backupNudgeOldTitle;
+
+  /// No description provided for @more_backupNudgeBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Your finances live only on this device. Save a local backup to keep them safe.'**
+  String get more_backupNudgeBody;
+
+  /// No description provided for @more_dismiss.
+  ///
+  /// In en, this message translates to:
+  /// **'Dismiss'**
+  String get more_dismiss;
+
+  /// No description provided for @accounts_amountOwedToggle.
+  ///
+  /// In en, this message translates to:
+  /// **'Amount Owed'**
+  String get accounts_amountOwedToggle;
+
+  /// No description provided for @accounts_overpaidToggle.
+  ///
+  /// In en, this message translates to:
+  /// **'Overpaid (+)'**
+  String get accounts_overpaidToggle;
+
+  /// No description provided for @accounts_creditOverpaymentBalance.
+  ///
+  /// In en, this message translates to:
+  /// **'Credit / Overpayment Balance'**
+  String get accounts_creditOverpaymentBalance;
+
+  /// No description provided for @accounts_creditOverpaymentHelper.
+  ///
+  /// In en, this message translates to:
+  /// **'Stored as a positive credit balance on this card.'**
+  String get accounts_creditOverpaymentHelper;
+
+  /// No description provided for @budget_refundGoalTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Refund Saved Balance?'**
+  String get budget_refundGoalTitle;
+
+  /// No description provided for @budget_refundGoalBody.
+  ///
+  /// In en, this message translates to:
+  /// **'This goal still holds {amount}. Choose an account to refund the funds to:'**
+  String budget_refundGoalBody(String amount);
+
+  /// No description provided for @budget_refundToAccount.
+  ///
+  /// In en, this message translates to:
+  /// **'Refund to account'**
+  String get budget_refundToAccount;
+
+  /// No description provided for @budget_discardFunds.
+  ///
+  /// In en, this message translates to:
+  /// **'Discard Funds'**
+  String get budget_discardFunds;
+
+  /// No description provided for @budget_refundAndDelete.
+  ///
+  /// In en, this message translates to:
+  /// **'Refund & Delete'**
+  String get budget_refundAndDelete;
+
+  /// No description provided for @savings_exceedsBalance.
+  ///
+  /// In en, this message translates to:
+  /// **'Exceeds saved balance ({amount})'**
+  String savings_exceedsBalance(String amount);
+
+  /// No description provided for @lended_paidAmountLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Paid {amount}'**
+  String lended_paidAmountLabel(String amount);
+
+  /// No description provided for @lended_leftAmountLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Left {amount}'**
+  String lended_leftAmountLabel(String amount);
+
+  /// No description provided for @lended_repaymentsHeader.
+  ///
+  /// In en, this message translates to:
+  /// **'Repayments ({count})'**
+  String lended_repaymentsHeader(int count);
+
+  /// No description provided for @lended_deleteRepaymentTooltip.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete repayment'**
+  String get lended_deleteRepaymentTooltip;
+
+  /// No description provided for @lended_deleteRepaymentConfirm.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete this partial repayment?'**
+  String get lended_deleteRepaymentConfirm;
+
+  /// No description provided for @lended_repaymentDeleted.
+  ///
+  /// In en, this message translates to:
+  /// **'Repayment deleted'**
+  String get lended_repaymentDeleted;
+
+  /// No description provided for @lended_payPart.
+  ///
+  /// In en, this message translates to:
+  /// **'Pay Part'**
+  String get lended_payPart;
+
+  /// No description provided for @lended_settleConfirm.
+  ///
+  /// In en, this message translates to:
+  /// **'Mark this record as fully settled?'**
+  String get lended_settleConfirm;
+
+  /// No description provided for @lended_deleteRecordConfirm.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete this record?'**
+  String get lended_deleteRecordConfirm;
+
+  /// No description provided for @lended_amountBelowPaid.
+  ///
+  /// In en, this message translates to:
+  /// **'Cannot be less than paid ({amount})'**
+  String lended_amountBelowPaid(String amount);
+
+  /// No description provided for @lended_clearDueDateTooltip.
+  ///
+  /// In en, this message translates to:
+  /// **'Clear due date'**
+  String get lended_clearDueDateTooltip;
+
+  /// No description provided for @lended_recordPartialPayment.
+  ///
+  /// In en, this message translates to:
+  /// **'Record Partial Payment'**
+  String get lended_recordPartialPayment;
+
+  /// No description provided for @lended_remainingAmountLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Remaining: {amount}'**
+  String lended_remainingAmountLabel(String amount);
+
+  /// No description provided for @lended_paymentAmountLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Payment Amount ({currency})'**
+  String lended_paymentAmountLabel(String currency);
+
+  /// No description provided for @lended_accountOptional.
+  ///
+  /// In en, this message translates to:
+  /// **'Account (optional)'**
+  String get lended_accountOptional;
+
+  /// No description provided for @lended_noAccountLinked.
+  ///
+  /// In en, this message translates to:
+  /// **'No account linked'**
+  String get lended_noAccountLinked;
+
+  /// No description provided for @lended_positiveAmountError.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter a positive amount'**
+  String get lended_positiveAmountError;
+
+  /// No description provided for @lended_exceedsRemainingError.
+  ///
+  /// In en, this message translates to:
+  /// **'Cannot exceed remaining {amount}'**
+  String lended_exceedsRemainingError(String amount);
+
+  /// No description provided for @lended_paymentRecorded.
+  ///
+  /// In en, this message translates to:
+  /// **'Recorded {amount} payment'**
+  String lended_paymentRecorded(String amount);
+
+  /// No description provided for @lended_savePayment.
+  ///
+  /// In en, this message translates to:
+  /// **'Save Payment'**
+  String get lended_savePayment;
+
+  /// No description provided for @loans_skippedEntry.
+  ///
+  /// In en, this message translates to:
+  /// **'Skipped'**
+  String get loans_skippedEntry;
+
+  /// No description provided for @loans_overpaymentWarning.
+  ///
+  /// In en, this message translates to:
+  /// **'Amount exceeds remaining balance ({amount}).'**
+  String loans_overpaymentWarning(String amount);
+
+  /// No description provided for @certificates_percentPerAnnum.
+  ///
+  /// In en, this message translates to:
+  /// **'{rate}% p.a.'**
+  String certificates_percentPerAnnum(String rate);
+
+  /// No description provided for @certificates_earlyRedeemBanner.
+  ///
+  /// In en, this message translates to:
+  /// **'This certificate matures on {date}. Redeeming early may incur bank penalties or forfeit remaining interest.'**
+  String certificates_earlyRedeemBanner(String date);
+
+  /// No description provided for @certificates_earlyRedeemWarning.
+  ///
+  /// In en, this message translates to:
+  /// **'Warning: Redeeming before maturity ({date}) may incur early-break penalties.'**
+  String certificates_earlyRedeemWarning(String date);
+
+  /// No description provided for @wishlist_useLinkedGoalFunds.
+  ///
+  /// In en, this message translates to:
+  /// **'Use Linked Goal Funds'**
+  String get wishlist_useLinkedGoalFunds;
+
+  /// No description provided for @wishlist_useLinkedGoalFundsSub.
+  ///
+  /// In en, this message translates to:
+  /// **'Avoid double-charging ({amount} saved in {goalName})'**
+  String wishlist_useLinkedGoalFundsSub(String amount, String goalName);
+
+  /// No description provided for @wishlist_convertedPreview.
+  ///
+  /// In en, this message translates to:
+  /// **'≈ {amount} from {accountName}'**
+  String wishlist_convertedPreview(String amount, String accountName);
+
+  /// No description provided for @wishlist_rateUnavailable.
+  ///
+  /// In en, this message translates to:
+  /// **'Exchange rate unavailable for {fromCurrency} → {toCurrency}'**
+  String wishlist_rateUnavailable(String fromCurrency, String toCurrency);
+
+  /// No description provided for @assets_deleteConfirm.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete this asset?'**
+  String get assets_deleteConfirm;
+
+  /// No description provided for @categories_usageSubcategories.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 subcategory} other{{count} subcategories}}'**
+  String categories_usageSubcategories(int count);
+
+  /// No description provided for @categories_usageBudgets.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 budget} other{{count} budgets}}'**
+  String categories_usageBudgets(int count);
+
+  /// No description provided for @categories_usageRecurring.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} recurring'**
+  String categories_usageRecurring(int count);
+
+  /// No description provided for @categories_usagePresets.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 preset} other{{count} presets}}'**
+  String categories_usagePresets(int count);
+
+  /// No description provided for @categories_usageTransactions.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 transaction} other{{count} transactions}}'**
+  String categories_usageTransactions(int count);
+
+  /// No description provided for @categories_usageSplits.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 split} other{{count} splits}}'**
+  String categories_usageSplits(int count);
+
+  /// No description provided for @categories_deleteConfirm.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete this category?'**
+  String get categories_deleteConfirm;
+
+  /// No description provided for @categories_deleteUsedConfirm.
+  ///
+  /// In en, this message translates to:
+  /// **'Used by: {details}. Budgets for this category will be removed.'**
+  String categories_deleteUsedConfirm(String details);
+
+  /// No description provided for @categories_deleteSubConfirm.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete this subcategory?'**
+  String get categories_deleteSubConfirm;
+
+  /// No description provided for @categories_deleteSubUsedConfirm.
+  ///
+  /// In en, this message translates to:
+  /// **'Used by: {details}. Budgets for this subcategory will be removed.'**
+  String categories_deleteSubUsedConfirm(String details);
+
+  /// No description provided for @onboarding_accountNameRequired.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter an account name or tap Skip for now.'**
+  String get onboarding_accountNameRequired;
+
+  /// No description provided for @creditCard_crossCurrencyDeduction.
+  ///
+  /// In en, this message translates to:
+  /// **'≈ {amount} will be deducted from {accountName}'**
+  String creditCard_crossCurrencyDeduction(String amount, String accountName);
+
+  /// No description provided for @netWorth_range7D.
+  ///
+  /// In en, this message translates to:
+  /// **'7D'**
+  String get netWorth_range7D;
+
+  /// No description provided for @netWorth_range30D.
+  ///
+  /// In en, this message translates to:
+  /// **'30D'**
+  String get netWorth_range30D;
+
+  /// No description provided for @netWorth_range90D.
+  ///
+  /// In en, this message translates to:
+  /// **'90D'**
+  String get netWorth_range90D;
+
+  /// No description provided for @netWorth_range1Y.
+  ///
+  /// In en, this message translates to:
+  /// **'1Y'**
+  String get netWorth_range1Y;
+
+  /// No description provided for @netWorth_rangeAll.
+  ///
+  /// In en, this message translates to:
+  /// **'ALL'**
+  String get netWorth_rangeAll;
+
+  /// No description provided for @calendar_certMaturity.
+  ///
+  /// In en, this message translates to:
+  /// **'Maturity'**
+  String get calendar_certMaturity;
+
+  /// No description provided for @calendar_certPayout.
+  ///
+  /// In en, this message translates to:
+  /// **'Payout'**
+  String get calendar_certPayout;
+
+  /// No description provided for @calendar_creditCardsDue.
+  ///
+  /// In en, this message translates to:
+  /// **'Credit Cards Due'**
+  String get calendar_creditCardsDue;
+
+  /// No description provided for @wrapped_saveReceiptDialogTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Save Wrapped Receipt'**
+  String get wrapped_saveReceiptDialogTitle;
+
+  /// No description provided for @wrapped_receiptSaved.
+  ///
+  /// In en, this message translates to:
+  /// **'Receipt image saved.'**
+  String get wrapped_receiptSaved;
+
+  /// No description provided for @wrapped_receiptSaveFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Failed to save receipt: {error}'**
+  String wrapped_receiptSaveFailed(String error);
+
+  /// No description provided for @wrapped_saveReceiptPng.
+  ///
+  /// In en, this message translates to:
+  /// **'Save Receipt PNG'**
+  String get wrapped_saveReceiptPng;
+
+  /// No description provided for @currency_converter_logExpense.
+  ///
+  /// In en, this message translates to:
+  /// **'Log Expense'**
+  String get currency_converter_logExpense;
+
+  /// No description provided for @backup_createEncTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Encrypt Backup'**
+  String get backup_createEncTitle;
+
+  /// No description provided for @backup_createEncDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Set a password to protect this backup archive with AES-GCM-256 encryption. If you forget it, the backup cannot be restored.'**
+  String get backup_createEncDesc;
+
+  /// No description provided for @backup_createEncAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Encrypt & Save'**
+  String get backup_createEncAction;
+
+  /// No description provided for @backup_wrongPasswordRetry.
+  ///
+  /// In en, this message translates to:
+  /// **'Incorrect password. Please try again.'**
+  String get backup_wrongPasswordRetry;
+
+  /// No description provided for @backup_mergeRestore.
+  ///
+  /// In en, this message translates to:
+  /// **'Merge Restore'**
+  String get backup_mergeRestore;
+
+  /// No description provided for @backup_mergeRestoreDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Adds new records from the backup while keeping existing local items and balances untouched.'**
+  String get backup_mergeRestoreDesc;
+
+  /// No description provided for @backup_mergeRestoredSummary.
+  ///
+  /// In en, this message translates to:
+  /// **'Merge complete: {inserted} new added, {skipped} existing skipped.'**
+  String backup_mergeRestoredSummary(int inserted, int skipped);
+
+  /// No description provided for @backup_missingPrereqWarning.
+  ///
+  /// In en, this message translates to:
+  /// **'Missing in backup: {deps}. Restoring without them may leave unlinked records.'**
+  String backup_missingPrereqWarning(String deps);
+
+  /// No description provided for @backup_emptyBackupMessage.
+  ///
+  /// In en, this message translates to:
+  /// **'This backup does not contain any restorable records.'**
+  String get backup_emptyBackupMessage;
+
+  /// No description provided for @backup_undoAvailableBanner.
+  ///
+  /// In en, this message translates to:
+  /// **'Previous data saved — you can undo the last restore.'**
+  String get backup_undoAvailableBanner;
+
+  /// No description provided for @backup_undoRestoreBtn.
+  ///
+  /// In en, this message translates to:
+  /// **'Undo Restore'**
+  String get backup_undoRestoreBtn;
+
+  /// No description provided for @backup_confirmDisableAutoTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Turn Off Auto Backup?'**
+  String get backup_confirmDisableAutoTitle;
+
+  /// No description provided for @backup_confirmDisableAutoBody.
+  ///
+  /// In en, this message translates to:
+  /// **'This removes the selected backup folder and clears your auto-backup encryption password. You will need to set them up again if you re-enable it.'**
+  String get backup_confirmDisableAutoBody;
+
+  /// No description provided for @backup_confirmDisableEncTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Disable Auto-Backup Encryption?'**
+  String get backup_confirmDisableEncTitle;
+
+  /// No description provided for @backup_confirmDisableEncBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Future auto-backups will be saved unencrypted and the saved encryption password will be cleared.'**
+  String get backup_confirmDisableEncBody;
+
+  /// No description provided for @backup_disableAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Disable'**
+  String get backup_disableAction;
+
+  /// No description provided for @backup_autoPending.
+  ///
+  /// In en, this message translates to:
+  /// **'No auto-backup has run yet.'**
+  String get backup_autoPending;
+
+  /// No description provided for @backup_autoNextRun.
+  ///
+  /// In en, this message translates to:
+  /// **'Next scheduled run: {time}'**
+  String backup_autoNextRun(String time);
+
+  /// No description provided for @backup_autoSkipped.
+  ///
+  /// In en, this message translates to:
+  /// **'Auto-backup skipped: {reason}'**
+  String backup_autoSkipped(String reason);
+
+  /// No description provided for @backup_folderSelectFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not select folder: {error}'**
+  String backup_folderSelectFailed(String error);
+
+  /// No description provided for @backup_csvDateFormat.
+  ///
+  /// In en, this message translates to:
+  /// **'Date Format'**
+  String get backup_csvDateFormat;
+
+  /// No description provided for @backup_csvDateAuto.
+  ///
+  /// In en, this message translates to:
+  /// **'Auto'**
+  String get backup_csvDateAuto;
+
+  /// No description provided for @backup_csvDateDmy.
+  ///
+  /// In en, this message translates to:
+  /// **'DD/MM/YYYY'**
+  String get backup_csvDateDmy;
+
+  /// No description provided for @backup_csvDateMdy.
+  ///
+  /// In en, this message translates to:
+  /// **'MM/DD/YYYY'**
+  String get backup_csvDateMdy;
+
+  /// No description provided for @backup_csvDateYmd.
+  ///
+  /// In en, this message translates to:
+  /// **'YYYY-MM-DD'**
+  String get backup_csvDateYmd;
+
+  /// No description provided for @backup_csvFallbackAccount.
+  ///
+  /// In en, this message translates to:
+  /// **'Default Account'**
+  String get backup_csvFallbackAccount;
+
+  /// No description provided for @backup_csvDuplicateColError.
+  ///
+  /// In en, this message translates to:
+  /// **'Each required field must be mapped to a different column.'**
+  String get backup_csvDuplicateColError;
+
+  /// No description provided for @backup_csvPreviewHeader.
+  ///
+  /// In en, this message translates to:
+  /// **'Preview · {valid} valid, {skipped} skipped, {duplicates} duplicate'**
+  String backup_csvPreviewHeader(int valid, int skipped, int duplicates);
+
+  /// No description provided for @backup_csvImportSummary.
+  ///
+  /// In en, this message translates to:
+  /// **'Imported {imported} rows ({skipped} skipped, {duplicates} duplicates).'**
+  String backup_csvImportSummary(int imported, int skipped, int duplicates);
+
+  /// No description provided for @backup_greenStashImportedSummary.
+  ///
+  /// In en, this message translates to:
+  /// **'Imported {count} goals and {contributions} contributions from GreenStash.'**
+  String backup_greenStashImportedSummary(int count, int contributions);
+
+  /// No description provided for @backup_trackWalletImportedSummary.
+  ///
+  /// In en, this message translates to:
+  /// **'Imported {imported} transactions from TrackWallet ({skipped} skipped, {duplicates} duplicates).'**
+  String backup_trackWalletImportedSummary(
+      int imported, int skipped, int duplicates);
+
+  /// No description provided for @backup_csvEncodingHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not decode file text. Please save the CSV as UTF-8 and try again.'**
+  String get backup_csvEncodingHint;
+
+  /// No description provided for @backup_csvNoAccountError.
+  ///
+  /// In en, this message translates to:
+  /// **'Please create a non-gold account before importing CSV transactions.'**
+  String get backup_csvNoAccountError;
+
+  /// No description provided for @export_csvRoundTripNote.
+  ///
+  /// In en, this message translates to:
+  /// **'CSV is ideal for spreadsheets and basic re-imports. Use Backup (.zip / .enc) for a complete lossless backup.'**
+  String get export_csvRoundTripNote;
+
+  /// No description provided for @export_asCsvLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Export as CSV (.csv)'**
+  String get export_asCsvLabel;
 }
 
 class _AppLocalizationsDelegate

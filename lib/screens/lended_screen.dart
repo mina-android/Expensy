@@ -10,8 +10,8 @@ import '../widgets/fintech_components.dart';
 import 'lended_person_screen.dart';
 import '../utils/haptics.dart';
 
-/// Color palette for [LendedPerson] avatars — same 10-color rotation used
-/// to auto-assign colors during the v9→v10 legacy backfill migration, kept
+/// Color palette for [LendedPerson] avatars — same palette used
+/// to auto-assign colors during legacy backfill migration, kept
 /// here too so newly-created people can pick from the same set.
 const List<int> kLendedPersonColors = [
   0xFF6750A4,
@@ -38,9 +38,13 @@ class LendedScreen extends StatelessWidget {
     final l10n = AppLocalizations.of(context)!;
     final app = context.watch<AppProvider>();
     final cs = Theme.of(context).colorScheme;
-    String fmt(double v) => formatAmount(v, app.settings.currency);
+    final brightness = Theme.of(context).brightness;
+    final hideBalance = app.settings.hideBalance;
+    final successCol = successColor(brightness);
+    final dangerCol = dangerColor(brightness);
+    String fmt(double v) =>
+        formatAmountMasked(v, app.settings.currency, hideBalance);
 
-    // Net balances across all people (mirrors the old flat-list totals).
     double theyOwe = 0, iOwe = 0;
     for (final p in app.lendedPeople) {
       final bal = app.personBalance(p.id);
@@ -51,8 +55,6 @@ class LendedScreen extends StatelessWidget {
       }
     }
 
-    // Sort: people with an overdue balance first, then by |balance| desc,
-    // then alphabetically for settled/zero-balance people.
     final people = [...app.lendedPeople];
     people.sort((a, b) {
       final overdueA = app.personHasOverdue(a.id);
@@ -64,6 +66,8 @@ class LendedScreen extends StatelessWidget {
       return a.name.toLowerCase().compareTo(b.name.toLowerCase());
     });
 
+    final bottomPad = 110.0 + MediaQuery.viewPaddingOf(context).bottom;
+
     return Scaffold(
       appBar: AppBar(
         title: Text(l10n.lended_lentMoney,
@@ -72,44 +76,55 @@ class LendedScreen extends StatelessWidget {
       body: Column(children: [
         if (app.lendedPeople.isNotEmpty)
           Padding(
-            padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
+            padding: const EdgeInsetsDirectional.fromSTEB(16, 8, 16, 8),
             child: Row(children: [
               FintechSummaryChip(
                 label: l10n.lended_theyOweMe,
                 value: fmt(theyOwe),
-                color: kSuccessColor,
+                color: successCol,
               ),
               const SizedBox(width: 8),
               FintechSummaryChip(
                 label: l10n.lended_iOweThem,
                 value: fmt(iOwe),
-                color: kDangerColor,
+                color: dangerCol,
               ),
               const SizedBox(width: 8),
               FintechSummaryChip(
                 label: l10n.lended_net,
                 value: fmt(theyOwe - iOwe),
-                color: (theyOwe - iOwe) >= 0 ? cs.primary : kDangerColor,
+                color: (theyOwe - iOwe) >= 0 ? cs.primary : dangerCol,
               ),
             ]),
           ),
         Expanded(
-            child: people.isEmpty
-                ? EmptyState(
-                    icon: Icons.handshake_outlined,
-                    message: l10n.lended_noOneYet,
-                    subMessage: l10n.lended_noOneYetSub)
-                : ListView.builder(
-                    padding: const EdgeInsets.fromLTRB(14, 8, 14, 110),
-                    itemCount: people.length,
-                    itemBuilder: (_, i) =>
-                        _PersonCard(person: people[i], fmt: fmt),
-                  )),
+          child: people.isEmpty
+              ? EmptyState(
+                  icon: Icons.handshake_outlined,
+                  message: l10n.lended_noOneYet,
+                  subMessage: l10n.lended_noOneYetSub,
+                )
+              : ListView.builder(
+                  padding: EdgeInsetsDirectional.fromSTEB(14, 8, 14, bottomPad),
+                  itemCount: people.length,
+                  itemBuilder: (_, i) {
+                    final person = people[i];
+                    final entries = app.lendedFor(person.id);
+                    return _PersonCard(
+                      person: person,
+                      balance: app.personBalance(person.id),
+                      activeCount: entries.where((l) => !l.isSettled).length,
+                      overdue: app.personHasOverdue(person.id),
+                      fmt: fmt,
+                    );
+                  },
+                ),
+        ),
       ]),
       floatingActionButton: FintechFab(
         tooltip: l10n.lended_addPerson,
         icon: Icons.person_add_alt_1_rounded,
-        color: const Color(0xFFE65140),
+        color: lendedAccentColor(brightness),
         onPressed: () => _openPersonSheet(context),
       ),
     );
@@ -124,28 +139,32 @@ class LendedScreen extends StatelessWidget {
   }
 }
 
-// ── Person card ────────────────────────────────────────────────────────────────
 class _PersonCard extends StatelessWidget {
   final LendedPerson person;
+  final double balance;
+  final int activeCount;
+  final bool overdue;
   final String Function(double) fmt;
-  const _PersonCard({required this.person, required this.fmt});
+  const _PersonCard({
+    required this.person,
+    required this.balance,
+    required this.activeCount,
+    required this.overdue,
+    required this.fmt,
+  });
 
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
-    final app = context.watch<AppProvider>();
     final cs = Theme.of(context).colorScheme;
-    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final brightness = Theme.of(context).brightness;
+    final isDark = brightness == Brightness.dark;
     final color = Color(person.colorValue);
-    final balance = app.personBalance(person.id);
-    final entries = app.lendedFor(person.id);
-    final activeCount = entries.where((l) => !l.isSettled).length;
-    final overdue = app.personHasOverdue(person.id);
 
     final balColor = balance > 0
-        ? kSuccessColor
+        ? successColor(brightness)
         : balance < 0
-            ? kDangerColor
+            ? dangerColor(brightness)
             : cs.onSurface.withValues(alpha: 0.5);
     final balLabel = balance > 0
         ? l10n.lended_owesYou
@@ -158,9 +177,7 @@ class _PersonCard extends StatelessWidget {
       decoration: BoxDecoration(
         color: cs.surfaceContainer.withValues(alpha: isDark ? 0.45 : 0.65),
         borderRadius: BorderRadius.circular(20),
-        border: Border.all(
-          color: isDark ? Colors.white.withValues(alpha: 0.08) : Colors.black.withValues(alpha: 0.05),
-        ),
+        border: Border.all(color: hairlineBorderColor(cs)),
       ),
       child: Material(
         color: Colors.transparent,
@@ -186,28 +203,23 @@ class _PersonCard extends StatelessWidget {
               ),
               const SizedBox(width: 12),
               Expanded(
-                  child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
                     Row(children: [
                       Flexible(
-                          child: Text(person.name,
-                              overflow: TextOverflow.ellipsis,
-                              style: const TextStyle(
-                                  fontWeight: FontWeight.w700, fontSize: 15))),
+                        child: Text(
+                          person.name,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                              fontWeight: FontWeight.w700, fontSize: 15),
+                        ),
+                      ),
                       if (overdue) ...[
                         const SizedBox(width: 6),
-                        Container(
-                          padding: const EdgeInsets.symmetric(
-                              horizontal: 6, vertical: 2),
-                          decoration: BoxDecoration(
-                              color: cs.errorContainer,
-                              borderRadius: BorderRadius.circular(6)),
-                          child: Text(l10n.lended_overdue,
-                              style: TextStyle(
-                                  fontSize: 9,
-                                  fontWeight: FontWeight.w700,
-                                  color: cs.onErrorContainer)),
+                        StatusBadge(
+                          label: l10n.lended_overdue,
+                          color: cs.error,
                         ),
                       ],
                     ]),
@@ -217,24 +229,35 @@ class _PersonCard extends StatelessWidget {
                           ? l10n.lended_noActiveRecords
                           : l10n.lended_activeRecords(activeCount),
                       style: TextStyle(
-                          fontSize: 11,
-                          color: cs.onSurface.withValues(alpha: 0.5)),
+                        fontSize: 11,
+                        color: cs.onSurface.withValues(alpha: 0.5),
+                      ),
                     ),
-                  ])),
+                  ],
+                ),
+              ),
               Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
-                Text(fmt(balance.abs()),
-                    style: TextStyle(
-                        fontSize: 16,
-                        fontWeight: FontWeight.w800,
-                        color: balColor)),
-                Text(balLabel,
-                    style: TextStyle(
-                        fontSize: 10,
-                        fontWeight: FontWeight.w600,
-                        color: balColor)),
+                Text(
+                  fmt(balance.abs()),
+                  style: TextStyle(
+                      fontSize: 16,
+                      fontWeight: FontWeight.w800,
+                      color: balColor),
+                ),
+                Text(
+                  balLabel,
+                  style: TextStyle(
+                      fontSize: 10,
+                      fontWeight: FontWeight.w600,
+                      color: balColor),
+                ),
               ]),
               const SizedBox(width: 4),
-              Icon(Icons.chevron_right_rounded, color: cs.onSurface.withValues(alpha: 0.4)),
+              Icon(
+                  Directionality.of(context) == TextDirection.rtl
+                      ? Icons.chevron_left_rounded
+                      : Icons.chevron_right_rounded,
+                  color: cs.onSurface.withValues(alpha: 0.4)),
             ]),
           ),
         ),
@@ -243,7 +266,6 @@ class _PersonCard extends StatelessWidget {
   }
 }
 
-// ── Add/Edit person sheet ────────────────────────────────────────────────────
 class LendedPersonSheet extends StatefulWidget {
   final LendedPerson? existing;
   const LendedPersonSheet({super.key, this.existing});
@@ -308,72 +330,74 @@ class _LendedPersonSheetState extends State<LendedPersonSheet> {
       showHandle: true,
       title: isEdit ? l10n.lended_editPerson : l10n.lended_addPerson,
       children: [
-          TextField(
-            controller: _nameCtrl,
-            textInputAction: TextInputAction.next,
-           
-            autofocus: !isEdit,
-            decoration: InputDecoration(
-              labelText: l10n.lended_name,
-              prefixIcon: const Icon(Icons.person_outline_rounded),
-              errorText: _submitted && _nameCtrl.text.trim().isEmpty
-                  ? l10n.error_required
-                  : null,
-            ),
+        TextField(
+          controller: _nameCtrl,
+          textInputAction: TextInputAction.next,
+          autofocus: !isEdit,
+          decoration: InputDecoration(
+            labelText: l10n.lended_name,
+            prefixIcon: const Icon(Icons.person_outline_rounded),
+            errorText: _submitted && _nameCtrl.text.trim().isEmpty
+                ? l10n.error_required
+                : null,
           ),
-          const SizedBox(height: 14),
-          Text(l10n.lended_color,
-              style: Theme.of(context)
-                  .textTheme
-                  .labelMedium
-                  ?.copyWith(letterSpacing: 1)),
-          const SizedBox(height: 8),
-          Wrap(
-              spacing: 10,
-              runSpacing: 10,
-              children: kLendedPersonColors.map((col) {
-                final sel = _color == col;
-                return GestureDetector(
-                  onTap: () => setState(() => _color = col),
-                  child: AnimatedContainer(
-                    duration: const Duration(milliseconds: 100),
-                    width: 36,
-                    height: 36,
-                    decoration: BoxDecoration(
-                      color: Color(col),
-                      shape: BoxShape.circle,
-                      border: sel
-                          ? Border.all(color: cs.onSurface, width: 2.5)
-                          : null,
-                    ),
-                    child: sel
-                        ? const Icon(Icons.check, color: Colors.white, size: 18)
-                        : null,
-                  ),
-                );
-              }).toList()),
-          const SizedBox(height: 14),
-          TextField(
-              controller: _notesCtrl,
-              maxLines: 2,
-              textInputAction: TextInputAction.done,
-              onSubmitted: (_) => _submit(),
-              decoration: InputDecoration(
-                  labelText: l10n.lended_notesOptional,
-                  prefixIcon: const Icon(Icons.sticky_note_2_outlined))),
-          const SizedBox(height: 20),
-          FilledButton(
-            onPressed: () {
-              AppHaptics.tap(context, HapticStrength.light);
-              _submit();
-            },
-            style: FilledButton.styleFrom(
-                minimumSize: const Size.fromHeight(50),
-                shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(28))),
-            child:
-                Text(isEdit ? l10n.lended_saveChanges : l10n.lended_addPerson),
+        ),
+        const SizedBox(height: 14),
+        Text(
+          l10n.lended_color,
+          style: Theme.of(context)
+              .textTheme
+              .labelMedium
+              ?.copyWith(letterSpacing: 1),
+        ),
+        const SizedBox(height: 8),
+        Wrap(
+          spacing: 10,
+          runSpacing: 10,
+          children: kLendedPersonColors.map((col) {
+            final sel = _color == col;
+            final color = Color(col);
+            return GestureDetector(
+              onTap: () => setState(() => _color = col),
+              child: AnimatedContainer(
+                duration: const Duration(milliseconds: 100),
+                width: 36,
+                height: 36,
+                decoration: BoxDecoration(
+                  color: color,
+                  shape: BoxShape.circle,
+                  border:
+                      sel ? Border.all(color: cs.onSurface, width: 2.5) : null,
+                ),
+                child: sel
+                    ? Icon(Icons.check, color: onColorFor(color), size: 18)
+                    : null,
+              ),
+            );
+          }).toList(),
+        ),
+        const SizedBox(height: 14),
+        TextField(
+          controller: _notesCtrl,
+          maxLines: 2,
+          textInputAction: TextInputAction.done,
+          onSubmitted: (_) => _submit(),
+          decoration: InputDecoration(
+            labelText: l10n.lended_notesOptional,
+            prefixIcon: const Icon(Icons.sticky_note_2_outlined),
           ),
+        ),
+        const SizedBox(height: 20),
+        FilledButton(
+          onPressed: () {
+            AppHaptics.tap(context, HapticStrength.light);
+            _submit();
+          },
+          style: FilledButton.styleFrom(
+            minimumSize: const Size.fromHeight(48),
+          ),
+          child: Text(isEdit ? l10n.lended_saveChanges : l10n.lended_addPerson),
+        ),
       ],
     );
   }

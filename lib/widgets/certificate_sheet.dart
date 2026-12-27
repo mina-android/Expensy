@@ -34,6 +34,14 @@ class _CertificateSheetState extends State<CertificateSheet> {
   late bool _reminderEarlyEnabled;
   late String _notes;
 
+  static final DateTime _maxDate = DateTime(2100, 12, 31);
+
+  static DateTime _clampEndDate(DateTime candidate, DateTime start) {
+    if (candidate.isAfter(_maxDate)) return _maxDate;
+    if (candidate.isBefore(start)) return start;
+    return candidate;
+  }
+
   @override
   void initState() {
     super.initState();
@@ -43,15 +51,22 @@ class _CertificateSheetState extends State<CertificateSheet> {
 
     _name = ex?.name ?? '';
     _amount = ex?.amount ?? 0.0;
-    _currency = ex?.currency ?? app.settings.currency;
-    _startDate = ex?.startDate ?? DateTime.now();
-    _endDate = ex?.endDate ?? DateTime.now().add(const Duration(days: 365));
+    _accountId = ex?.accountId ??
+        (bankAccounts.isNotEmpty ? bankAccounts.first.id : null);
+    final selectedBank = _accountId != null
+        ? bankAccounts.where((a) => a.id == _accountId).firstOrNull
+        : null;
+    _currency = ex?.currency ?? selectedBank?.currency ?? app.settings.currency;
+    final now = DateTime.now();
+    _startDate = ex?.startDate ?? (now.isAfter(_maxDate) ? _maxDate : now);
+    _endDate = _clampEndDate(
+      ex?.endDate ?? _startDate.add(const Duration(days: 365)),
+      _startDate,
+    );
     _interestRate = ex?.interestRate ?? 15.0;
     _collectionType = ex?.collectionType ?? 'monthly';
     _collectionDay = ex?.collectionDay ?? _startDate.day;
     _customPayoutAmount = ex?.customPayoutAmount;
-    _accountId = ex?.accountId ??
-        (bankAccounts.isNotEmpty ? bankAccounts.first.id : null);
     _reminderEnabled = ex?.reminderEnabled ?? false;
     _reminderTime = ex?.reminderTime ?? '09:00';
     _reminderEarlyEnabled = ex?.reminderEarlyEnabled ?? false;
@@ -146,33 +161,9 @@ class _CertificateSheetState extends State<CertificateSheet> {
                   const SizedBox(width: 10),
                   Expanded(
                     flex: 2,
-                    child: GestureDetector(
-                      onTap: () async {
-                        final picked = await showCurrencyPicker(context,
-                            current: _currency);
-                        if (picked != null) setState(() => _currency = picked);
-                      },
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(
-                            horizontal: 12, vertical: 15),
-                        decoration: BoxDecoration(
-                          color: cs.surfaceContainerHigh,
-                          borderRadius: BorderRadius.circular(12),
-                          border: Border.all(
-                              color: cs.outlineVariant.withValues(alpha: 0.5)),
-                        ),
-                        child: Row(
-                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                          children: [
-                            Text(
-                              _currency,
-                              style: const TextStyle(
-                                  fontWeight: FontWeight.w700, fontSize: 13),
-                            ),
-                            const Icon(Icons.arrow_drop_down_rounded, size: 20),
-                          ],
-                        ),
-                      ),
+                    child: FintechCurrencyField(
+                      currencyCode: _currency,
+                      onChanged: (picked) => setState(() => _currency = picked),
                     ),
                   ),
                 ],
@@ -217,10 +208,28 @@ class _CertificateSheetState extends State<CertificateSheet> {
                         labelText: l10n.certificates_payoutOverride,
                         prefixText: '${currencyInfo(_currency).symbol} ',
                       ),
+                      validator: (val) {
+                        final trimmed = (val ?? '').trim();
+                        if (trimmed.isEmpty) return null;
+                        final parsed = double.tryParse(trimmed);
+                        if (parsed == null || parsed < 0) {
+                          return l10n.common_invalid;
+                        }
+                        return null;
+                      },
                       onChanged: (val) {
+                        final trimmed = val.trim();
                         setState(() {
-                          _customPayoutAmount = double.tryParse(val);
+                          _customPayoutAmount = trimmed.isEmpty
+                              ? null
+                              : double.tryParse(trimmed);
                         });
+                      },
+                      onSaved: (val) {
+                        final trimmed = (val ?? '').trim();
+                        _customPayoutAmount = trimmed.isEmpty
+                            ? null
+                            : double.tryParse(trimmed);
                       },
                     ),
                   ),
@@ -256,16 +265,6 @@ class _CertificateSheetState extends State<CertificateSheet> {
                       keyboardType: TextInputType.number,
                       decoration: InputDecoration(
                         labelText: l10n.certificates_dayRange,
-                        border: OutlineInputBorder(
-                            borderRadius: BorderRadius.circular(16)),
-                        enabledBorder: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(16),
-                          borderSide: BorderSide(
-                              color: Theme.of(context)
-                                  .colorScheme
-                                  .outlineVariant
-                                  .withValues(alpha: 0.6)),
-                        ),
                       ),
                       validator: (val) {
                         final parsed = int.tryParse(val ?? '');
@@ -315,7 +314,7 @@ class _CertificateSheetState extends State<CertificateSheet> {
                         }),
                         child: AnimatedContainer(
                           duration: const Duration(milliseconds: 140),
-                          margin: const EdgeInsets.only(right: 10),
+                          margin: const EdgeInsetsDirectional.only(end: 10),
                           padding: const EdgeInsets.symmetric(
                               horizontal: 14, vertical: 10),
                           decoration: BoxDecoration(
@@ -327,14 +326,14 @@ class _CertificateSheetState extends State<CertificateSheet> {
                             children: [
                               Icon(Icons.account_balance_outlined,
                                   size: 16,
-                                  color: sel ? Colors.white : cs.onSurface),
+                                  color: sel ? cs.onPrimary : cs.onSurface),
                               const SizedBox(width: 6),
                               Text(
                                 a.name,
                                 style: TextStyle(
                                   fontWeight: FontWeight.w600,
                                   fontSize: 13,
-                                  color: sel ? Colors.white : cs.onSurface,
+                                  color: sel ? cs.onPrimary : cs.onSurface,
                                 ),
                               ),
                             ],
@@ -359,8 +358,10 @@ class _CertificateSheetState extends State<CertificateSheet> {
                         setState(() {
                           _startDate = picked;
                           if (_endDate.isBefore(_startDate)) {
-                            _endDate =
-                                _startDate.add(const Duration(days: 365));
+                            _endDate = _clampEndDate(
+                              _startDate.add(const Duration(days: 365)),
+                              _startDate,
+                            );
                           }
                         });
                       },
@@ -372,9 +373,10 @@ class _CertificateSheetState extends State<CertificateSheet> {
                       label: l10n.certificates_endDate,
                       value: _endDate,
                       firstDate: _startDate,
+                      lastDate: _maxDate,
                       prefixIcon: Icons.event_available_rounded,
                       onDateSelected: (picked) {
-                        setState(() => _endDate = picked);
+                        setState(() => _endDate = _clampEndDate(picked, _startDate));
                       },
                     ),
                   ),
@@ -447,8 +449,9 @@ class _CertificateSheetState extends State<CertificateSheet> {
                   if (v) {
                     final granted =
                         await NotificationPermissions.ensure(context);
-                    if (!granted) return;
+                    if (!granted || !mounted) return;
                   }
+                  if (!mounted) return;
                   setState(() => _reminderEnabled = v);
                 },
                 expandedContent: Column(
@@ -468,7 +471,7 @@ class _CertificateSheetState extends State<CertificateSheet> {
                           context: context,
                           initialTime: initialTime,
                         );
-                        if (picked != null) {
+                        if (picked != null && mounted) {
                           final formatted =
                               '${picked.hour.toString().padLeft(2, '0')}:${picked.minute.toString().padLeft(2, '0')}';
                           setState(() => _reminderTime = formatted);
@@ -549,9 +552,7 @@ class _CertificateSheetState extends State<CertificateSheet> {
               // Save Button
               FilledButton(
                 style: FilledButton.styleFrom(
-                  padding: const EdgeInsets.symmetric(vertical: 14),
-                  shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(14)),
+                  minimumSize: const Size.fromHeight(48),
                 ),
                 onPressed: () async {
                   if (!_formKey.currentState!.validate()) return;
@@ -594,6 +595,7 @@ class _CertificateSheetState extends State<CertificateSheet> {
                       collectionType: _collectionType,
                       collectionDay: _collectionDay,
                       customPayoutAmount: _customPayoutAmount,
+                      clearCustomPayout: _customPayoutAmount == null,
                       accountId: _accountId!,
                       reminderEnabled: _reminderEnabled,
                       reminderTime: _reminderTime,

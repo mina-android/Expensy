@@ -26,7 +26,7 @@ class RecurringPaymentProcessor {
 
   /// Checks if a payment is due based on nextDate, endDate, and autoPayTime.
   static bool isPaymentDue(RecurringPayment r, DateTime now) {
-    if (!r.autoPayEnabled) return false;
+    if (!r.autoPayEnabled || r.isPaused) return false;
     if (r.isEnded || r.isInstallmentEnded) return false;
 
     final today = DateTime(now.year, now.month, now.day);
@@ -78,7 +78,7 @@ class RecurringPaymentProcessor {
     final catMap = {for (final c in categoriesList) c.id: c};
 
     for (var r in recurringList) {
-      if (!r.autoPayEnabled) continue;
+      if (!r.autoPayEnabled || r.isPaused) continue;
       if (r.isEnded || r.isInstallmentEnded) continue;
 
       int catchUpCycles = 0;
@@ -139,8 +139,9 @@ class RecurringPaymentProcessor {
           }
 
           final transferGroupId = _uuid.v4();
+          final debitId = _uuid.v4();
           final outTx = AppTransaction(
-            id: _uuid.v4(),
+            id: debitId,
             type: 'expense',
             amount: r.amount,
             description: '${r.name} (Transfer out)',
@@ -170,6 +171,8 @@ class RecurringPaymentProcessor {
             nextDate: r.calcNextDate(),
             paidPayments: r.paidPayments + 1,
           );
+          final isCompletedInstallment =
+              updatedR.isInstallment && updatedR.isInstallmentEnded;
 
           final historyEntry = RecurringHistoryEntry(
             id: _uuid.v4(),
@@ -178,8 +181,10 @@ class RecurringPaymentProcessor {
             date: occurrence,
             amount: r.amount,
             currency: fromCurrency,
+            transactionId: debitId,
           );
 
+          double? completedTotalPaid;
           final didPay = await db.transaction(() async {
             final alreadyPaid = await hasHistoryForDate(
               r.id,
@@ -187,14 +192,26 @@ class RecurringPaymentProcessor {
               action: 'paid',
             );
             if (alreadyPaid) return false;
+            if (isCompletedInstallment) {
+              final hist = await db.getRecurringHistory(r.id);
+              final priorPaid = hist
+                  .where((h) => h.action == 'paid')
+                  .fold<double>(0.0, (s, h) => s + h.amount);
+              completedTotalPaid = priorPaid + r.amount;
+            }
             await db.applyTransferWithBalances(
               outTx,
               inTx,
               -r.amount,
               creditAmount!,
             );
-            await db.insertRecurringHistory(historyEntry);
-            await db.updateRecurring(updatedR);
+            if (isCompletedInstallment) {
+              await db.deleteRecurring(r.id);
+              await db.deleteRecurringHistoryFor(r.id);
+            } else {
+              await db.insertRecurringHistory(historyEntry);
+              await db.updateRecurring(updatedR);
+            }
             return true;
           });
 
@@ -206,6 +223,21 @@ class RecurringPaymentProcessor {
           processedIds.add(r.id);
           r = updatedR;
           catchUpCycles++;
+
+          if (isCompletedInstallment) {
+            final catColor = catMap[r.categoryId]?.colorValue ?? 0xFF2E7D32;
+            final totalCount = r.totalPayments ?? r.paidPayments;
+            completedInstallments.add(CompletedInstallmentCelebration(
+              recurringId: r.id,
+              name: r.name,
+              totalPaid: completedTotalPaid ?? (r.paidPayments * r.amount),
+              totalPayments: totalCount,
+              currency: fromCurrency,
+              categoryColorValue: catColor,
+              completedAt: now,
+            ));
+            break;
+          }
 
           if (r.isEnded) break;
           continue;
@@ -255,9 +287,11 @@ class RecurringPaymentProcessor {
           date: occurrence,
           amount: r.amount,
           currency: resolvedCurrency,
+          transactionId: txId,
         );
 
         // Execute idempotency check and payment atomically inside a DB transaction
+        double? completedTotalPaid;
         final didPay = await db.transaction(() async {
           final alreadyPaid = await hasHistoryForDate(
             r.id,
@@ -266,6 +300,13 @@ class RecurringPaymentProcessor {
           );
           if (alreadyPaid) {
             return false;
+          }
+          if (isCompletedInstallment) {
+            final hist = await db.getRecurringHistory(r.id);
+            final priorPaid = hist
+                .where((h) => h.action == 'paid')
+                .fold<double>(0.0, (s, h) => s + h.amount);
+            completedTotalPaid = priorPaid + r.amount;
           }
           await db.applyTransactionWithBalance(tx, balanceDelta);
           if (isCompletedInstallment) {
@@ -293,7 +334,7 @@ class RecurringPaymentProcessor {
           completedInstallments.add(CompletedInstallmentCelebration(
             recurringId: r.id,
             name: r.name,
-            totalPaid: r.paidPayments * r.amount,
+            totalPaid: completedTotalPaid ?? (r.paidPayments * r.amount),
             totalPayments: totalCount,
             currency: resolvedCurrency,
             categoryColorValue: catColor,

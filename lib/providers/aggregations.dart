@@ -22,6 +22,77 @@ class PeriodTotals {
   static const zero = PeriodTotals(income: 0.0, expense: 0.0, net: 0.0, count: 0);
 }
 
+class AccountStats {
+  final double income;
+  final double expense;
+  final int txCount;
+
+  const AccountStats({
+    required this.income,
+    required this.expense,
+    required this.txCount,
+  });
+
+  static const zero = AccountStats(income: 0.0, expense: 0.0, txCount: 0);
+}
+
+class BudgetStats {
+  final double spent;
+  final double rollover;
+  final double effectiveAllowance;
+  final double progress;
+  final bool exceeded;
+  final BudgetPacingInfo pacing;
+
+  const BudgetStats({
+    required this.spent,
+    required this.rollover,
+    required this.effectiveAllowance,
+    required this.progress,
+    required this.exceeded,
+    required this.pacing,
+  });
+}
+
+class CalendarMonthData {
+  final int year;
+  final int month;
+  final Map<int, double> dayExpenses;
+  final Map<int, double> dayIncomes;
+  final double totalIncome;
+  final double totalExpense;
+
+  const CalendarMonthData({
+    required this.year,
+    required this.month,
+    required this.dayExpenses,
+    required this.dayIncomes,
+    required this.totalIncome,
+    required this.totalExpense,
+  });
+
+  int zeroSpendDays([DateTime? referenceDate]) {
+    final now = referenceDate ?? DateTime.now();
+    final totalDaysInMonth = DateTime(year, month + 1, 0).day;
+    final int maxDay;
+    if (year == now.year && month == now.month) {
+      maxDay = now.day.clamp(1, totalDaysInMonth);
+    } else if (DateTime(year, month, 1).isBefore(DateTime(now.year, now.month, 1))) {
+      maxDay = totalDaysInMonth;
+    } else {
+      return 0;
+    }
+
+    int zeroDays = 0;
+    for (int d = 1; d <= maxDay; d++) {
+      if ((dayExpenses[d] ?? 0.0) <= 0.001) {
+        zeroDays++;
+      }
+    }
+    return zeroDays;
+  }
+}
+
 class FinancialAggregations {
   /// Excludes transfers, debt settlements, and investments from standard income/expense cashflow.
   static bool isExcludedFromTotals(AppTransaction t) {

@@ -35,7 +35,6 @@ class _PresetSheetState extends State<PresetSheet> {
   final _titleCtrl = TextEditingController();
   final _amountCtrl = TextEditingController();
   final _toAmtCtrl = TextEditingController();
-  final _noteCtrl = TextEditingController();
 
   String _type = 'expense';
   String? _accountId;
@@ -43,8 +42,8 @@ class _PresetSheetState extends State<PresetSheet> {
   String? _categoryId;
   int _colorValue = 0xFF2196F3;
   bool _submitted = false;
-  bool _showAmountKeypad = false;
-  bool _showToAmountKeypad = false;
+  // Mutually exclusive active keypad: 'amount' | 'toAmount' | null
+  String? _activeKeypad;
 
   bool get isEdit => widget.existing != null;
 
@@ -57,7 +56,6 @@ class _PresetSheetState extends State<PresetSheet> {
       _titleCtrl.text = p.title;
       _amountCtrl.text = p.amount.toString();
       if (p.toAmount != null) _toAmtCtrl.text = p.toAmount.toString();
-      _noteCtrl.text = p.note;
       _type = p.type;
       _accountId = p.accountId;
       _toAccountId = p.toAccountId;
@@ -91,7 +89,6 @@ class _PresetSheetState extends State<PresetSheet> {
     _titleCtrl.dispose();
     _amountCtrl.dispose();
     _toAmtCtrl.dispose();
-    _noteCtrl.dispose();
     super.dispose();
   }
 
@@ -127,7 +124,7 @@ class _PresetSheetState extends State<PresetSheet> {
     setState(() {
       _type = newType;
       _accountId = nextAcc;
-      _showToAmountKeypad = false;
+      if (_activeKeypad == 'toAmount') _activeKeypad = null;
       _categoryId = cats.isNotEmpty ? cats.first.id : null;
       if (cats.isNotEmpty) _colorValue = cats.first.colorValue;
     });
@@ -141,7 +138,10 @@ class _PresetSheetState extends State<PresetSheet> {
         double.tryParse(_amountCtrl.text.trim());
 
     if (title.isEmpty || amount == null || amount <= 0) return;
-    if (_accountId == null) return;
+    if (_accountId == null) {
+      showAppSnackbar(context, l10n.add_transaction_account);
+      return;
+    }
 
     final app = context.read<AppProvider>();
     final acc = app.accountById(_accountId!);
@@ -162,13 +162,18 @@ class _PresetSheetState extends State<PresetSheet> {
       final toAcc = app.accountById(toAccId!);
       final isCrossCurrency =
           acc != null && toAcc != null && acc.currency != toAcc.currency;
-      final parsedTo = double.tryParse(_toAmtCtrl.text.trim());
+      final rawTo = _toAmtCtrl.text.trim();
+      final parsedTo =
+          ExpressionEvaluator.evaluate(rawTo) ?? double.tryParse(rawTo);
       if (isCrossCurrency && parsedTo != null && parsedTo > 0) {
         toAmt = parsedTo;
       }
       catId = 'sys_transfer';
     } else {
-      if (_categoryId == null) return;
+      if (_categoryId == null) {
+        showAppSnackbar(context, l10n.recurring_category);
+        return;
+      }
       catId = _categoryId!;
     }
 
@@ -184,7 +189,6 @@ class _PresetSheetState extends State<PresetSheet> {
         clearToAmount: toAmt == null,
         categoryId: catId,
         currency: currency,
-        note: _noteCtrl.text.trim(),
         colorValue: _colorValue,
       );
       await app.updatePreset(updated);
@@ -203,7 +207,7 @@ class _PresetSheetState extends State<PresetSheet> {
         toAmount: toAmt,
         categoryId: catId,
         currency: currency,
-        note: _noteCtrl.text.trim(),
+        note: '',
         colorValue: _colorValue,
       );
       await app.addPreset(preset);
@@ -216,6 +220,8 @@ class _PresetSheetState extends State<PresetSheet> {
 
   Future<void> _delete() async {
     if (!isEdit) return;
+    final ok = await showDeleteConfirm(context, widget.existing!.title);
+    if (!ok || !mounted) return;
     final l10n = AppLocalizations.of(context)!;
     final app = context.read<AppProvider>();
     await app.deletePreset(widget.existing!.id);
@@ -247,6 +253,7 @@ class _PresetSheetState extends State<PresetSheet> {
             ),
             if (isEdit)
               IconButton(
+                tooltip: l10n.shared_widgets_delete,
                 icon: Icon(Icons.delete_outline, color: cs.error),
                 onPressed: _delete,
               ),
@@ -282,7 +289,7 @@ class _PresetSheetState extends State<PresetSheet> {
               ),
               textCapitalization: TextCapitalization.sentences,
               onTap: () {
-                if (_showAmountKeypad) setState(() => _showAmountKeypad = false);
+                if (_activeKeypad != null) setState(() => _activeKeypad = null);
               },
             ),
             const SizedBox(height: 12),
@@ -290,30 +297,34 @@ class _PresetSheetState extends State<PresetSheet> {
             // Amount
             TextField(
               controller: _amountCtrl,
-              readOnly: true,
+              keyboardType: TextInputType.none,
               showCursor: true,
               onTap: () {
                 FocusScope.of(context).unfocus();
-                setState(() => _showAmountKeypad = true);
+                setState(() => _activeKeypad = 'amount');
               },
               decoration: InputDecoration(
                 labelText: l10n.presets_defaultAmount,
                 prefixIcon: const Icon(Icons.attach_money),
-                suffixIcon: _showAmountKeypad
+                suffixIcon: _activeKeypad == 'amount'
                     ? IconButton(
+                        tooltip: l10n.keypad_hideTooltip,
                         icon: const Icon(Icons.keyboard_hide_outlined),
                         onPressed: () =>
-                            setState(() => _showAmountKeypad = false),
+                            setState(() => _activeKeypad = null),
                       )
                     : null,
                 errorText: _submitted &&
-                        (double.tryParse(_amountCtrl.text) ?? 0) <= 0
+                        ((ExpressionEvaluator.evaluate(_amountCtrl.text.trim()) ??
+                                double.tryParse(_amountCtrl.text.trim()) ??
+                                0) <=
+                            0)
                     ? l10n.error_required
                     : null,
               ),
             ),
-            if (_showAmountKeypad &&
-                MediaQuery.of(context).viewInsets.bottom < 100) ...[
+            if (_activeKeypad == 'amount' &&
+                MediaQuery.viewInsetsOf(context).bottom < 100) ...[
               const SizedBox(height: 8),
               AppNumericKeypad(
                 compact: true,
@@ -370,30 +381,28 @@ class _PresetSheetState extends State<PresetSheet> {
                         const SizedBox(height: 14),
                         TextField(
                           controller: _toAmtCtrl,
-                          readOnly: true,
+                          keyboardType: TextInputType.none,
                           showCursor: true,
                           onTap: () {
                             FocusScope.of(context).unfocus();
-                            setState(() {
-                              _showAmountKeypad = false;
-                              _showToAmountKeypad = true;
-                            });
+                            setState(() => _activeKeypad = 'toAmount');
                           },
                           decoration: InputDecoration(
                             labelText:
                                 l10n.presets_targetAmountOptional(toAcc.currency),
                             prefixIcon: const Icon(Icons.currency_exchange),
-                            suffixIcon: _showToAmountKeypad
+                            suffixIcon: _activeKeypad == 'toAmount'
                                 ? IconButton(
+                                    tooltip: l10n.keypad_hideTooltip,
                                     icon: const Icon(Icons.keyboard_hide_outlined),
-                                    onPressed: () => setState(
-                                        () => _showToAmountKeypad = false),
+                                    onPressed: () =>
+                                        setState(() => _activeKeypad = null),
                                   )
                                 : null,
                           ),
                         ),
-                        if (_showToAmountKeypad &&
-                            MediaQuery.of(context).viewInsets.bottom < 100) ...[
+                        if (_activeKeypad == 'toAmount' &&
+                            MediaQuery.viewInsetsOf(context).bottom < 100) ...[
                           const SizedBox(height: 8),
                           AppNumericKeypad(
                             compact: true,
@@ -457,8 +466,7 @@ class _PresetSheetState extends State<PresetSheet> {
                 _submit();
               },
               style: FilledButton.styleFrom(
-                minimumSize: const Size.fromHeight(50),
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                minimumSize: const Size.fromHeight(48),
               ),
               child: Text(isEdit ? l10n.accounts_saveChanges : l10n.presets_createPreset),
             ),

@@ -1,6 +1,5 @@
 // lib/widgets/split_transaction_sheet.dart
 import 'package:material_ui/material_ui.dart';
-import 'package:intl/intl.dart';
 import '../l10n/app_localizations.dart';
 import '../models/models.dart';
 import '../providers/app_provider.dart';
@@ -49,6 +48,7 @@ class SplitTransactionSheet extends StatelessWidget {
         transaction.currency.isNotEmpty ? transaction.currency : accCurrency;
 
     final totalAmount = transaction.amount > 0 ? transaction.amount : 1.0;
+    final hideBalance = app.settings.hideBalance;
 
     return SheetShell(
       showHandle: true,
@@ -114,7 +114,7 @@ class SplitTransactionSheet extends StatelessWidget {
                       ),
                       const SizedBox(height: 4),
                       Text(
-                        '${acc?.name ?? ''}  ·  ${DateFormat('EEEE, d MMM yyyy').format(transaction.date)}',
+                        '${acc?.name ?? ''}  ·  ${formatAppDate(transaction.date)}',
                         style: TextStyle(
                             fontSize: 12,
                             color: cs.onSurface.withValues(alpha: 0.6)),
@@ -123,11 +123,13 @@ class SplitTransactionSheet extends StatelessWidget {
                   ),
                 ),
                 Text(
-                  '-${formatAmount(transaction.amount, displayCurrency)}',
-                  style: const TextStyle(
+                  hideBalance
+                      ? kMaskedBalance
+                      : '-${formatAmount(transaction.amount, displayCurrency)}',
+                  style: TextStyle(
                     fontSize: 16,
                     fontWeight: FontWeight.w800,
-                    color: kDangerColor,
+                    color: dangerColor(cs.brightness),
                   ),
                 ),
               ],
@@ -185,7 +187,11 @@ class SplitTransactionSheet extends StatelessWidget {
                         crossAxisAlignment: CrossAxisAlignment.end,
                         children: [
                           Text(
-                            formatAmount(split.amount, displayCurrency),
+                            formatAmountMasked(
+                              split.amount,
+                              displayCurrency,
+                              hideBalance,
+                            ),
                             style: const TextStyle(
                                 fontWeight: FontWeight.w700, fontSize: 14),
                           ),
@@ -217,22 +223,20 @@ class SplitTransactionSheet extends StatelessWidget {
           const SizedBox(height: 16),
 
           // Edit Transaction Button
-          FilledButton.tonalIcon(
-            onPressed: () {
-              Navigator.pop(context);
-              Navigator.push(
-                context,
-                ExpensySlideUpRoute(
-                  builder: (_) => AddTransactionScreen(existing: transaction),
-                ),
-              );
-            },
-            icon: const Icon(Icons.edit_outlined, size: 18),
-            label: Text(l10n.add_transaction_editTransaction),
-            style: FilledButton.styleFrom(
-              minimumSize: const Size.fromHeight(48),
-              shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(16)),
+          SizedBox(
+            width: double.infinity,
+            child: FilledButton.tonalIcon(
+              onPressed: () {
+                Navigator.pop(context);
+                Navigator.push(
+                  context,
+                  ExpensySlideUpRoute(
+                    builder: (_) => AddTransactionScreen(existing: transaction),
+                  ),
+                );
+              },
+              icon: const Icon(Icons.edit_outlined, size: 18),
+              label: Text(l10n.add_transaction_editTransaction),
             ),
           ),
         ],

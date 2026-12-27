@@ -20,6 +20,7 @@ void main() {
 
   tearDown(() async {
     await db.close();
+    AppDatabase.setInstanceForTesting(null);
   });
 
   group('v1.2.6 Backup & Migration Fixes', () {

@@ -2,11 +2,12 @@
 // All state mutations and queries route through AppProvider to preserve UI-DB decoupling.
 // Follows Material 3 and AMOLED surface conventions via popupSurfaceColor(cs) and semantic constants.
 // lib/screens/insights_screen.dart
+import 'dart:async';
 import 'package:material_ui/material_ui.dart';
 import '../l10n/app_localizations.dart';
 import 'package:provider/provider.dart';
 import 'package:fl_chart/fl_chart.dart';
-import 'package:intl/intl.dart';
+import 'package:intl/intl.dart' hide TextDirection;
 import '../providers/app_provider.dart';
 import '../models/models.dart';
 import '../theme/app_theme.dart';
@@ -28,6 +29,7 @@ class _ComputePayload {
   final Map<String, String> accountCurrencies;
   final DateTime now;
   final Map<String, String> parentByCatId;
+  final Set<String> excludedCategoryIds;
 
   _ComputePayload({
     required this.txs,
@@ -37,6 +39,7 @@ class _ComputePayload {
     required this.accountCurrencies,
     required this.now,
     required this.parentByCatId,
+    required this.excludedCategoryIds,
   });
 }
 
@@ -50,8 +53,11 @@ class _InsightsData {
   final double thisInc;
   final double pctChange;
   final double dailyAverage;
+  final double forecastExp;
+  final double forecastDailyAverage;
   final int daysElapsed;
   final Map<String, double> thisCatMap;
+  final Map<String, double> forecastCatMap;
   final Map<String, double> lastCatMap;
   final Map<String, Map<String, double>> thisSubcatMap;
   final List<MapEntry<String, double>> topCats;
@@ -63,19 +69,22 @@ class _InsightsData {
 
   _InsightsData({
     required this.thisMonth, required this.lastMonth, required this.thisExp, required this.lastExp,
-    required this.thisInc, required this.pctChange, required this.dailyAverage, required this.daysElapsed,
-    required this.thisCatMap, required this.lastCatMap, required this.thisSubcatMap, required this.topCats,
+    required this.thisInc, required this.pctChange, required this.dailyAverage,
+    required this.forecastExp, required this.forecastDailyAverage, required this.daysElapsed,
+    required this.thisCatMap, required this.forecastCatMap, required this.lastCatMap, required this.thisSubcatMap, required this.topCats,
     this.biggestTx, required this.biggestAmt,
     required this.months12, required this.expSpots, required this.incSpots,
   });
 }
 
 _InsightsData _computeInsights(_ComputePayload p) {
-  // Helper method `txsInMonth`: handles user action or computes derived UI state.
+  // Helper method `txsInMonth`: half-open [start, nextMonth) window.
   List<AppTransaction> txsInMonth(DateTime month) {
     final start = DateTime(month.year, month.month, 1);
-    final end   = DateTime(month.year, month.month + 1, 0, 23, 59, 59);
-    return p.txs.where((t) => !t.date.isBefore(start) && !t.date.isAfter(end)).toList();
+    final endExclusive = DateTime(month.year, month.month + 1, 1);
+    return p.txs
+        .where((t) => !t.date.isBefore(start) && t.date.isBefore(endExclusive))
+        .toList();
   }
   
   final er = ExchangeRateService();
@@ -153,6 +162,36 @@ _InsightsData _computeInsights(_ComputePayload p) {
   final thisCatMap = byCategory(thisMonth, 'expense');
   final lastCatMap = byCategory(lastMonth, 'expense');
   final thisSubcatMap = bySubcategory(thisMonth, 'expense');
+
+  // Separate spending-forecast aggregation excluding ignored categories & split legs.
+  // Full monthly totals (thisExp, lastExp, thisInc, thisCatMap, etc.) remain unfiltered.
+  double forecastExp = 0.0;
+  final forecastCatMap = <String, double>{};
+  for (final t in thisMonth.where((x) =>
+      x.type == 'expense' && !FinancialAggregations.isExcludedFromTotals(x))) {
+    final txSplits = p.splitsByTxId[t.id];
+    if (txSplits != null && txSplits.isNotEmpty) {
+      final acctCur = p.accountCurrencies[t.accountId];
+      final cur =
+          t.currency.isNotEmpty ? t.currency : (acctCur ?? p.mainCurrency);
+      for (final s in txSplits) {
+        if (p.excludedCategoryIds.contains(s.categoryId)) continue;
+        final rootId = p.parentByCatId[s.categoryId] ?? s.categoryId;
+        final sAmt = (cur == p.mainCurrency || p.rates.isEmpty)
+            ? s.amount
+            : (er.convert(s.amount, cur, p.mainCurrency, p.rates) ?? s.amount);
+        forecastExp += sAmt;
+        forecastCatMap[rootId] = (forecastCatMap[rootId] ?? 0) + sAmt;
+      }
+    } else {
+      if (p.excludedCategoryIds.contains(t.categoryId)) continue;
+      final rootId = p.parentByCatId[t.categoryId] ?? t.categoryId;
+      final amt = converted(t);
+      forecastExp += amt;
+      forecastCatMap[rootId] = (forecastCatMap[rootId] ?? 0) + amt;
+    }
+  }
+  final forecastDailyAverage = forecastExp / daysElapsed;
   
   final topCats = (thisCatMap.entries.toList()..sort((a, b) => b.value.compareTo(a.value))).take(3).toList();
   
@@ -174,8 +213,9 @@ _InsightsData _computeInsights(_ComputePayload p) {
 
   return _InsightsData(
     thisMonth: thisMonth, lastMonth: lastMonth, thisExp: thisExp, lastExp: lastExp,
-    thisInc: thisInc, pctChange: pctChange, dailyAverage: dailyAverage, daysElapsed: daysElapsed,
-    thisCatMap: thisCatMap, lastCatMap: lastCatMap, thisSubcatMap: thisSubcatMap, topCats: topCats, biggestTx: biggestTx, biggestAmt: biggestAmt,
+    thisInc: thisInc, pctChange: pctChange, dailyAverage: dailyAverage,
+    forecastExp: forecastExp, forecastDailyAverage: forecastDailyAverage, daysElapsed: daysElapsed,
+    thisCatMap: thisCatMap, forecastCatMap: forecastCatMap, lastCatMap: lastCatMap, thisSubcatMap: thisSubcatMap, topCats: topCats, biggestTx: biggestTx, biggestAmt: biggestAmt,
     months12: months12, expSpots: expSpots, incSpots: incSpots,
   );
 }
@@ -199,16 +239,31 @@ class _InsightsScreenState extends State<InsightsScreen> {
   Map<String, double>? _lastRates;
   String? _lastCurrency;
   List<AppCategory>? _lastCategories;
+  List<Account>? _lastAccounts;
   int _lastLoadTime = 0;
+  Timer? _throttleTimer;
   final Set<String> _expandedTopCats = {};
 
-  // Helper method `_loadData`: handles user action or computes derived UI state.
+  @override
+  void dispose() {
+    _throttleTimer?.cancel();
+    super.dispose();
+  }
+
+  // Helper method `_loadData`: updates cache signature only when computation actually runs.
   Future<void> _loadData() async {
     if (!mounted) return;
-    setState(() => _isLoading = true);
     final app = context.read<AppProvider>();
-    
-    final allTxs = app.transactions; 
+    _lastTxs = app.transactions;
+    _lastSplits = app.splits;
+    _lastRates = app.exchangeRates;
+    _lastCurrency = app.settings.currency;
+    _lastCategories = app.categories;
+    _lastAccounts = app.accounts;
+    _lastLoadTime = DateTime.now().millisecondsSinceEpoch;
+    setState(() => _isLoading = true);
+
+    final allTxs = app.transactions;
 
     final payload = _ComputePayload(
       txs: allTxs,
@@ -224,10 +279,11 @@ class _InsightsScreenState extends State<InsightsScreen> {
         for (var c in app.categories)
           if (c.isSubcategory) c.id: c.parentId!,
       },
+      excludedCategoryIds: app.excludedCategoryIds,
     );
 
     final data = await compute(_computeInsights, payload);
-    
+
     if (mounted) {
       setState(() {
         _data = data;
@@ -244,22 +300,25 @@ class _InsightsScreenState extends State<InsightsScreen> {
     final app = context.watch<AppProvider>();
     final cs  = Theme.of(context).colorScheme;
     final cur = app.settings.currency;
-    // Helper method `fmt`: handles user action or computes derived UI state.
-    String fmt(double v) => formatAmount(v, cur);
+    final hide = app.settings.hideBalance;
+    String fmt(double v) => formatAmountMasked(v, cur, hide);
 
-    // Trigger reload if transactions, splits, rates, currency, or categories changed
-    if (!identical(_lastTxs, app.transactions) ||
+    // Trigger reload if transactions, splits, rates, currency, categories, or accounts changed
+    final dirty = !identical(_lastTxs, app.transactions) ||
         !identical(_lastSplits, app.splits) ||
         !identical(_lastRates, app.exchangeRates) ||
         _lastCurrency != app.settings.currency ||
-        !identical(_lastCategories, app.categories)) {
-      _lastTxs = app.transactions;
-      _lastSplits = app.splits;
-      _lastRates = app.exchangeRates;
-      _lastCurrency = app.settings.currency;
-      _lastCategories = app.categories;
-      if (DateTime.now().millisecondsSinceEpoch - _lastLoadTime > 100) {
+        !identical(_lastCategories, app.categories) ||
+        !identical(_lastAccounts, app.accounts);
+    if (dirty) {
+      final elapsed = DateTime.now().millisecondsSinceEpoch - _lastLoadTime;
+      if (elapsed > 100) {
+        _throttleTimer?.cancel();
         Future.microtask(_loadData);
+      } else if (!(_throttleTimer?.isActive ?? false)) {
+        _throttleTimer = Timer(Duration(milliseconds: 110 - elapsed), () {
+          if (mounted) _loadData();
+        });
       }
     }
 
@@ -309,7 +368,8 @@ class _InsightsScreenState extends State<InsightsScreen> {
     final expSpots = data.expSpots;
 
     final daysInMonth = DateUtils.getDaysInMonth(now.year, now.month);
-    final projectedTotal = dailyAverage * daysInMonth;
+    final forecastDailyAverage = data.forecastDailyAverage;
+    final projectedTotal = forecastDailyAverage * daysInMonth;
     final remainingDays = daysInMonth - daysElapsed;
     // Normalize weekly budgets to monthly equivalent and include rollover (C4)
     final totalBudget = app.nonOverlappingBudgets.fold(0.0, (s, b) {
@@ -328,9 +388,10 @@ class _InsightsScreenState extends State<InsightsScreen> {
                 : cs.primary))
         : cs.primary;
 
-    final liveTotalAssets = app.totalWealthAssets;
-    final liveTotalLiabilities = app.totalWealthLiabilities;
-    final liveNetWorth = app.liveNetWorth;
+    final wealth = app.wealthSummary;
+    final liveTotalAssets = wealth.totalAssets;
+    final liveTotalLiabilities = wealth.totalLiabilities;
+    final liveNetWorth = wealth.netWorth;
 
     // Render Scaffold layout container.
     return Scaffold(
@@ -410,8 +471,13 @@ class _InsightsScreenState extends State<InsightsScreen> {
                           ],
                         ),
                       ),
-                      Icon(Icons.arrow_forward_ios_rounded,
-                          size: 16, color: cs.primary),
+                      Icon(
+                        Directionality.of(context) == TextDirection.rtl
+                            ? Icons.arrow_back_ios_rounded
+                            : Icons.arrow_forward_ios_rounded,
+                        size: 16,
+                        color: cs.primary,
+                      ),
                     ],
                   ),
                 ),
@@ -512,17 +578,19 @@ class _InsightsScreenState extends State<InsightsScreen> {
                   child: Icon(Icons.today_outlined, color: cs.primary, size: 22),
                 ),
                 const SizedBox(width: 14),
-                Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Text(fmt(dailyAverage),
-                      style: TextStyle(
-                          fontSize: 20,
-                          fontWeight: FontWeight.w800,
-                          color: cs.primary)),
-                  Text(l10n.insights_perDayBasedOn(daysElapsed.toString()),
-                      style: TextStyle(
-                          fontSize: 11,
-                          color: cs.onSurface.withValues(alpha: 0.5))),
-                ]),
+                Expanded(
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    Text(fmt(dailyAverage),
+                        style: TextStyle(
+                            fontSize: 20,
+                            fontWeight: FontWeight.w800,
+                            color: cs.primary)),
+                    Text(l10n.insights_perDayBasedOn(daysElapsed.toString()),
+                        style: TextStyle(
+                            fontSize: 11,
+                            color: cs.onSurface.withValues(alpha: 0.5))),
+                  ]),
+                ),
               ]),
             ),
           ),
@@ -686,31 +754,29 @@ class _InsightsScreenState extends State<InsightsScreen> {
                     children: [
                       SizedBox(
                         height: 200,
-                        child: PieChart(
-                          PieChartData(
-                            sectionsSpace: 2,
-                            centerSpaceRadius: 40,
-                            sections: topCats.asMap().entries.map((entry) {
-                              final i = entry.key;
-                              final e = entry.value;
-                              final color = topChartColors[i];
-                              return PieChartSectionData(
-                                value: e.value,
-                                title: thisExp > 0
-                                    ? '${(e.value / thisExp * 100).toStringAsFixed(0)}%'
-                                    : '0%',
-                                radius: 50,
-                                titleStyle: TextStyle(
-                                    fontSize: 12,
-                                    fontWeight: FontWeight.bold,
-                                    color: ThemeData.estimateBrightnessForColor(
-                                                color) ==
-                                            Brightness.dark
-                                        ? Colors.white
-                                        : Colors.black87),
-                                color: color,
-                              );
-                            }).toList(),
+                        child: RepaintBoundary(
+                          child: PieChart(
+                            PieChartData(
+                              sectionsSpace: 2,
+                              centerSpaceRadius: 40,
+                              sections: topCats.asMap().entries.map((entry) {
+                                final i = entry.key;
+                                final e = entry.value;
+                                final color = topChartColors[i];
+                                return PieChartSectionData(
+                                  value: e.value,
+                                  title: thisExp > 0
+                                      ? '${(e.value / thisExp * 100).toStringAsFixed(0)}%'
+                                      : '0%',
+                                  radius: 50,
+                                  titleStyle: TextStyle(
+                                      fontSize: 12,
+                                      fontWeight: FontWeight.bold,
+                                      color: onColorFor(color)),
+                                  color: color,
+                                );
+                              }).toList(),
+                            ),
                           ),
                         ),
                       ),
@@ -841,10 +907,18 @@ class _InsightsScreenState extends State<InsightsScreen> {
                                                         color: cs.onSurface
                                                             .withValues(
                                                                 alpha: 0.45))),
-                                                if (daysElapsed >= 3)
+                                                if (daysElapsed >= 3 &&
+                                                    (data.forecastCatMap[e.key] ??
+                                                            0) >
+                                                        0)
                                                   Builder(builder: (ctx) {
+                                                    final forecastVal =
+                                                        data.forecastCatMap[
+                                                                e.key] ??
+                                                            0.0;
                                                     final catDaily =
-                                                        e.value / daysElapsed;
+                                                        forecastVal /
+                                                            daysElapsed;
                                                     final catProj =
                                                         catDaily * daysInMonth;
                                                     final b = cat != null
@@ -904,8 +978,8 @@ class _InsightsScreenState extends State<InsightsScreen> {
                                 ),
                                 if (hasSubs && isExpanded)
                                   Padding(
-                                    padding: const EdgeInsets.only(
-                                        left: 46, top: 8),
+                                    padding: const EdgeInsetsDirectional.only(
+                                        start: 46, top: 8),
                                     child: Column(
                                       children: sortedSubs.map((sub) {
                                         final subCat =
@@ -1055,59 +1129,61 @@ class _InsightsScreenState extends State<InsightsScreen> {
               const SizedBox(height: 12),
               SizedBox(
                 height: 160,
-                child: LineChart(LineChartData(
-                  lineBarsData: [
-                    LineChartBarData(
-                      spots: incSpots,
-                      isCurved: true,
-                      color: kSuccessColor,
-                      barWidth: 2,
-                      dotData: const FlDotData(show: false),
-                      belowBarData: BarAreaData(
-                        show: true,
-                        color: kSuccessColor.withValues(alpha: 0.08),
+                child: RepaintBoundary(
+                  child: LineChart(LineChartData(
+                    lineBarsData: [
+                      LineChartBarData(
+                        spots: incSpots,
+                        isCurved: true,
+                        color: kSuccessColor,
+                        barWidth: 2,
+                        dotData: const FlDotData(show: false),
+                        belowBarData: BarAreaData(
+                          show: true,
+                          color: kSuccessColor.withValues(alpha: 0.08),
+                        ),
+                      ),
+                      LineChartBarData(
+                        spots: expSpots,
+                        isCurved: true,
+                        color: kDangerColor,
+                        barWidth: 2,
+                        dotData: const FlDotData(show: false),
+                        belowBarData: BarAreaData(
+                          show: true,
+                          color: kDangerColor.withValues(alpha: 0.08),
+                        ),
+                      ),
+                    ],
+                    gridData: const FlGridData(show: false),
+                    borderData: FlBorderData(show: false),
+                    titlesData: FlTitlesData(
+                      leftTitles: const AxisTitles(
+                          sideTitles: SideTitles(showTitles: false)),
+                      rightTitles: const AxisTitles(
+                          sideTitles: SideTitles(showTitles: false)),
+                      topTitles: const AxisTitles(
+                          sideTitles: SideTitles(showTitles: false)),
+                      bottomTitles: AxisTitles(
+                        sideTitles: SideTitles(
+                          showTitles: true,
+                          reservedSize: 22,
+                          interval: 2,
+                          getTitlesWidget: (val, _) {
+                            final idx = val.toInt();
+                            if (idx < 0 || idx >= months12.length) {
+                              return const SizedBox();
+                            }
+                            return Text(
+                              DateFormat('MMM').format(months12[idx]),
+                              style: const TextStyle(fontSize: 9),
+                            );
+                          },
+                        ),
                       ),
                     ),
-                    LineChartBarData(
-                      spots: expSpots,
-                      isCurved: true,
-                      color: kDangerColor,
-                      barWidth: 2,
-                      dotData: const FlDotData(show: false),
-                      belowBarData: BarAreaData(
-                        show: true,
-                        color: kDangerColor.withValues(alpha: 0.08),
-                      ),
-                    ),
-                  ],
-                  gridData: const FlGridData(show: false),
-                  borderData: FlBorderData(show: false),
-                  titlesData: FlTitlesData(
-                    leftTitles: const AxisTitles(
-                        sideTitles: SideTitles(showTitles: false)),
-                    rightTitles: const AxisTitles(
-                        sideTitles: SideTitles(showTitles: false)),
-                    topTitles: const AxisTitles(
-                        sideTitles: SideTitles(showTitles: false)),
-                    bottomTitles: AxisTitles(
-                      sideTitles: SideTitles(
-                        showTitles: true,
-                        reservedSize: 22,
-                        interval: 2,
-                        getTitlesWidget: (val, _) {
-                          final idx = val.toInt();
-                          if (idx < 0 || idx >= months12.length) {
-                            return const SizedBox();
-                          }
-                          return Text(
-                            DateFormat('MMM').format(months12[idx]),
-                            style: const TextStyle(fontSize: 9),
-                          );
-                        },
-                      ),
-                    ),
-                  ),
-                )),
+                  )),
+                ),
               ),
             ]),
           )),
@@ -1163,25 +1239,27 @@ class _InsightsScreenState extends State<InsightsScreen> {
 
                             return SizedBox(
                               height: 80,
-                              child: LineChart(LineChartData(
-                                lineBarsData: [
-                                  LineChartBarData(
-                                    spots: spots,
-                                    isCurved: true,
-                                    color: cs.primary,
-                                    barWidth: 2,
-                                    dotData: const FlDotData(show: false),
-                                    belowBarData: BarAreaData(
-                                      show: true,
-                                      color: cs.primary.withValues(alpha: 0.1),
+                              child: RepaintBoundary(
+                                child: LineChart(LineChartData(
+                                  lineBarsData: [
+                                    LineChartBarData(
+                                      spots: spots,
+                                      isCurved: true,
+                                      color: cs.primary,
+                                      barWidth: 2,
+                                      dotData: const FlDotData(show: false),
+                                      belowBarData: BarAreaData(
+                                        show: true,
+                                        color: cs.primary.withValues(alpha: 0.1),
+                                      ),
                                     ),
-                                  ),
-                                ],
-                                gridData: const FlGridData(show: false),
-                                borderData: FlBorderData(show: false),
-                                titlesData: const FlTitlesData(show: false),
-                                lineTouchData: const LineTouchData(enabled: false),
-                              )),
+                                  ],
+                                  gridData: const FlGridData(show: false),
+                                  borderData: FlBorderData(show: false),
+                                  titlesData: const FlTitlesData(show: false),
+                                  lineTouchData: const LineTouchData(enabled: false),
+                                )),
+                              ),
                             );
                           }),
                           const SizedBox(height: 12),
@@ -1464,18 +1542,7 @@ class _SectionLabel extends StatelessWidget {
   const _SectionLabel({required this.label});
   @override
   // Builds the widget subtree using theme-adaptive colors and localization.
-  Widget build(BuildContext context) => Padding(
-        padding: const EdgeInsets.only(bottom: 6),
-        child: Text(label.toUpperCase(),
-            style: TextStyle(
-                fontSize: 10,
-                fontWeight: FontWeight.w700,
-                letterSpacing: 1.2,
-                color: Theme.of(context)
-                    .colorScheme
-                    .onSurface
-                    .withValues(alpha: 0.45))),
-      );
+  Widget build(BuildContext context) => SectionHeader(title: label);
 }
 
 // ── class _MonthCol ──────────────────────────────────────────────────────────

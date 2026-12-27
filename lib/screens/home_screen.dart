@@ -6,7 +6,7 @@ import 'package:material_ui/material_ui.dart';
 import '../utils/snackbar.dart';
 import '../l10n/app_localizations.dart';
 import 'package:provider/provider.dart';
-import 'package:intl/intl.dart';
+import 'package:intl/intl.dart' hide TextDirection;
 import '../models/models.dart';
 import '../providers/app_provider.dart';
 import '../providers/aggregations.dart';
@@ -40,11 +40,13 @@ class _HomeScreenState extends State<HomeScreen> {
   List<AppTransaction>? _prevTransactions;
   Map<String, double>? _prevRates;
   List<TransactionSplit>? _prevSplits;
+  List<AppCategory>? _prevCategories;
   String? _prevCurrency;
   int _prevTxCount = -1;
   String? _prevFirstTxId;
   double _income = 0;
   double _expense = 0;
+  double _dailyExpense = 0;
   List<AppTransaction> _recent = [];
 
   // Helper method `_computeTransactions`: handles user action or computes derived UI state.
@@ -52,6 +54,7 @@ class _HomeScreenState extends State<HomeScreen> {
     if (identical(_prevTransactions, app.transactions) &&
         identical(_prevRates, app.exchangeRates) &&
         identical(_prevSplits, app.splits) &&
+        identical(_prevCategories, app.categories) &&
         _prevCurrency == app.settings.currency &&
         _prevTxCount == app.transactions.length &&
         _prevFirstTxId == app.transactions.firstOrNull?.id) {
@@ -60,22 +63,49 @@ class _HomeScreenState extends State<HomeScreen> {
     _prevTransactions = app.transactions;
     _prevRates = app.exchangeRates;
     _prevSplits = app.splits;
+    _prevCategories = app.categories;
     _prevCurrency = app.settings.currency;
     _prevTxCount = app.transactions.length;
     _prevFirstTxId = app.transactions.firstOrNull?.id;
     final txs = app.transactions;
     final now = DateTime.now();
     final mStart = DateTime(now.year, now.month, 1);
+    final mEnd = DateTime(now.year, now.month + 1, 1);
 
     final totals = FinancialAggregations.periodTotals(
       txs,
       start: mStart,
-      end: DateTime(now.year, now.month + 1, 1),
+      end: mEnd,
       resolveCurrency: app.txCurrency,
       convert: app.convertToMain,
     );
     _income = totals.income;
     _expense = totals.expense;
+
+    final excludedIds = app.excludedCategoryIds;
+    if (excludedIds.isEmpty) {
+      _dailyExpense = _expense;
+    } else {
+      double dailyExp = 0.0;
+      for (final t in txs) {
+        if (t.type != 'expense') continue;
+        if (FinancialAggregations.isExcludedFromTotals(t)) continue;
+        if (t.date.isBefore(mStart) || !t.date.isBefore(mEnd)) continue;
+        final cur = app.txCurrency(t);
+        if (app.isTransactionSplit(t.id)) {
+          final includedAmt = app
+              .getSplits(t.id)
+              .where((s) => !excludedIds.contains(s.categoryId))
+              .fold(0.0, (s, item) => s + item.amount);
+          if (includedAmt > 0) {
+            dailyExp += app.convertToMain(includedAmt, cur);
+          }
+        } else if (!excludedIds.contains(t.categoryId)) {
+          dailyExp += app.convertToMain(t.amount, cur);
+        }
+      }
+      _dailyExpense = dailyExp;
+    }
 
     _recent = txs.take(5).toList();
   }
@@ -105,7 +135,9 @@ class _HomeScreenState extends State<HomeScreen> {
     final l10n = AppLocalizations.of(context)!;
     final app = context.watch<AppProvider>();
     final cs = Theme.of(context).colorScheme;
-    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final brightness = Theme.of(context).brightness;
+    final isDark = brightness == Brightness.dark;
+    final isRtl = Directionality.of(context) == TextDirection.rtl;
 
     final hideBalance = app.settings.hideBalance;
     final currency = app.settings.currency;
@@ -114,19 +146,24 @@ class _HomeScreenState extends State<HomeScreen> {
     final homeAccounts = app.accounts.where((a) => !a.isCard).toList();
     final homeCards = app.accounts.where((a) => a.isCard).toList();
 
-    // Helper method `fmt`: handles user action or computes derived UI state.
-    String fmt(double v) => formatAmount(v, currency);
+    String fmt(double v) => formatAmountMasked(v, currency, hideBalance);
+    String fmtSigned(double v) =>
+        formatAmountMasked(v, currency, hideBalance, showSign: true);
 
     _computeTransactions(app);
 
     final now = DateTime.now();
     final daysInMonth = now.day;
-    final dailyAvg = daysInMonth > 0 ? _expense / daysInMonth : 0.0;
+    final dailyAvg = daysInMonth > 0 ? _dailyExpense / daysInMonth : 0.0;
     final overallPacing = app.overallMonthlyBudgetPacing(now);
     final net = _income - _expense;
     final savingsRate = _income > 0 ? (net / _income).clamp(0.0, 1.0) : 0.0;
 
-    final tabBlue = isDark ? const Color(0xFF64B5F6) : const Color(0xFF1972E8);
+    final tabBlue = tabAccentColor(0, brightness);
+    final success = successColor(brightness);
+    final danger = dangerColor(brightness);
+    final warning = warningColor(brightness);
+    final wrappedColor = wrappedAccentColor(brightness);
 
     // Render Scaffold layout container.
     return Scaffold(
@@ -135,103 +172,48 @@ class _HomeScreenState extends State<HomeScreen> {
         child: Column(
           children: [
             // ── Static Top App Bar / Greeting ──────────────────────────
-            Padding(
-              padding: const EdgeInsets.only(
-                top: 8,
-                left: 20,
-                right: 16,
-                bottom: 8,
-              ),
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.center,
-                children: [
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          _greetingText(userName, l10n),
-                          style: Theme.of(context)
-                              .textTheme
-                              .titleLarge
-                              ?.copyWith(
-                                fontWeight: FontWeight.w800,
-                                fontSize: 21,
-                                letterSpacing: -0.4,
-                              ),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                        const SizedBox(height: 3),
-                        Text(
-                          DateFormat.MMMMEEEEd(
-                                  Localizations.localeOf(context).toString())
-                              .format(now),
-                          style: TextStyle(
-                            fontSize: 12.5,
-                            fontWeight: FontWeight.w500,
-                            color: cs.onSurface.withValues(alpha: 0.55),
-                          ),
-                        ),
-                      ],
-                    ),
+            FintechHeader(
+              title: _greetingText(userName, l10n),
+              subtitle: DateFormat.MMMMEEEEd(
+                      Localizations.localeOf(context).toString())
+                  .format(now),
+              padding: const EdgeInsetsDirectional.fromSTEB(20, 8, 16, 8),
+              actions: [
+                if (now.day >= DateTime(now.year, now.month + 1, 0).day - 2) ...[
+                  FintechCircleButton(
+                    icon: Icons.auto_awesome_rounded,
+                    tooltip: l10n.wrapped_title,
+                    color: wrappedColor.withValues(alpha: isDark ? 0.24 : 0.14),
+                    iconColor: wrappedColor,
+                    onTap: () {
+                      AppHaptics.tap(context, HapticStrength.light);
+                      Navigator.push(
+                        context,
+                        ExpensyRoute(
+                            builder: (_) => const WrappedScreen()),
+                      );
+                    },
                   ),
-                  if (now.day >= DateTime(now.year, now.month + 1, 0).day - 2) ...[
-                    Tooltip(
-                      message: l10n.wrapped_title,
-                      child: Material(
-                        color: const Color(0xFF8E24AA)
-                            .withValues(alpha: isDark ? 0.24 : 0.14),
-                        borderRadius: BorderRadius.circular(14),
-                        child: InkWell(
-                          borderRadius: BorderRadius.circular(14),
-                          onTap: () {
-                            AppHaptics.tap(context, HapticStrength.light);
-                            Navigator.push(
-                              context,
-                              ExpensyRoute(
-                                  builder: (_) => const WrappedScreen()),
-                            );
-                          },
-                          child: Padding(
-                            padding: const EdgeInsets.all(10),
-                            child: Icon(
-                              Icons.auto_awesome_rounded,
-                              size: 20,
-                              color: isDark
-                                  ? const Color(0xFFCE93D8)
-                                  : const Color(0xFF8E24AA),
-                            ),
-                          ),
-                        ),
-                      ),
-                    ),
-                    const SizedBox(width: 8),
-                  ],
-                  // Eye Hide-Balance Action Button
-                  Material(
-                    color: cs.surfaceContainerHighest.withValues(alpha: 0.55),
-                    borderRadius: BorderRadius.circular(14),
-                    child: InkWell(
-                      borderRadius: BorderRadius.circular(14),
-                      onTap: () {
-                        AppHaptics.tap(context, HapticStrength.light);
-                        app.updateSetting('hideBalance', !hideBalance);
-                      },
-                      child: Padding(
-                        padding: const EdgeInsets.all(10),
-                        child: Icon(
-                          hideBalance
-                              ? Icons.visibility_off_outlined
-                              : Icons.visibility_outlined,
-                          size: 20,
-                          color: cs.onSurface,
-                        ),
-                      ),
-                    ),
-                  ),
+                  const SizedBox(width: 8),
                 ],
-              ),
+                // Eye Hide-Balance Action Button
+                FintechCircleButton(
+                  icon: hideBalance
+                      ? Icons.visibility_off_outlined
+                      : Icons.visibility_outlined,
+                  tooltip: hideBalance
+                      ? l10n.home_showBalancesTooltip
+                      : l10n.home_hideBalancesTooltip,
+                  onTap: () async {
+                    AppHaptics.tap(context, HapticStrength.light);
+                    if (hideBalance) {
+                      if (!await confirmRevealBalances(context, app)) return;
+                      if (!context.mounted) return;
+                    }
+                    app.updateSetting('hideBalance', !hideBalance);
+                  },
+                ),
+              ],
             ),
 
             // ── Static Elevated Hero Balance Card ──────────────────────
@@ -283,13 +265,17 @@ class _HomeScreenState extends State<HomeScreen> {
                     ],
                   ),
                   const SizedBox(height: 10),
-                  Text(
-                    hideBalance ? '• • • • • •' : fmt(totalBalance),
-                    style: TextStyle(
-                      color: cs.onSurface,
-                      fontSize: 34,
-                      fontWeight: FontWeight.w900,
-                      letterSpacing: -0.6,
+                  FittedBox(
+                    fit: BoxFit.scaleDown,
+                    alignment: AlignmentDirectional.centerStart,
+                    child: Text(
+                      fmt(totalBalance),
+                      style: TextStyle(
+                        color: cs.onSurface,
+                        fontSize: 34,
+                        fontWeight: FontWeight.w900,
+                        letterSpacing: -0.6,
+                      ),
                     ),
                   ),
                 ],
@@ -384,18 +370,16 @@ class _HomeScreenState extends State<HomeScreen> {
                           padding: const EdgeInsets.symmetric(
                               horizontal: 8, vertical: 3),
                           decoration: BoxDecoration(
-                            color: (net >= 0
-                                    ? kSuccessColor
-                                    : kDangerColor)
+                            color: (net >= 0 ? success : danger)
                                 .withValues(alpha: isDark ? 0.2 : 0.1),
                             borderRadius: BorderRadius.circular(6),
                           ),
                           child: Text(
-                            '${net >= 0 ? '+' : ''}${fmt(net)}',
+                            fmtSigned(net),
                             style: TextStyle(
                               fontSize: 11.5,
                               fontWeight: FontWeight.w800,
-                              color: net >= 0 ? kSuccessColor : kDangerColor,
+                              color: net >= 0 ? success : danger,
                             ),
                           ),
                         ),
@@ -412,14 +396,14 @@ class _HomeScreenState extends State<HomeScreen> {
                                 width: 34,
                                 height: 34,
                                 decoration: BoxDecoration(
-                                  color: kSuccessColor
+                                  color: success
                                       .withValues(alpha: isDark ? 0.25 : 0.12),
                                   shape: BoxShape.circle,
                                 ),
-                                child: const Icon(
+                                child: Icon(
                                   Icons.arrow_downward_rounded,
                                   size: 18,
-                                  color: kSuccessColor,
+                                  color: success,
                                 ),
                               ),
                               const SizedBox(width: 10),
@@ -465,14 +449,14 @@ class _HomeScreenState extends State<HomeScreen> {
                                 width: 34,
                                 height: 34,
                                 decoration: BoxDecoration(
-                                  color: kDangerColor
+                                  color: danger
                                       .withValues(alpha: isDark ? 0.25 : 0.12),
                                   shape: BoxShape.circle,
                                 ),
-                                child: const Icon(
+                                child: Icon(
                                   Icons.arrow_upward_rounded,
                                   size: 18,
-                                  color: kDangerColor,
+                                  color: danger,
                                 ),
                               ),
                               const SizedBox(width: 10),
@@ -513,10 +497,9 @@ class _HomeScreenState extends State<HomeScreen> {
                         child: LinearProgressIndicator(
                           value: (_expense / _income).clamp(0.0, 1.0),
                           minHeight: 5,
-                          backgroundColor: kSuccessColor
+                          backgroundColor: success
                               .withValues(alpha: isDark ? 0.3 : 0.15),
-                          valueColor: const AlwaysStoppedAnimation<Color>(
-                              kDangerColor),
+                          valueColor: AlwaysStoppedAnimation<Color>(danger),
                         ),
                       ),
                       const SizedBox(height: 6),
@@ -532,7 +515,9 @@ class _HomeScreenState extends State<HomeScreen> {
                             ),
                           ),
                           Text(
-                            DateFormat.MMMM().format(now),
+                            DateFormat.MMMM(
+                              Localizations.localeOf(context).toString(),
+                            ).format(now),
                             style: TextStyle(
                               fontSize: 10.5,
                               fontWeight: FontWeight.w600,
@@ -567,11 +552,10 @@ class _HomeScreenState extends State<HomeScreen> {
                     border: Border.all(
                       color: overallPacing != null
                           ? (overallPacing.isOnTrack
-                              ? kSuccessColor
-                                  .withValues(alpha: 0.35)
+                              ? success.withValues(alpha: 0.35)
                               : (overallPacing.isCaution
-                                  ? kWarningColor.withValues(alpha: 0.4)
-                                  : cs.error.withValues(alpha: 0.4)))
+                                  ? warning.withValues(alpha: 0.4)
+                                  : danger.withValues(alpha: 0.4)))
                           : cs.outlineVariant.withValues(alpha: 0.35),
                     ),
                   ),
@@ -600,18 +584,38 @@ class _HomeScreenState extends State<HomeScreen> {
                         fontSize: 16,
                       ),
                     ),
-                    GestureDetector(
+                    InkWell(
+                      borderRadius: BorderRadius.circular(8),
                       onTap: () {
                         AppHaptics.tap(context, HapticStrength.light);
                         app.accountsTabNotifier.value = 0; // Accounts tab
                         app.tabIndexNotifier.value = 3;
                       },
-                      child: Text(
-                        '${l10n.home_manage} →',
-                        style: TextStyle(
-                          fontSize: 12.5,
-                          fontWeight: FontWeight.w700,
-                          color: cs.primary,
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 6,
+                          vertical: 4,
+                        ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Text(
+                              l10n.home_manage,
+                              style: TextStyle(
+                                fontSize: 12.5,
+                                fontWeight: FontWeight.w700,
+                                color: cs.primary,
+                              ),
+                            ),
+                            const SizedBox(width: 2),
+                            Icon(
+                              isRtl
+                                  ? Icons.arrow_back_rounded
+                                  : Icons.arrow_forward_rounded,
+                              size: 14,
+                              color: cs.primary,
+                            ),
+                          ],
                         ),
                       ),
                     ),
@@ -621,14 +625,14 @@ class _HomeScreenState extends State<HomeScreen> {
             ),
             SliverToBoxAdapter(
               child: SizedBox(
-                height: 116,
+                height: 118,
                 child: ReorderableListView.builder(
                   scrollDirection: Axis.horizontal,
                   padding: const EdgeInsets.symmetric(horizontal: 16),
                   proxyDecorator: (child, index, animation) {
                     return Material(
                       color: Colors.transparent,
-                      borderRadius: BorderRadius.circular(18),
+                      borderRadius: BorderRadius.circular(20),
                       child: child,
                     );
                   },
@@ -662,12 +666,12 @@ class _HomeScreenState extends State<HomeScreen> {
                           AccountsScreen.openSheet(context, isCard: false);
                         },
                         child: Container(
-                          margin: const EdgeInsets.only(right: 10),
+                          margin: const EdgeInsetsDirectional.only(end: 10),
                           width: 120,
                           padding: const EdgeInsets.all(12),
                           decoration: BoxDecoration(
                             color: cs.surfaceContainerLow,
-                            borderRadius: BorderRadius.circular(18),
+                            borderRadius: BorderRadius.circular(20),
                             border: Border.all(
                               color: cs.outlineVariant.withValues(alpha: 0.4),
                               style: BorderStyle.solid,
@@ -689,6 +693,8 @@ class _HomeScreenState extends State<HomeScreen> {
                               const SizedBox(height: 8),
                               Text(
                                 l10n.home_addAccount,
+                                maxLines: 2,
+                                overflow: TextOverflow.ellipsis,
                                 textAlign: TextAlign.center,
                                 style: TextStyle(
                                   fontSize: 11.5,
@@ -704,6 +710,7 @@ class _HomeScreenState extends State<HomeScreen> {
 
                     final acc = homeAccounts[i];
                     final color = Color(acc.colorValue);
+                    final fg = onColorFor(color);
 
                     return GestureDetector(
                       key: ValueKey(acc.id),
@@ -716,9 +723,9 @@ class _HomeScreenState extends State<HomeScreen> {
                         );
                       },
                       child: Container(
-                        margin: const EdgeInsets.only(right: 10),
+                        margin: const EdgeInsetsDirectional.only(end: 10),
                         width: 172,
-                        padding: const EdgeInsets.all(14),
+                        padding: const EdgeInsets.all(13),
                         decoration: BoxDecoration(
                           gradient: LinearGradient(
                             colors: [
@@ -728,7 +735,7 @@ class _HomeScreenState extends State<HomeScreen> {
                             begin: Alignment.topLeft,
                             end: Alignment.bottomRight,
                           ),
-                          borderRadius: BorderRadius.circular(18),
+                          borderRadius: BorderRadius.circular(20),
                           boxShadow: [
                             BoxShadow(
                               color: color.withValues(alpha: 0.25),
@@ -768,43 +775,43 @@ class _HomeScreenState extends State<HomeScreen> {
                                       ? Icons.workspace_premium_rounded
                                       : Icons.account_balance_rounded,
                                   size: 15,
-                                  color: Colors.white.withValues(alpha: 0.8),
+                                  color: fg.withValues(alpha: 0.85),
                                 ),
                               ],
                             ),
                             // Middle: Account name
-                            Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                  acc.name,
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: const TextStyle(
-                                    color: Colors.white,
-                                    fontSize: 12.5,
-                                    fontWeight: FontWeight.w700,
-                                  ),
-                                ),
-                              ],
+                            Text(
+                              acc.name,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                color: fg,
+                                fontSize: 12.5,
+                                fontWeight: FontWeight.w700,
+                              ),
                             ),
                             // Bottom: Balance
                             Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
+                              mainAxisSize: MainAxisSize.min,
                               children: [
-                                Text(
-                                  hideBalance
-                                      ? '• • •'
-                                      : (acc.type == 'bank'
-                                          ? formatAmount(
-                                              app.getBankTotalBalance(acc.id),
-                                              acc.currency)
-                                          : formatAmount(
-                                              acc.balance, acc.currency)),
-                                  style: const TextStyle(
-                                    color: Colors.white,
-                                    fontSize: 14.5,
-                                    fontWeight: FontWeight.w900,
+                                FittedBox(
+                                  fit: BoxFit.scaleDown,
+                                  alignment: AlignmentDirectional.centerStart,
+                                  child: Text(
+                                    formatAmountMasked(
+                                      acc.type == 'bank'
+                                          ? app.getBankTotalBalance(acc.id)
+                                          : acc.balance,
+                                      acc.currency,
+                                      hideBalance,
+                                    ),
+                                    maxLines: 1,
+                                    style: TextStyle(
+                                      color: fg,
+                                      fontSize: 14.5,
+                                      fontWeight: FontWeight.w900,
+                                    ),
                                   ),
                                 ),
                                 if (!hideBalance &&
@@ -812,10 +819,14 @@ class _HomeScreenState extends State<HomeScreen> {
                                     acc.goldKarat != null &&
                                     acc.goldGrams != null)
                                   Text(
-                                    '${acc.goldKarat}k · ${acc.goldGrams!.toStringAsFixed(2)} g',
+                                    l10n.common_goldSpec(
+                                      acc.goldKarat!,
+                                      acc.goldGrams!.toStringAsFixed(2),
+                                    ),
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
                                     style: TextStyle(
-                                      color: Colors.white
-                                          .withValues(alpha: 0.75),
+                                      color: fg.withValues(alpha: 0.78),
                                       fontSize: 9.5,
                                       fontWeight: FontWeight.w600,
                                     ),
@@ -824,9 +835,10 @@ class _HomeScreenState extends State<HomeScreen> {
                                     app.canShowConverted(acc))
                                   Text(
                                     '≈ ${formatAmount(app.convertToMain(acc.type == 'bank' ? app.getBankTotalBalance(acc.id) : acc.balance, acc.currency), currency)}',
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
                                     style: TextStyle(
-                                      color: Colors.white
-                                          .withValues(alpha: 0.75),
+                                      color: fg.withValues(alpha: 0.78),
                                       fontSize: 9.5,
                                       fontWeight: FontWeight.w600,
                                     ),
@@ -858,18 +870,38 @@ class _HomeScreenState extends State<HomeScreen> {
                         fontSize: 16,
                       ),
                     ),
-                    GestureDetector(
+                    InkWell(
+                      borderRadius: BorderRadius.circular(8),
                       onTap: () {
                         AppHaptics.tap(context, HapticStrength.light);
                         app.accountsTabNotifier.value = 1; // Cards tab
                         app.tabIndexNotifier.value = 3;
                       },
-                      child: Text(
-                        '${l10n.home_manage} →',
-                        style: TextStyle(
-                          fontSize: 12.5,
-                          fontWeight: FontWeight.w700,
-                          color: cs.primary,
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 6,
+                          vertical: 4,
+                        ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Text(
+                              l10n.home_manage,
+                              style: TextStyle(
+                                fontSize: 12.5,
+                                fontWeight: FontWeight.w700,
+                                color: cs.primary,
+                              ),
+                            ),
+                            const SizedBox(width: 2),
+                            Icon(
+                              isRtl
+                                  ? Icons.arrow_back_rounded
+                                  : Icons.arrow_forward_rounded,
+                              size: 14,
+                              color: cs.primary,
+                            ),
+                          ],
                         ),
                       ),
                     ),
@@ -886,7 +918,7 @@ class _HomeScreenState extends State<HomeScreen> {
                   proxyDecorator: (child, index, animation) {
                     return Material(
                       color: Colors.transparent,
-                      borderRadius: BorderRadius.circular(18),
+                      borderRadius: BorderRadius.circular(20),
                       child: child,
                     );
                   },
@@ -920,12 +952,12 @@ class _HomeScreenState extends State<HomeScreen> {
                           AccountsScreen.openSheet(context, isCard: true);
                         },
                         child: Container(
-                          margin: const EdgeInsets.only(right: 10),
+                          margin: const EdgeInsetsDirectional.only(end: 10),
                           width: 120,
                           padding: const EdgeInsets.all(12),
                           decoration: BoxDecoration(
                             color: cs.surfaceContainerLow,
-                            borderRadius: BorderRadius.circular(18),
+                            borderRadius: BorderRadius.circular(20),
                             border: Border.all(
                               color: cs.outlineVariant.withValues(alpha: 0.4),
                               style: BorderStyle.solid,
@@ -947,6 +979,8 @@ class _HomeScreenState extends State<HomeScreen> {
                               const SizedBox(height: 8),
                               Text(
                                 l10n.home_addCard,
+                                maxLines: 2,
+                                overflow: TextOverflow.ellipsis,
                                 textAlign: TextAlign.center,
                                 style: TextStyle(
                                   fontSize: 11.5,
@@ -962,6 +996,7 @@ class _HomeScreenState extends State<HomeScreen> {
 
                     final acc = homeCards[i];
                     final color = Color(acc.colorValue);
+                    final fg = onColorFor(color);
 
                     return GestureDetector(
                       key: ValueKey('card_${acc.id}'),
@@ -974,9 +1009,9 @@ class _HomeScreenState extends State<HomeScreen> {
                         );
                       },
                       child: Container(
-                        margin: const EdgeInsets.only(right: 10),
+                        margin: const EdgeInsetsDirectional.only(end: 10),
                         width: 172,
-                        padding: const EdgeInsets.all(14),
+                        padding: const EdgeInsets.all(13),
                         decoration: BoxDecoration(
                           gradient: LinearGradient(
                             colors: [
@@ -986,7 +1021,7 @@ class _HomeScreenState extends State<HomeScreen> {
                             begin: Alignment.topLeft,
                             end: Alignment.bottomRight,
                           ),
-                          borderRadius: BorderRadius.circular(18),
+                          borderRadius: BorderRadius.circular(20),
                           boxShadow: [
                             BoxShadow(
                               color: color.withValues(alpha: 0.25),
@@ -1024,20 +1059,21 @@ class _HomeScreenState extends State<HomeScreen> {
                                 Icon(
                                   Icons.contactless_rounded,
                                   size: 15,
-                                  color: Colors.white.withValues(alpha: 0.8),
+                                  color: fg.withValues(alpha: 0.85),
                                 ),
                               ],
                             ),
                             // Middle: Card name & Card number last 4
                             Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
+                              mainAxisSize: MainAxisSize.min,
                               children: [
                                 Text(
                                   acc.name,
                                   maxLines: 1,
                                   overflow: TextOverflow.ellipsis,
-                                  style: const TextStyle(
-                                    color: Colors.white,
+                                  style: TextStyle(
+                                    color: fg,
                                     fontSize: 12.5,
                                     fontWeight: FontWeight.w700,
                                   ),
@@ -1046,9 +1082,10 @@ class _HomeScreenState extends State<HomeScreen> {
                                     acc.cardNumberLast4!.isNotEmpty)
                                   Text(
                                     '•••• ${acc.cardNumberLast4}',
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
                                     style: TextStyle(
-                                      color: Colors.white
-                                          .withValues(alpha: 0.7),
+                                      color: fg.withValues(alpha: 0.75),
                                       fontSize: 10,
                                       letterSpacing: 1.0,
                                       fontWeight: FontWeight.w600,
@@ -1059,28 +1096,32 @@ class _HomeScreenState extends State<HomeScreen> {
                             // Bottom: Balance
                             Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
+                              mainAxisSize: MainAxisSize.min,
                               children: [
-                                Text(
-                                  hideBalance
-                                      ? '• • •'
-                                      : formatAmount(
-                                          app.getEffectiveBalance(acc),
-                                          acc.currency),
-                                  style: const TextStyle(
-                                    color: Colors.white,
-                                    fontSize: 14.5,
-                                    fontWeight: FontWeight.w900,
+                                FittedBox(
+                                  fit: BoxFit.scaleDown,
+                                  alignment: AlignmentDirectional.centerStart,
+                                  child: Text(
+                                    formatAmountMasked(
+                                      app.getEffectiveBalance(acc),
+                                      acc.currency,
+                                      hideBalance,
+                                    ),
+                                    maxLines: 1,
+                                    style: TextStyle(
+                                      color: fg,
+                                      fontSize: 14.5,
+                                      fontWeight: FontWeight.w900,
+                                    ),
                                   ),
                                 ),
                                 if (acc.isCredit && (acc.creditLimit ?? 0) > 0)
                                   Text(
-                                    hideBalance
-                                        ? '${l10n.creditCard_availableCredit}: • • •'
-                                        : '${l10n.creditCard_availableCredit}: ${formatAmount(app.getCreditCardStatement(acc).availableCredit, acc.currency)}',
+                                    '${l10n.creditCard_availableCredit}: ${formatAmountMasked(app.getCreditCardStatement(acc).availableCredit, acc.currency, hideBalance)}',
                                     maxLines: 1,
                                     overflow: TextOverflow.ellipsis,
                                     style: TextStyle(
-                                      color: Colors.white.withValues(alpha: 0.8),
+                                      color: fg.withValues(alpha: 0.8),
                                       fontSize: 9.5,
                                       fontWeight: FontWeight.w600,
                                     ),
@@ -1089,9 +1130,10 @@ class _HomeScreenState extends State<HomeScreen> {
                                     app.canShowConverted(acc))
                                   Text(
                                     '≈ ${formatAmount(app.convertToMain(app.getEffectiveBalance(acc), acc.currency), currency)}',
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
                                     style: TextStyle(
-                                      color: Colors.white
-                                          .withValues(alpha: 0.75),
+                                      color: fg.withValues(alpha: 0.78),
                                       fontSize: 9.5,
                                       fontWeight: FontWeight.w600,
                                     ),
@@ -1145,17 +1187,37 @@ class _HomeScreenState extends State<HomeScreen> {
                               fontSize: 15.5,
                             ),
                           ),
-                          GestureDetector(
+                          InkWell(
+                            borderRadius: BorderRadius.circular(8),
                             onTap: () {
                               AppHaptics.tap(context, HapticStrength.light);
                               app.tabIndexNotifier.value = 1; // Transactions tab
                             },
-                            child: Text(
-                              '${l10n.home_seeAll} →',
-                              style: TextStyle(
-                                fontSize: 12.5,
-                                fontWeight: FontWeight.w700,
-                                color: cs.primary,
+                            child: Padding(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 6,
+                                vertical: 4,
+                              ),
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Text(
+                                    l10n.home_seeAll,
+                                    style: TextStyle(
+                                      fontSize: 12.5,
+                                      fontWeight: FontWeight.w700,
+                                      color: cs.primary,
+                                    ),
+                                  ),
+                                  const SizedBox(width: 2),
+                                  Icon(
+                                    isRtl
+                                        ? Icons.arrow_back_rounded
+                                        : Icons.arrow_forward_rounded,
+                                    size: 14,
+                                    color: cs.primary,
+                                  ),
+                                ],
                               ),
                             ),
                           ),
@@ -1194,10 +1256,10 @@ class _HomeScreenState extends State<HomeScreen> {
                                   : DismissDirection.startToEnd,
                               background: Container(
                                 color: cs.error,
-                                alignment: Alignment.centerLeft,
-                                padding: const EdgeInsets.only(left: 20),
-                                child: const Icon(Icons.delete_outline,
-                                    color: Colors.white),
+                                alignment: AlignmentDirectional.centerStart,
+                                padding: const EdgeInsetsDirectional.only(start: 20),
+                                child: Icon(Icons.delete_outline,
+                                    color: cs.onError),
                               ),
                               onDismissed: (_) async {
                                 AppHaptics.tap(context, HapticStrength.medium);
@@ -1259,6 +1321,8 @@ class _HomeScreenState extends State<HomeScreen> {
                                           t.categoryId,
                                           l10n: l10n,
                                         ),
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
                                   style: const TextStyle(
                                     fontWeight: FontWeight.w700,
                                     fontSize: 13.5,
@@ -1267,12 +1331,16 @@ class _HomeScreenState extends State<HomeScreen> {
                                 subtitle: isSplit
                                     ? Row(
                                         children: [
-                                          Text(
-                                            '${DateFormat('d MMM').format(t.date)} · ${acc?.name ?? ''}  ',
-                                            style: TextStyle(
-                                              fontSize: 11,
-                                              color: cs.onSurface
-                                                  .withValues(alpha: 0.5),
+                                          Flexible(
+                                            child: Text(
+                                              '${formatAppDate(t.date)} · ${acc?.name ?? ''}  ',
+                                              maxLines: 1,
+                                              overflow: TextOverflow.ellipsis,
+                                              style: TextStyle(
+                                                fontSize: 11,
+                                                color: cs.onSurface
+                                                    .withValues(alpha: 0.5),
+                                              ),
                                             ),
                                           ),
                                           Container(
@@ -1296,7 +1364,9 @@ class _HomeScreenState extends State<HomeScreen> {
                                         ],
                                       )
                                     : Text(
-                                        '${DateFormat('d MMM').format(t.date)} · ${acc?.name ?? ''}',
+                                        '${formatAppDate(t.date)} · ${acc?.name ?? ''}',
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
                                         style: TextStyle(
                                           fontSize: 11,
                                           color: cs.onSurface
@@ -1304,15 +1374,15 @@ class _HomeScreenState extends State<HomeScreen> {
                                         ),
                                       ),
                                 trailing: Text(
-                                  '${t.isTransfer ? '↔ ' : (isInc ? '+' : '-')}${formatAmount(t.amount, app.txCurrency(t))}',
+                                  hideBalance
+                                      ? kMaskedBalance
+                                      : '${t.isTransfer ? '↔ ' : (isInc ? '+' : '-')}${formatAmount(t.amount, app.txCurrency(t))}',
                                   style: TextStyle(
                                     fontSize: 14,
                                     fontWeight: FontWeight.w800,
                                     color: t.isTransfer
                                         ? cs.primary
-                                        : (isInc
-                                            ? kSuccessColor
-                                            : kDangerColor),
+                                        : (isInc ? success : danger),
                                   ),
                                 ),
                               ),
@@ -1335,8 +1405,8 @@ class _HomeScreenState extends State<HomeScreen> {
             ),
           ),
 
-          const SliverToBoxAdapter(
-            child: SizedBox(height: 150),
+          SliverToBoxAdapter(
+            child: SizedBox(height: NavMetrics.scrollBottomPadding(context)),
           ),
         ],
       ),
@@ -1381,10 +1451,13 @@ class _HomeScreenState extends State<HomeScreen> {
     BudgetPacingInfo pacing,
     ColorScheme cs,
     AppLocalizations l10n,
-    // Helper method `Function`: handles user action or computes derived UI state.
     String Function(double) fmt,
   ) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final brightness = Theme.of(context).brightness;
+    final isDark = brightness == Brightness.dark;
+    final success = successColor(brightness);
+    final warning = warningColor(brightness);
+    final danger = dangerColor(brightness);
 
     final IconData icon;
     final Color iconColor;
@@ -1396,37 +1469,35 @@ class _HomeScreenState extends State<HomeScreen> {
     switch (pacing.status) {
       case BudgetPacingStatus.onTrack:
         icon = Icons.speed_rounded;
-        iconColor = kSuccessColor;
+        iconColor = success;
         badgeLabel = l10n.pacing_onTrack;
-        badgeBg = kSuccessColor
-            .withValues(alpha: isDark ? 0.25 : 0.12);
-        badgeFg = kSuccessColor;
-        valueColor = kSuccessColor;
+        badgeBg = success.withValues(alpha: isDark ? 0.25 : 0.12);
+        badgeFg = success;
+        valueColor = success;
         break;
       case BudgetPacingStatus.caution:
         icon = Icons.speed_rounded;
-        iconColor = kWarningColor;
+        iconColor = warning;
         badgeLabel = l10n.pacing_fast;
-        badgeBg = kWarningColor.withValues(alpha: isDark ? 0.25 : 0.12);
-        badgeFg = kWarningColor;
-        valueColor = kWarningColor;
+        badgeBg = warning.withValues(alpha: isDark ? 0.25 : 0.12);
+        badgeFg = warning;
+        valueColor = warning;
         break;
       case BudgetPacingStatus.overPaced:
         icon = Icons.warning_amber_rounded;
-        iconColor = kDangerColor;
+        iconColor = danger;
         badgeLabel = l10n.pacing_alert;
-        badgeBg = kDangerColor
-            .withValues(alpha: isDark ? 0.25 : 0.12);
-        badgeFg = kDangerColor;
-        valueColor = kDangerColor;
+        badgeBg = danger.withValues(alpha: isDark ? 0.25 : 0.12);
+        badgeFg = danger;
+        valueColor = danger;
         break;
       case BudgetPacingStatus.exceeded:
         icon = Icons.error_outline_rounded;
-        iconColor = cs.error;
+        iconColor = danger;
         badgeLabel = l10n.budget_overLimit;
         badgeBg = cs.errorContainer.withValues(alpha: isDark ? 0.3 : 0.4);
-        badgeFg = cs.error;
-        valueColor = cs.error;
+        badgeFg = danger;
+        valueColor = danger;
         break;
     }
 
@@ -1504,8 +1575,8 @@ class _HomeScreenState extends State<HomeScreen> {
       children: [
         Row(
           children: [
-            const Icon(Icons.local_fire_department_rounded,
-                size: 16, color: kWarningColor),
+            Icon(Icons.local_fire_department_rounded,
+                size: 16, color: warningColor(Theme.of(context).brightness)),
             const SizedBox(width: 6),
             Column(
               crossAxisAlignment: CrossAxisAlignment.start,

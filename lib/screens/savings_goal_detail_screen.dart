@@ -13,7 +13,6 @@ import '../widgets/savings_goal_sheet.dart';
 import '../widgets/app_numeric_keypad.dart';
 import '../utils/haptics.dart';
 import '../utils/snackbar.dart';
-import 'package:intl/intl.dart';
 
 // ── class SavingsGoalDetailScreen ──────────────────────────────────────────────────────────
 // Encapsulates UI state and rendering logic for SavingsGoalDetailScreen.
@@ -38,8 +37,11 @@ class SavingsGoalDetailScreen extends StatelessWidget {
 
     final progress = app.goalProgress(currentGoal);
     final color = Color(currentGoal.colorValue);
-
-    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final hide = app.settings.hideBalance;
+    final brightness = Theme.of(context).brightness;
+    final isDark = brightness == Brightness.dark;
+    final success = successColor(brightness);
+    final danger = dangerColor(brightness);
 
     // Render Scaffold layout container.
     return Scaffold(
@@ -48,6 +50,7 @@ class SavingsGoalDetailScreen extends StatelessWidget {
             style: const TextStyle(fontWeight: FontWeight.w800)),
         actions: [
           IconButton(
+            tooltip: l10n.savings_editGoal,
             icon: const Icon(Icons.edit_outlined),
             onPressed: () {
               AppHaptics.tap(context);
@@ -70,7 +73,7 @@ class SavingsGoalDetailScreen extends StatelessWidget {
                 color: cs.surfaceContainer.withValues(alpha: isDark ? 0.45 : 0.65),
                 borderRadius: BorderRadius.circular(24),
                 border: Border.all(
-                  color: isDark ? Colors.white.withValues(alpha: 0.08) : Colors.black.withValues(alpha: 0.05),
+                  color: hairlineBorderColor(cs),
                 ),
               ),
               child: Column(
@@ -78,39 +81,54 @@ class SavingsGoalDetailScreen extends StatelessWidget {
                   Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
-                      Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(l10n.savings_savedSoFar,
-                              style: TextStyle(
-                                  fontSize: 12,
-                                  fontWeight: FontWeight.w700,
-                                  color: cs.onSurface.withValues(alpha: 0.6))),
-                          const SizedBox(height: 4),
-                          Text(
-                              formatAmount(currentGoal.currentAmount,
-                                  currentGoal.currency),
-                              style: TextStyle(
-                                  fontSize: 28,
-                                  fontWeight: FontWeight.w900,
-                                  color: color)),
-                        ],
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(l10n.savings_savedSoFar,
+                                style: TextStyle(
+                                    fontSize: 12,
+                                    fontWeight: FontWeight.w700,
+                                    color: cs.onSurface.withValues(alpha: 0.6))),
+                            const SizedBox(height: 4),
+                            FittedBox(
+                              fit: BoxFit.scaleDown,
+                              alignment: AlignmentDirectional.centerStart,
+                              child: Text(
+                                  formatAmountMasked(currentGoal.currentAmount,
+                                      currentGoal.currency, hide),
+                                  style: TextStyle(
+                                      fontSize: 28,
+                                      fontWeight: FontWeight.w900,
+                                      color: color)),
+                            ),
+                          ],
+                        ),
                       ),
-                      Column(
-                        crossAxisAlignment: CrossAxisAlignment.end,
-                        children: [
-                          Text(l10n.savings_target,
-                              style: TextStyle(
-                                  fontSize: 12,
-                                  fontWeight: FontWeight.w700,
-                                  color: cs.onSurface.withValues(alpha: 0.6))),
-                          const SizedBox(height: 4),
-                          Text(
-                              formatAmount(
-                                  currentGoal.targetAmount, currentGoal.currency),
-                              style: const TextStyle(
-                                  fontSize: 20, fontWeight: FontWeight.w800)),
-                        ],
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.end,
+                          children: [
+                            Text(l10n.savings_target,
+                                style: TextStyle(
+                                    fontSize: 12,
+                                    fontWeight: FontWeight.w700,
+                                    color: cs.onSurface.withValues(alpha: 0.6))),
+                            const SizedBox(height: 4),
+                            FittedBox(
+                              fit: BoxFit.scaleDown,
+                              alignment: AlignmentDirectional.centerEnd,
+                              child: Text(
+                                  formatAmountMasked(
+                                      currentGoal.targetAmount,
+                                      currentGoal.currency,
+                                      hide),
+                                  style: const TextStyle(
+                                      fontSize: 20, fontWeight: FontWeight.w800)),
+                            ),
+                          ],
+                        ),
                       ),
                     ],
                   ),
@@ -121,7 +139,7 @@ class SavingsGoalDetailScreen extends StatelessWidget {
                       value: progress,
                       minHeight: 10,
                       color: currentGoal.isCompleted
-                          ? kSuccessColor
+                          ? success
                           : color,
                       backgroundColor: color.withValues(alpha: 0.15),
                     ),
@@ -136,13 +154,17 @@ class SavingsGoalDetailScreen extends StatelessWidget {
                               fontWeight: FontWeight.w800,
                               color: color)),
                       if (currentGoal.targetDate != null)
-                        Text(
-                            l10n.savings_targetDate(
-                                DateFormat('MMM d, yyyy').format(currentGoal.targetDate!)),
-                            style: TextStyle(
-                                fontSize: 12,
-                                fontWeight: FontWeight.w600,
-                                color: cs.onSurface.withValues(alpha: 0.55))),
+                        Flexible(
+                          child: Text(
+                              l10n.savings_targetDate(
+                                  formatAppDate(currentGoal.targetDate!)),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.w600,
+                                  color: cs.onSurface.withValues(alpha: 0.55))),
+                        ),
                     ],
                   ),
                 ],
@@ -158,15 +180,14 @@ class SavingsGoalDetailScreen extends StatelessWidget {
                 padding:
                     const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
                 decoration: BoxDecoration(
-                  color: kSuccessColor.withValues(alpha: 0.08),
+                  color: success.withValues(alpha: 0.08),
                   borderRadius: BorderRadius.circular(12),
                   border: Border.all(
-                      color: kSuccessColor.withValues(alpha: 0.25)),
+                      color: success.withValues(alpha: 0.25)),
                 ),
                 child: Row(
                   children: [
-                    const Icon(Icons.star_rounded,
-                        color: kSuccessColor, size: 20),
+                    Icon(Icons.star_rounded, color: success, size: 20),
                     const SizedBox(width: 10),
                     Expanded(
                       child: Column(
@@ -174,10 +195,10 @@ class SavingsGoalDetailScreen extends StatelessWidget {
                         children: [
                           Text(
                             l10n.savings_linkedWishlist(linkedWishlist.name),
-                            style: const TextStyle(
+                            style: TextStyle(
                                 fontSize: 13,
                                 fontWeight: FontWeight.w700,
-                                color: kSuccessColor),
+                                color: success),
                           ),
                           if (linkedWishlist.isPurchased)
                             Text(
@@ -208,7 +229,9 @@ class SavingsGoalDetailScreen extends StatelessWidget {
                     icon: const Icon(Icons.add),
                     label: Text(l10n.savings_contribute),
                     style: FilledButton.styleFrom(
-                        backgroundColor: kSuccessColor),
+                      backgroundColor: kSuccessColor,
+                      foregroundColor: onColorFor(kSuccessColor),
+                    ),
                   ),
                 ),
                 const SizedBox(width: 12),
@@ -220,7 +243,7 @@ class SavingsGoalDetailScreen extends StatelessWidget {
                     },
                     icon: const Icon(Icons.remove),
                     label: Text(l10n.savings_withdraw),
-                    style: OutlinedButton.styleFrom(foregroundColor: cs.error),
+                    style: OutlinedButton.styleFrom(foregroundColor: danger),
                   ),
                 ),
               ],
@@ -250,7 +273,7 @@ class SavingsGoalDetailScreen extends StatelessWidget {
                         color: cs.surfaceContainer.withValues(alpha: isDark ? 0.45 : 0.65),
                         borderRadius: BorderRadius.circular(16),
                         border: Border.all(
-                          color: isDark ? Colors.white.withValues(alpha: 0.08) : Colors.black.withValues(alpha: 0.05),
+                          color: hairlineBorderColor(cs),
                         ),
                       ),
                       child: ListTile(
@@ -258,27 +281,31 @@ class SavingsGoalDetailScreen extends StatelessWidget {
                         contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
                         leading: CircleAvatar(
                           backgroundColor: isContrib
-                              ? kSuccessColor.withValues(alpha: 0.12)
-                              : cs.error.withValues(alpha: 0.12),
+                              ? success.withValues(alpha: 0.12)
+                              : danger.withValues(alpha: 0.12),
                           child: Icon(
                             isContrib ? Icons.arrow_downward : Icons.arrow_upward,
-                            color: isContrib ? kSuccessColor : cs.error,
+                            color: isContrib ? success : danger,
                           ),
                         ),
                         title: Text(isContrib ? l10n.savings_contribution : l10n.savings_withdrawal,
                             style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 14)),
                         subtitle: Text(
-                            '${DateFormat('MMM d, yyyy').format(c.date)} • ${acc?.name ?? l10n.savings_unknownAccount}',
+                            '${formatAppDate(c.date)} • ${acc?.name ?? l10n.savings_unknownAccount}',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
                             style: TextStyle(
                                 fontSize: 12,
                                 color: cs.onSurface.withValues(alpha: 0.55))),
                         trailing: Text(
-                          '${isContrib ? '+' : '-'}${formatAmount(c.amount, currentGoal.currency)}',
+                          hide
+                              ? kMaskedBalance
+                              : '${isContrib ? '+' : '-'}${formatAmount(c.amount, currentGoal.currency)}',
                           style: TextStyle(
                               fontSize: 15,
                               fontWeight: FontWeight.w800,
                               color: isContrib
-                                  ? kSuccessColor
+                                  ? success
                                   : cs.onSurface),
                         ),
                       ),
@@ -327,19 +354,21 @@ class _ContributionSheetState extends State<_ContributionSheet> {
   final _noteCtrl = TextEditingController();
   String? _selectedAccountId;
   bool _submitted = false;
-  bool _showKeypad = true;
+
+  List<Account> get _eligibleAccounts =>
+      widget.app.nonBankAccounts.where((a) => !a.isGold).toList();
 
   @override
   // Initializes controllers and local state from widget parameters.
   void initState() {
     super.initState();
-    // Preselect the primary account or the first one with matching currency
+    final accounts = _eligibleAccounts;
     final matches =
-        widget.app.nonBankAccounts.where((a) => a.currency == widget.goal.currency);
+        accounts.where((a) => a.currency == widget.goal.currency);
     if (matches.isNotEmpty) {
       _selectedAccountId = matches.first.id;
-    } else if (widget.app.nonBankAccounts.isNotEmpty) {
-      _selectedAccountId = widget.app.nonBankAccounts.first.id;
+    } else if (accounts.isNotEmpty) {
+      _selectedAccountId = accounts.first.id;
     }
   }
 
@@ -356,6 +385,9 @@ class _ContributionSheetState extends State<_ContributionSheet> {
     setState(() => _submitted = true);
     final amt = ExpressionEvaluator.evaluate(_amountCtrl.text) ?? 0.0;
     if (amt <= 0 || _selectedAccountId == null) return;
+    if (!widget.isContribution && amt > widget.goal.currentAmount + 1e-9) {
+      return;
+    }
 
     try {
       if (widget.isContribution) {
@@ -383,6 +415,31 @@ class _ContributionSheetState extends State<_ContributionSheet> {
   // Builds the widget subtree using theme-adaptive colors and localization.
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
+    final accounts = _eligibleAccounts;
+    final selectedAcc = _selectedAccountId != null
+        ? widget.app.accountById(_selectedAccountId!)
+        : null;
+    final activeCurrency = widget.isContribution
+        ? (selectedAcc?.currency ?? widget.goal.currency)
+        : widget.goal.currency;
+    final activeSym = currencyInfo(activeCurrency).symbol;
+    final parsedAmt = ExpressionEvaluator.evaluate(_amountCtrl.text) ?? 0.0;
+    final exceedsGoal =
+        !widget.isContribution && parsedAmt > widget.goal.currentAmount + 1e-9;
+
+    String? amountError;
+    if (_submitted && parsedAmt <= 0) {
+      amountError = l10n.savings_amountRequired;
+    } else if (exceedsGoal) {
+      amountError = l10n.savings_exceedsBalance(
+        formatAmountMasked(widget.goal.currentAmount, widget.goal.currency,
+            widget.app.settings.hideBalance),
+      );
+    }
+
+    final cs = Theme.of(context).colorScheme;
+    final btnColor = widget.isContribution ? kSuccessColor : cs.error;
+
     // Render SheetShell layout container.
     return SheetShell(
       showHandle: true,
@@ -390,14 +447,14 @@ class _ContributionSheetState extends State<_ContributionSheet> {
           ? l10n.savings_addContribution
           : l10n.savings_withdrawFromGoal,
       children: [
-          if (widget.app.nonBankAccounts.isEmpty)
+          if (accounts.isEmpty)
             Text(l10n.savings_noAccounts)
           else ...[
             AppDropdownFormField<String>(
               value: _selectedAccountId,
               labelText:
                   widget.isContribution ? l10n.savings_fromAccount : l10n.savings_toAccount,
-              items: widget.app.nonBankAccounts
+              items: accounts
                   .map((a) => DropdownMenuItem(
                         value: a.id,
                         child: Text('${a.name} (${a.currency})'),
@@ -406,53 +463,20 @@ class _ContributionSheetState extends State<_ContributionSheet> {
               onChanged: (v) => setState(() => _selectedAccountId = v),
             ),
             const SizedBox(height: 16),
-            TextField(
+            AmountInputField(
               controller: _amountCtrl,
-              readOnly: true,
-              showCursor: true,
-              onTap: () {
-                FocusScope.of(context).unfocus();
-                setState(() => _showKeypad = true);
-              },
-              decoration: InputDecoration(
-                labelText: l10n.add_transaction_amount,
-                border:
-                    OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
-                prefixIcon: const Icon(Icons.monetization_on_outlined),
-                suffixIcon: _showKeypad
-                    ? IconButton(
-                        icon: const Icon(Icons.keyboard_hide_outlined),
-                        onPressed: () => setState(() => _showKeypad = false),
-                      )
-                    : null,
-                errorText: _submitted &&
-                        (ExpressionEvaluator.evaluate(_amountCtrl.text) ??
-                                0.0) <=
-                            0
-                    ? l10n.savings_amountRequired
-                    : null,
-              ),
+              labelText: '${l10n.add_transaction_amount} ($activeCurrency)',
+              prefixText: '$activeSym ',
+              initiallyExpanded: true,
+              errorText: amountError,
+              onChanged: (_) => setState(() {}),
             ),
-            if (_showKeypad &&
-                MediaQuery.of(context).viewInsets.bottom < 100) ...[
-              const SizedBox(height: 8),
-              AppNumericKeypad(
-                compact: true,
-                controller: _amountCtrl,
-                onChanged: (_) => setState(() {}),
-              ),
-            ],
             const SizedBox(height: 16),
             TextField(
               controller: _noteCtrl,
               textCapitalization: TextCapitalization.sentences,
-              onTap: () {
-                if (_showKeypad) setState(() => _showKeypad = false);
-              },
               decoration: InputDecoration(
                 labelText: l10n.savings_noteOptional,
-                border:
-                    OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
                 prefixIcon: const Icon(Icons.notes),
               ),
             ),
@@ -465,16 +489,13 @@ class _ContributionSheetState extends State<_ContributionSheet> {
                   _submit();
                 },
                 style: FilledButton.styleFrom(
-                    backgroundColor: widget.isContribution
-                        ? kSuccessColor
-                        : Theme.of(context).colorScheme.error,
-                    padding: const EdgeInsets.symmetric(vertical: 16),
-                    shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(16))),
-                child: Text(
-                    widget.isContribution ? l10n.savings_addContribution : l10n.savings_withdraw,
-                    style: const TextStyle(
-                        fontSize: 16, fontWeight: FontWeight.w700)),
+                  backgroundColor: btnColor,
+                  foregroundColor: onColorFor(btnColor),
+                  minimumSize: const Size.fromHeight(48),
+                ),
+                child: Text(widget.isContribution
+                    ? l10n.savings_addContribution
+                    : l10n.savings_withdraw),
               ),
             ),
           ],

@@ -8,7 +8,9 @@ import 'package:provider/provider.dart';
 import '../providers/app_provider.dart';
 import '../theme/app_theme.dart';
 import '../utils/haptics.dart';
+import '../utils/nav_metrics.dart';
 import '../widgets/fintech_components.dart';
+import '../widgets/shared_widgets.dart';
 import 'statistics_screen.dart';
 import 'insights_screen.dart';
 import 'net_worth_screen.dart';
@@ -36,10 +38,11 @@ class MoreScreen extends StatelessWidget {
   // Builds the widget subtree using theme-adaptive colors and localization.
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
-    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final brightness = Theme.of(context).brightness;
+    final isDark = brightness == Brightness.dark;
     final app = context.watch<AppProvider>();
 
-    final tabTeal = isDark ? const Color(0xFF4DB6AC) : kCertificateColor;
+    final tabTeal = tabAccentColor(5, brightness);
 
     final wishlistLen = app.wishlist.where((w) => !w.isPurchased).length;
     final lendedLen = app.lended.where((l) => !l.isSettled).length;
@@ -56,35 +59,35 @@ class MoreScreen extends StatelessWidget {
             icon: Icons.currency_exchange_rounded,
             label: l10n.more_currencyConverter,
             sub: l10n.more_currencyConverterSub,
-            color: const Color(0xFF6750A4),
+            color: wrappedAccentColor(brightness),
             screen: const CurrencyConverterScreen(),
           ),
           _Item(
             icon: Icons.star_outline_rounded,
             label: l10n.more_wishlist,
             sub: l10n.more_wishlistSub(wishlistLen),
-            color: const Color(0xFF7D5260),
+            color: wishlistAccentColor(brightness),
             screen: const WishlistScreen(),
           ),
           _Item(
             icon: Icons.handshake_outlined,
             label: l10n.more_lentMoney,
             sub: l10n.more_lentMoneySub(lendedLen),
-            color: const Color(0xFFE65140),
+            color: lendedAccentColor(brightness),
             screen: const LendedScreen(),
           ),
           _Item(
             icon: Icons.inventory_2_outlined,
             label: l10n.more_assets,
             sub: l10n.more_assetsSub(assetsLen),
-            color: kAssetsColor,
+            color: assetsColor(brightness),
             screen: const AssetsScreen(),
           ),
           _Item(
             icon: Icons.account_balance_outlined,
             label: l10n.more_loans,
             sub: l10n.more_loansSub(loansLen),
-            color: loanAccentColor(Theme.of(context).brightness),
+            color: loanAccentColor(brightness),
             screen: const LoansScreen(),
           ),
           _Item(
@@ -93,14 +96,14 @@ class MoreScreen extends StatelessWidget {
             sub: l10n.more_activeCount(
               app.certificates.where((c) => !c.isSettled).length,
             ),
-            color: kCertificateColor,
+            color: tabTeal,
             screen: const CertificatesScreen(),
           ),
           _Item(
             icon: Icons.document_scanner_outlined,
-            label: 'Invoices',
-            sub: '${app.invoices.length} saved',
-            color: invoiceAccentColor(Theme.of(context).brightness),
+            label: l10n.invoices_navLabel,
+            sub: l10n.invoices_navSub(app.invoices.length),
+            color: invoiceAccentColor(brightness),
             screen: const InvoicesScreen(),
           ),
         ],
@@ -114,35 +117,35 @@ class MoreScreen extends StatelessWidget {
             icon: Icons.account_balance_rounded,
             label: l10n.netWorth_title,
             sub: l10n.netWorth_subtitle,
-            color: kCertificateColor,
+            color: tabTeal,
             screen: const NetWorthScreen(),
           ),
           _Item(
             icon: Icons.bar_chart_outlined,
             label: l10n.more_statistics,
             sub: l10n.more_statisticsSub,
-            color: kAssetsColor,
+            color: assetsColor(brightness),
             screen: const StatisticsScreen(),
           ),
           _Item(
             icon: Icons.insights_outlined,
             label: l10n.more_insights,
             sub: l10n.more_insightsSub,
-            color: const Color(0xFF00838F),
+            color: isDark ? const Color(0xFF4DD0E1) : const Color(0xFF00838F),
             screen: const InsightsScreen(),
           ),
           _Item(
             icon: Icons.calendar_month_outlined,
             label: l10n.more_yearlyAnalysis,
             sub: l10n.more_yearlyAnalysisSub,
-            color: kSuccessColor,
+            color: successColor(brightness),
             screen: const YearlyAnalysisScreen(),
           ),
           _Item(
             icon: Icons.calendar_today_rounded,
             label: l10n.calendar_title,
             sub: l10n.calendar_subtitle,
-            color: kWarningColor,
+            color: warningColor(brightness),
             screen: const FinancialCalendarScreen(),
           ),
         ],
@@ -156,21 +159,21 @@ class MoreScreen extends StatelessWidget {
             icon: Icons.label_outline_rounded,
             label: l10n.more_categories,
             sub: l10n.more_categoriesSub(categoriesLen),
-            color: kCertificateColor,
+            color: tabTeal,
             screen: const CategoriesScreen(),
           ),
           _Item(
             icon: Icons.save_alt_outlined,
             label: l10n.more_exportTransactions,
             sub: l10n.more_exportTransactionsSub,
-            color: const Color(0xFF00838F),
+            color: isDark ? const Color(0xFF4DD0E1) : const Color(0xFF00838F),
             screen: const ExportScreen(),
           ),
           _Item(
             icon: Icons.backup_outlined,
             label: l10n.more_backupRestore,
             sub: l10n.more_backupRestoreSub,
-            color: const Color(0xFF37474F),
+            color: isDark ? const Color(0xFF90A4AE) : const Color(0xFF37474F),
             screen: const BackupScreen(),
           ),
         ],
@@ -188,12 +191,7 @@ class MoreScreen extends StatelessWidget {
             FintechHeader(
               title: l10n.more_more,
               subtitle: l10n.more_toolsSubtitle(totalTools),
-              padding: const EdgeInsets.only(
-                top: 8,
-                left: 20,
-                right: 16,
-                bottom: 8,
-              ),
+              padding: const EdgeInsetsDirectional.fromSTEB(20, 8, 16, 8),
               actions: [
                 FintechCircleButton(
                   icon: Icons.settings_outlined,
@@ -214,10 +212,17 @@ class MoreScreen extends StatelessWidget {
                       child: _buildNetWorthHero(context, app, tabTeal, isDark),
                     ),
                   ),
+                  if (app.shouldShowBackupNudge)
+                    SliverToBoxAdapter(
+                      child: Padding(
+                        padding: const EdgeInsets.fromLTRB(16, 10, 16, 2),
+                        child: _buildBackupNudgeCard(context, app, brightness),
+                      ),
+                    ),
                   for (final section in sections) ...[
                     SliverToBoxAdapter(
                       child: Padding(
-                        padding: const EdgeInsets.fromLTRB(20, 20, 16, 10),
+                        padding: const EdgeInsetsDirectional.fromSTEB(20, 20, 16, 10),
                         child: Text(
                           section.title.toUpperCase(),
                           style: TextStyle(
@@ -245,8 +250,8 @@ class MoreScreen extends StatelessWidget {
                       ),
                     ),
                   ],
-                  const SliverToBoxAdapter(
-                    child: SizedBox(height: 140),
+                  SliverToBoxAdapter(
+                    child: SizedBox(height: NavMetrics.scrollBottomPadding(context)),
                   ),
                 ],
               ),
@@ -257,14 +262,108 @@ class MoreScreen extends StatelessWidget {
     );
   }
 
+  Widget _buildBackupNudgeCard(
+    BuildContext context,
+    AppProvider app,
+    Brightness brightness,
+  ) {
+    final cs = Theme.of(context).colorScheme;
+    final l10n = AppLocalizations.of(context)!;
+    final accent = warningColor(brightness);
+    final isNever = app.settings.lastManualBackupMs <= 0;
+
+    return FintechCard(
+      borderColor: accent.withValues(alpha: 0.35),
+      padding: const EdgeInsets.all(14),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Container(
+                width: 36,
+                height: 36,
+                decoration: BoxDecoration(
+                  color: accent.withValues(alpha: brightness == Brightness.dark ? 0.2 : 0.14),
+                  borderRadius: BorderRadius.circular(11),
+                ),
+                child: Icon(Icons.backup_outlined, color: accent, size: 19),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      isNever
+                          ? l10n.more_backupNudgeNeverTitle
+                          : l10n.more_backupNudgeOldTitle,
+                      style: const TextStyle(
+                        fontWeight: FontWeight.w700,
+                        fontSize: 13.5,
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      l10n.more_backupNudgeBody,
+                      style: TextStyle(
+                        fontSize: 11.5,
+                        color: cs.onSurface.withValues(alpha: 0.65),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 10),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.end,
+            children: [
+              TextButton(
+                onPressed: () {
+                  AppHaptics.tap(context, HapticStrength.light);
+                  final dismissUntil = DateTime.now()
+                      .add(const Duration(days: 7))
+                      .millisecondsSinceEpoch;
+                  app.updateSetting('backupNudgeDismissedUntilMs', dismissUntil);
+                },
+                child: Text(l10n.more_dismiss),
+              ),
+              const SizedBox(width: 8),
+              FilledButton(
+                style: FilledButton.styleFrom(
+                  backgroundColor: accent,
+                  foregroundColor: onColorFor(accent),
+                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                  minimumSize: Size.zero,
+                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                ),
+                onPressed: () {
+                  AppHaptics.tap(context, HapticStrength.selection);
+                  Navigator.push(
+                    context,
+                    ExpensyRoute(builder: (_) => const BackupScreen()),
+                  );
+                },
+                child: Text(l10n.backup_backUpNow),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
   // Helper method `_buildNetWorthHero`: handles user action or computes derived UI state.
   Widget _buildNetWorthHero(BuildContext context, AppProvider app, Color tabTeal, bool isDark) {
     final cs = Theme.of(context).colorScheme;
+    final brightness = Theme.of(context).brightness;
     final l10n = AppLocalizations.of(context)!;
-    final netWorth = app.liveNetWorth;
+    final isRtl = Directionality.of(context) == TextDirection.rtl;
+    final wealth = app.wealthSummary;
     final cur = app.settings.currency;
-    final assets = app.totalWealthAssets;
-    final liabilities = app.totalWealthLiabilities;
+    final hide = app.settings.hideBalance;
 
     return FintechHeroCard(
       accentColor: tabTeal,
@@ -278,31 +377,10 @@ class MoreScreen extends StatelessWidget {
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                decoration: BoxDecoration(
-                  color: tabTeal.withValues(alpha: isDark ? 0.25 : 0.12),
-                  borderRadius: BorderRadius.circular(20),
-                  border: Border.all(
-                    color: tabTeal.withValues(alpha: isDark ? 0.4 : 0.25),
-                  ),
-                ),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Icon(Icons.account_balance_rounded, size: 12, color: tabTeal),
-                    const SizedBox(width: 5),
-                    Text(
-                      l10n.more_totalWealthCaps,
-                      style: TextStyle(
-                        fontSize: 10,
-                        fontWeight: FontWeight.w800,
-                        letterSpacing: 0.5,
-                        color: tabTeal,
-                      ),
-                    ),
-                  ],
-                ),
+              StatusBadge(
+                label: l10n.more_totalWealthCaps,
+                color: tabTeal,
+                icon: Icons.account_balance_rounded,
               ),
               Row(
                 mainAxisSize: MainAxisSize.min,
@@ -316,14 +394,18 @@ class MoreScreen extends StatelessWidget {
                     ),
                   ),
                   const SizedBox(width: 2),
-                  Icon(Icons.chevron_right_rounded, size: 16, color: tabTeal),
+                  Icon(
+                    isRtl ? Icons.chevron_left_rounded : Icons.chevron_right_rounded,
+                    size: 16,
+                    color: tabTeal,
+                  ),
                 ],
               ),
             ],
           ),
           const SizedBox(height: 12),
           Text(
-            app.settings.hideBalance ? '••••••' : formatAmount(netWorth, cur),
+            formatAmountMasked(wealth.netWorth, cur, hide),
             style: Theme.of(context).textTheme.headlineMedium?.copyWith(
                   fontWeight: FontWeight.w800,
                   letterSpacing: -0.5,
@@ -349,15 +431,17 @@ class MoreScreen extends StatelessWidget {
                       Container(
                         width: 7,
                         height: 7,
-                        decoration: const BoxDecoration(
-                          color: kSuccessColor,
+                        decoration: BoxDecoration(
+                          color: successColor(brightness),
                           shape: BoxShape.circle,
                         ),
                       ),
                       const SizedBox(width: 6),
                       Expanded(
                         child: Text(
-                          l10n.more_assetsAmount(formatAmount(assets, cur)),
+                          l10n.more_assetsAmount(
+                            formatAmountMasked(wealth.totalAssets, cur, hide),
+                          ),
                           style: TextStyle(
                             fontSize: 11,
                             fontWeight: FontWeight.w600,
@@ -383,14 +467,16 @@ class MoreScreen extends StatelessWidget {
                         width: 7,
                         height: 7,
                         decoration: BoxDecoration(
-                          color: cs.error,
+                          color: dangerColor(brightness),
                           shape: BoxShape.circle,
                         ),
                       ),
                       const SizedBox(width: 6),
                       Expanded(
                         child: Text(
-                          l10n.more_liabilitiesAmount(formatAmount(liabilities, cur)),
+                          l10n.more_liabilitiesAmount(
+                            formatAmountMasked(wealth.totalLiabilities, cur, hide),
+                          ),
                           style: TextStyle(
                             fontSize: 11,
                             fontWeight: FontWeight.w600,
@@ -414,13 +500,14 @@ class MoreScreen extends StatelessWidget {
   // Helper method `_buildCard`: handles user action or computes derived UI state.
   Widget _buildCard(BuildContext context, _Item item, bool isDark) {
     final cs = Theme.of(context).colorScheme;
+    final isRtl = Directionality.of(context) == TextDirection.rtl;
     // Render Container layout container.
     return Container(
       decoration: BoxDecoration(
         color: cs.surfaceContainer.withValues(alpha: isDark ? 0.45 : 0.65),
         borderRadius: BorderRadius.circular(20),
         border: Border.all(
-          color: isDark ? Colors.white.withValues(alpha: 0.08) : Colors.black.withValues(alpha: 0.05),
+          color: hairlineBorderColor(cs),
         ),
       ),
       clipBehavior: Clip.antiAlias,
@@ -451,7 +538,7 @@ class MoreScreen extends StatelessWidget {
                     ),
                     const Spacer(),
                     Icon(
-                      Icons.chevron_right_rounded,
+                      isRtl ? Icons.chevron_left_rounded : Icons.chevron_right_rounded,
                       size: 18,
                       color: cs.onSurface.withValues(alpha: 0.3),
                     ),
