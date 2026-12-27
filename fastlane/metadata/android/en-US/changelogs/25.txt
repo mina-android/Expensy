@@ -1,0 +1,7 @@
+- Offline Arabic OCR (Tesseract) & multi-page receipt parsing
+- 152 currencies (ISO minor units), 87 icons & bundled offline fonts
+- Merge Restore, encrypted manual backups & persistent undo snapshot
+- Recurring pause/resume, variable pay & undo paid history
+- Excluded-from-totals categories for budgets, pacing & forecasts
+- 12-locale localization (1,740 keys) & unified Material 3 UI
+- Hardened SAF/auto-backup locking, migrations & lock-free DB init

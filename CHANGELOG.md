@@ -1,6 +1,6 @@
 # Changelog
 
-## [1.4.0] - 2026-12-25
+## [1.4.0] - 2026-12-27
 
 ### Backup, Restore, Merge Restore, External Importers & SAF Hardening
 - **Native Android SAF & KeyStore (`plugins/expensy_saf`, `MainActivity.kt`)**:
